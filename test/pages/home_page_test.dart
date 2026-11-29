@@ -132,7 +132,7 @@ void main() {
   ) async {
     final gate = Completer<void>();
     final answer = Completer<NatProbe>();
-    final backend = _HomeBackend(infos: {'alpha': instanceInfo()}, gate: gate);
+    final backend = _HomeBackend(infos: {'n1': instanceInfo()}, gate: gate);
     final home = controller(backend: backend, probe: () => answer.future);
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home);
@@ -173,7 +173,7 @@ void main() {
 
   testWidgets('shows the dashboard in one column at 400px', (tester) async {
     final home = controller(
-      backend: _HomeBackend(infos: {'alpha': instanceInfo(natType: 'Symmetric')}),
+      backend: _HomeBackend(infos: {'n1': instanceInfo(natType: 'Symmetric')}),
     );
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home, size: const Size(400, 900));
@@ -203,8 +203,8 @@ void main() {
     final home = controller(
       backend: _HomeBackend(
         infos: {
-          'alpha': instanceInfo(virtualIpv4: '10.144.0.2'),
-          'beta': instanceInfo(hostname: 'beta', virtualIpv4: '10.144.0.3'),
+          'n1': instanceInfo(virtualIpv4: '10.144.0.2'),
+          'n2': instanceInfo(hostname: 'beta', virtualIpv4: '10.144.0.3'),
         },
       ),
     );
@@ -227,7 +227,7 @@ void main() {
     const name = 'a network name far longer than a phone card can show';
     final home = controller(
       backend: _HomeBackend(
-        infos: {name: instanceInfo(natType: 'SymmetricEasyInc')},
+        infos: {'n1': instanceInfo(natType: 'SymmetricEasyInc')},
       ),
     );
     await tester.runAsync(() async {
@@ -268,7 +268,7 @@ void main() {
     tester,
   ) async {
     final home = controller(
-      backend: _HomeBackend(infos: {'alpha': instanceInfo(natType: 'Symmetric')}),
+      backend: _HomeBackend(infos: {'n1': instanceInfo(natType: 'Symmetric')}),
     );
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home, size: const Size(400, 900));
@@ -283,7 +283,7 @@ void main() {
 
   testWidgets('shows the dashboard in four columns at 1000px', (tester) async {
     final home = controller(
-      backend: _HomeBackend(infos: {'alpha': instanceInfo(natType: 'Symmetric')}),
+      backend: _HomeBackend(infos: {'n1': instanceInfo(natType: 'Symmetric')}),
     );
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home);
@@ -416,7 +416,7 @@ void main() {
     tester,
   ) async {
     final home = controller(
-      backend: _HomeBackend(infos: {'alpha': instanceInfo(natType: 'Symmetric')}),
+      backend: _HomeBackend(infos: {'n1': instanceInfo(natType: 'Symmetric')}),
     );
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home);
@@ -462,7 +462,7 @@ void main() {
     tester,
   ) async {
     final home = controller(
-      backend: _HomeBackend(infos: {'alpha': instanceInfo()}),
+      backend: _HomeBackend(infos: {'n1': instanceInfo()}),
     );
     await tester.runAsync(seedNetworks);
     await pumpHome(tester, controller: home);

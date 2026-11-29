@@ -46,11 +46,8 @@ extension NetworkPageDelete on NetworkPageController {
     try {
       if (!await confirmDelete(targets.values.toList())) return false;
       // An instance may have started since the last refresh.
-      final names = [
-        for (final id in (await activeBackend.collect(targets)).keys)
-          targets[id]!.networkName,
-      ];
-      if (names.isNotEmpty) await activeBackend.stop(names);
+      final runningIds = (await activeBackend.collect(targets)).keys.toList();
+      if (runningIds.isNotEmpty) await activeBackend.stop(runningIds);
       for (final id in ids) {
         await saved.deleteNetwork(id);
         // The store outlives this controller, so the deleted networks are

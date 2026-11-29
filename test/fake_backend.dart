@@ -8,7 +8,7 @@ import 'package:yukari_core/models/models.dart';
 class FakeBackend extends NetworkBackend {
   FakeBackend({this.collected});
 
-  /// EasyTier information by instance name; defaults to the started ones.
+  /// EasyTier information by network id; defaults to the started ones.
   final Map<String, Object?> Function()? collected;
   final started = <String, Network>{};
   final stopped = <String>[];
@@ -26,8 +26,7 @@ class FakeBackend extends NetworkBackend {
     for (final MapEntry(:key, :value)
         in (collected?.call() ??
                 {
-                  for (final network in started.values)
-                    network.networkName: {'running': true},
+                  for (final id in started.keys) id: {'running': true},
                 })
             .entries)
       key: jsonEncode(value),
@@ -40,9 +39,9 @@ class FakeBackend extends NetworkBackend {
   }
 
   @override
-  Future<void> stop(List<String> names) async {
-    stopped.addAll(names);
-    started.removeWhere((_, network) => names.contains(network.networkName));
+  Future<void> stop(List<String> ids) async {
+    stopped.addAll(ids);
+    started.removeWhere((id, _) => ids.contains(id));
   }
 
   @override

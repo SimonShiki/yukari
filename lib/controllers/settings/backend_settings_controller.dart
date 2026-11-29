@@ -150,9 +150,7 @@ class BackendSettingsController with SignalScope {
     if (running.isEmpty) return true;
     if (!await confirmStopNetworks(kind, running.length)) return false;
     try {
-      await backend.stop([
-        for (final instance in running.values) instance.network.networkName,
-      ]);
+      await backend.stop(running.keys.toList());
     } on ServiceUnavailableException {
       // It stopped answering between the two calls: nothing is left to stop.
     }

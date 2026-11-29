@@ -199,7 +199,7 @@ void main() {
       reason: 'the RPC returned while the setup still waited for its interface',
     );
 
-    await client.stop(['alpha']);
+    await client.stop(['n1']);
     expect(magicDns.reverted, contains('n1'));
 
     // The interface appears after the stop: the run reverts what it set up.
@@ -266,11 +266,53 @@ void main() {
     expect(runtime.started.keys, isNot(contains('nope')));
   });
 
-  test('stops instances by name', () async {
+  test('stops instances by id', () async {
     await serve();
-    await client.stop(['beta']);
-    expect(runtime.stopped, ['beta']);
+    await client.stop(['n2']);
+    expect(runtime.stopped, ['n2']);
     expect(await client.collectInfos(), isEmpty);
+  });
+
+  test('renaming a running network keeps collect, DNS, and stop working', () async {
+    await store.save({'n1': _dnsNetwork('alpha')});
+    await serve();
+    await client.start('n1', Network());
+    expect(magicDns.started, ['n1']);
+
+    await store.save({'n1': _dnsNetwork('renamed')});
+    final saved = await store.load();
+    final instances = await client.collect(saved);
+    expect(instances.keys, ['n1']);
+    expect(instances['n1']!.network.networkName, 'renamed');
+
+    await client.stop(['n1']);
+    expect(runtime.stopped, ['n1']);
+    expect(magicDns.reverted, contains('n1'));
+    expect(await client.collectInfos(), isEmpty);
+  });
+
+  test('an older Magic DNS start cannot revert a newer start', () async {
+    await store.save({'n1': _dnsNetwork('alpha')});
+    final older = Completer<String?>();
+    final newer = Completer<String?>();
+    magicDns.gates.addAll([older, newer]);
+    await serve();
+
+    await client.start('n1', Network());
+    await client.start('n1', Network());
+    expect(magicDns.started, ['n1', 'n1']);
+
+    older.complete('et_old');
+    await pumpEventQueue();
+    expect(magicDns.reverted, isEmpty);
+
+    newer.complete('et_new');
+    await pumpEventQueue();
+    expect(magicDns.applied['n1'], 'et_new');
+
+    await client.stop(['n1']);
+    expect(magicDns.reverted, ['n1']);
+    expect(magicDns.applied, isEmpty);
   });
 
   test('reports its version, or none when it is unreachable', () async {
@@ -376,7 +418,7 @@ void main() {
     await store.save({'n1': _dnsNetwork('alpha')});
     final backend = CountingBackend(
       collected: () => {
-        'alpha': {
+        'n1': {
           'running': true,
           'my_node_info': {
             'peer_id': 1,
@@ -427,6 +469,7 @@ final class _FakeMagicDnsSetup implements MagicDnsSetup {
 
   /// When set, [start] waits for it: a setup whose interface never appears.
   Completer<String?>? gate;
+  final gates = <Completer<String?>>[];
 
   @override
   bool appliesTo(Network network) =>
@@ -436,7 +479,8 @@ final class _FakeMagicDnsSetup implements MagicDnsSetup {
   Future<String?> start(String networkId, Network network) async {
     if (!appliesTo(network)) return null;
     started.add(networkId);
-    final waiting = gate;
+    final index = started.length - 1;
+    final waiting = index < gates.length ? gates[index] : gate;
     final interface = waiting == null ? 'et_$networkId' : await waiting.future;
     if (interface != null) applied[networkId] = interface;
     return interface;

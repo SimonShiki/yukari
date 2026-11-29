@@ -9,7 +9,8 @@ import '../models/models.dart';
 /// The app talks to every backend the same way: in process through FFI
 /// (`FfiBackend`, `AndroidBackend`), or through the privileged background
 /// service (`ServiceBackend`). The service itself serves an `FfiBackend`, so
-/// both sides share one contract. Instances are named after their network.
+/// both sides share one contract. Instances are keyed by their saved network
+/// id.
 abstract class NetworkBackend {
   BackendKind get kind;
 
@@ -19,7 +20,7 @@ abstract class NetworkBackend {
   /// Checks again whether the backend can take requests.
   Future<void> retry() async {}
 
-  /// Raw EasyTier information of the running instances, keyed by name.
+  /// Raw EasyTier information of the running instances, keyed by network id.
   Future<Map<String, String>> collectInfos();
 
   /// Starts the saved network [id], completing once the instance is up.
@@ -28,8 +29,8 @@ abstract class NetworkBackend {
   /// information [collectInfos] reports.
   Future<void> start(String id, Network network);
 
-  /// Stops the instances named [names].
-  Future<void> stop(List<String> names);
+  /// Stops the instances with [ids].
+  Future<void> stop(List<String> ids);
 
   /// Whether [network] may create its TUN device, asking the user if needed.
   Future<TunAccess> tunAccess(Network network);
@@ -52,13 +53,13 @@ abstract class NetworkBackend {
   Future<void> dispose();
 }
 
-/// Matches EasyTier [infos], keyed by instance name, to saved [networks].
+/// Matches EasyTier [infos], keyed by network id, to saved [networks].
 Map<String, Instance> hydrateInstances(
   Map<String, Network> networks,
   Map<String, String> infos,
 ) => {
   for (final MapEntry(:key, :value) in networks.entries)
-    if (infos[value.networkName] case final info?)
+    if (infos[key] case final info?)
       key: Instance.fromJsonAndNetwork(
         jsonDecode(info) as Map<String, Object?>,
         value,

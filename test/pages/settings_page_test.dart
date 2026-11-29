@@ -436,7 +436,7 @@ void main() {
 
     test('keeps the networks running when the switch is declined', () async {
       await seedNetworks();
-      final backend = runningBackend(['alpha', 'beta']);
+      final backend = runningBackend(['n1', 'n2']);
       final asked = <(BackendKind, int)>[];
       final controller = await selectable(
         backend,
@@ -456,7 +456,7 @@ void main() {
 
     test('stops the running networks before switching', () async {
       await seedNetworks();
-      final backend = runningBackend(['alpha', 'beta']);
+      final backend = runningBackend(['n1', 'n2']);
       final controller = await selectable(
         backend,
         confirm: (_, _) async => true,
@@ -464,7 +464,7 @@ void main() {
 
       await controller.select(BackendKind.service);
 
-      expect(backend.stopped, unorderedEquals(['alpha', 'beta']));
+      expect(backend.stopped, unorderedEquals(['n1', 'n2']));
       expect(backend_signals.backend.value.kind, BackendKind.service);
       expect(messages, isEmpty);
     });
@@ -472,7 +472,7 @@ void main() {
     test('reports a stop that fails and does not switch', () async {
       await seedNetworks();
       final backend = _StubbornBackend()
-        ..started['alpha'] = (Network()..networkName = 'alpha');
+        ..started['n1'] = (Network()..networkName = 'alpha');
       final controller = await selectable(
         backend,
         confirm: (_, _) async => true,

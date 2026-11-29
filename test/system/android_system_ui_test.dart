@@ -177,7 +177,7 @@ void main() {
         await sendAction('stop');
 
         expect(backend.started, isEmpty);
-        expect(backend.stopped, ['alpha']);
+        expect(backend.stopped, ['n1']);
         expect(failedCalls, isNotEmpty);
       });
     }
@@ -228,7 +228,7 @@ void main() {
 
       await sendAction('stop');
 
-      expect(backend.stopped, contains('alpha'));
+      expect(backend.stopped, contains('n1'));
       expect(lastArguments('setTileState'), {
         'active': false,
         'label': 'Yukari',
@@ -245,7 +245,7 @@ void main() {
 
     await sendAction('toggle');
 
-    expect(backend.stopped, contains('alpha'));
+    expect(backend.stopped, contains('n1'));
     expect(lastArguments('setTileState'), {'active': false, 'label': 'Yukari'});
   });
 
@@ -287,7 +287,7 @@ void main() {
     await startUi();
     await pumpEventQueue();
 
-    expect(backend.stopped, contains('alpha'));
+    expect(backend.stopped, contains('n1'));
   });
 
   test('ignores a pending action Android re-delivers long after', () async {
@@ -420,7 +420,7 @@ void main() {
     await pumpEventQueue();
     await sendAction('toggle');
     // Both running before toggle -> toggle stops both.
-    expect(backend.stopped, unorderedEquals(['alpha', 'beta']));
+    expect(backend.stopped, unorderedEquals(['n1', 'n2']));
 
     backend.stopped.clear();
     await backend.start('n1', saved.networks.value['n1']!);
@@ -428,7 +428,7 @@ void main() {
     await running.refreshInstances(backend);
     await pumpEventQueue();
     await sendAction('stop');
-    expect(backend.stopped, unorderedEquals(['alpha', 'beta']));
+    expect(backend.stopped, unorderedEquals(['n1', 'n2']));
   });
 
   test('tile and notification summarize two running networks', () async {
@@ -447,7 +447,7 @@ void main() {
     expect(notification['text'], '4 peers · ↓ 0 B/s  ↑ 0 B/s');
 
     await sendAction('stop');
-    expect(backend.stopped, unorderedEquals(['alpha', 'beta']));
+    expect(backend.stopped, unorderedEquals(['n1', 'n2']));
     expect(lastArguments('setTileState'), {'active': false, 'label': 'Yukari'});
   });
 
@@ -504,8 +504,8 @@ class _TestBackend extends FakeBackend {
 
   @override
   Future<Map<String, String>> collectInfos() async => {
-    for (final network in started.values)
-      network.networkName: jsonEncode({
+    for (final id in started.keys)
+      id: jsonEncode({
         ...instanceInfo(
           peers: [for (var i = 0; i < peerCount; i++) instancePeer()],
         ),

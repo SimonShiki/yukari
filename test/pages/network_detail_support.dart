@@ -38,11 +38,11 @@ void useRealDetailRouter() {
   });
 }
 
-/// A backend that reports `alpha` as running unless told otherwise.
+/// A backend that reports `alpha` (`n1`) as running unless told otherwise.
 FakeBackend detailBackend({bool running = true}) => FakeBackend(
   collected: () => running
       ? {
-          'alpha': {
+          'n1': {
             'running': true,
             'peers': <Object?>[],
             'events': <Object?>[],

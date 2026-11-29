@@ -96,7 +96,7 @@ void main() {
     await controller.toggle('n1', false);
     await controller.refresh();
 
-    expect(backend.stopped, ['alpha']);
+    expect(backend.stopped, ['n1']);
     expect(controller.instances.value, isEmpty);
   });
 
@@ -265,7 +265,7 @@ void main() {
     await seedNetworks();
     final backend = FakeBackend(
       collected: () => {
-        'alpha': {
+        'n1': {
           'running': true,
           'events': [
             '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
@@ -387,7 +387,7 @@ void main() {
     await seedNetworks();
     final backend = FakeBackend(
       collected: () => {
-        'alpha': {'running': true},
+        'n1': {'running': true},
       },
     );
     final messages = <String>[];
@@ -415,7 +415,7 @@ void main() {
     await deleting.delete('n1');
 
     expect(saved.networks.value.keys, ['n2']);
-    expect(backend.stopped, ['alpha']);
+    expect(backend.stopped, ['n1']);
     expect(instanceLogs('n1').value, isEmpty);
     expect(deleting.instances.value, isEmpty);
     expect(messages, isEmpty);
@@ -443,7 +443,7 @@ void main() {
       await seedNetworks();
       final backend = FakeBackend(
         collected: () => {
-          'alpha': {'running': true},
+          'n1': {'running': true},
         },
       );
       final messages = <String>[];
@@ -469,7 +469,7 @@ void main() {
         'beta',
       ]);
       // Only the selected network that runs is stopped.
-      expect(backend.stopped, ['alpha']);
+      expect(backend.stopped, ['n1']);
       expect(saved.networks.value, isEmpty);
       expect(controller.deleting.value, isEmpty);
       expect(controller.selection.selecting.value, isFalse);
@@ -659,7 +659,7 @@ void main() {
     final controller = build(
       backend: FakeBackend(
         collected: () => {
-          'alpha': {'running': true},
+          'n1': {'running': true},
         },
       ),
       messages: <String>[],
@@ -688,7 +688,7 @@ void main() {
     final controller = build(
       backend: FakeBackend(
         collected: () => {
-          'alpha': {'running': true},
+          'n1': {'running': true},
         },
       ),
       messages: <String>[],
@@ -1456,7 +1456,7 @@ class _GatedStopBackend extends FakeBackend {
   _GatedStopBackend()
     : super(
         collected: () => {
-          'alpha': {'running': true},
+          'n1': {'running': true},
         },
       );
 
@@ -1464,7 +1464,7 @@ class _GatedStopBackend extends FakeBackend {
   final entered = Completer<void>();
 
   @override
-  Future<void> stop(List<String> names) async {
+  Future<void> stop(List<String> ids) async {
     entered.complete();
     await gate.future;
     throw Exception('stuck');

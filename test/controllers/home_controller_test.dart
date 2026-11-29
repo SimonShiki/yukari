@@ -43,7 +43,7 @@ void main() {
     final home = controller(
       backend: FakeBackend(
         collected: () => {
-          'alpha': instanceInfo(peers: [instancePeer(rx: 1000, tx: 2000)]),
+          'n1': instanceInfo(peers: [instancePeer(rx: 1000, tx: 2000)]),
         },
       ),
     );
@@ -66,7 +66,7 @@ void main() {
   test('an EasyTier NAT type wins over the STUN probe', () async {
     final home = controller(
       backend: FakeBackend(
-        collected: () => {'alpha': instanceInfo(natType: 'Symmetric')},
+        collected: () => {'n1': instanceInfo(natType: 'Symmetric')},
       ),
       probe: () async => const NatProbe(
         publicAddress: '203.0.113.7',
@@ -132,7 +132,7 @@ void main() {
 
   test('measures traffic rates between two refreshes', () async {
     final infos = <String, Object?>{
-      'alpha': instanceInfo(peers: [instancePeer(rx: 1000, tx: 2000)]),
+      'n1': instanceInfo(peers: [instancePeer(rx: 1000, tx: 2000)]),
     };
     final home = controller(backend: FakeBackend(collected: () => infos));
 
@@ -144,14 +144,14 @@ void main() {
     expect(home.sendRate.value, 0);
 
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    infos['alpha'] = instanceInfo(peers: [instancePeer(rx: 3000, tx: 5000)]);
+    infos['n1'] = instanceInfo(peers: [instancePeer(rx: 3000, tx: 5000)]);
     await home.refresh();
     expect(home.receiveRate.value, greaterThan(0));
     expect(home.sendRate.value, greaterThan(home.receiveRate.value));
     expect(home.totalReceived.value, 3000);
 
     // A reconnected peer restarts its counters; rates must not go negative.
-    infos['alpha'] = instanceInfo(peers: [instancePeer(rx: 10, tx: 10)]);
+    infos['n1'] = instanceInfo(peers: [instancePeer(rx: 10, tx: 10)]);
     await home.refresh();
     expect(home.receiveRate.value, 0);
     expect(home.sendRate.value, 0);
@@ -163,7 +163,7 @@ void main() {
     expect(home.totalReceived.value, 0);
 
     // Rates restart from zero after the last instance stopped.
-    infos['alpha'] = instanceInfo(peers: [instancePeer(rx: 9000, tx: 9000)]);
+    infos['n1'] = instanceInfo(peers: [instancePeer(rx: 9000, tx: 9000)]);
     await home.refresh();
     expect(home.receiveRate.value, 0);
     expect(home.totalReceived.value, 9000);
@@ -174,7 +174,7 @@ void main() {
     final home = controller(
       backend: FakeBackend(
         collected: () =>
-            failing ? throw StateError('offline') : {'alpha': instanceInfo()},
+            failing ? throw StateError('offline') : {'n1': instanceInfo()},
       ),
     );
 
@@ -246,7 +246,7 @@ void main() {
     final home = controller(
       backend: FakeBackend(
         // The instance reports a hostname; the network config does not.
-        collected: () => {'alpha': instanceInfo(hostname: 'alpha-node')},
+        collected: () => {'n1': instanceInfo(hostname: 'alpha-node')},
       ),
     );
 
@@ -262,7 +262,7 @@ void main() {
     network.flags.acceptDns = true;
     await saved.updateNetwork('n1', network);
     final home = controller(
-      backend: FakeBackend(collected: () => {'alpha': instanceInfo()}),
+      backend: FakeBackend(collected: () => {'n1': instanceInfo()}),
     );
 
     await home.refresh();
@@ -279,7 +279,7 @@ void main() {
   });
 
   test('start refreshes now and when a network is saved', () async {
-    final infos = <String, Object?>{'alpha': instanceInfo()};
+    final infos = <String, Object?>{'n1': instanceInfo()};
     final home = controller(backend: FakeBackend(collected: () => infos));
 
     home.setActive(true);
@@ -289,7 +289,7 @@ void main() {
     expect(home.runningCount.value, 1);
     expect(home.serviceVersion.value, 1);
 
-    infos['gamma'] = instanceInfo();
+    infos['n3'] = instanceInfo();
     await saved.addNetwork('n3', Network()..networkName = 'gamma');
     await pumpEventQueue();
 

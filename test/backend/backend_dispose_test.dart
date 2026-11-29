@@ -25,5 +25,5 @@ void main() {
 /// signal anyway, as `switchBackend` has already dropped this backend.
 class _RefusingStopBackend extends FfiBackend {
   @override
-  Future<void> stop(List<String> names) async => throw StateError('refused');
+  Future<void> stop(List<String> ids) async => throw StateError('refused');
 }

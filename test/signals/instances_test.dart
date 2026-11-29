@@ -14,7 +14,7 @@ void main() {
   setUp(seedNetworks);
 
   test('concurrent refreshes cause exactly one collection', () async {
-    final backend = CountingBackend(collected: () => {'alpha': _info});
+    final backend = CountingBackend(collected: () => {'n1': _info});
 
     final before = backend.collects;
     await Future.wait([
@@ -35,7 +35,7 @@ void main() {
     final started = refreshInstances(slow);
     // The second backend collects on its own rather than sharing the first
     // one's answer.
-    await refreshInstances(FakeBackend(collected: () => {'alpha': _info}));
+    await refreshInstances(FakeBackend(collected: () => {'n1': _info}));
 
     expect(instances.value.keys, ['n1']);
     gate.complete();
@@ -43,7 +43,7 @@ void main() {
   });
 
   test('each awaited refresh collects again', () async {
-    final backend = CountingBackend(collected: () => {'alpha': _info});
+    final backend = CountingBackend(collected: () => {'n1': _info});
 
     await refreshInstances(backend);
     await refreshInstances(backend);
@@ -71,7 +71,7 @@ void main() {
   test(
     'a failed collection keeps the last state and releases the guard',
     () async {
-      await refreshInstances(FakeBackend(collected: () => {'alpha': _info}));
+      await refreshInstances(FakeBackend(collected: () => {'n1': _info}));
       final failing = CountingBackend(failCollect: true);
 
       await expectLater(refreshInstances(failing), throwsException);
@@ -88,8 +88,8 @@ void main() {
     await refreshInstances(
       FakeBackend(
         collected: () => {
-          'alpha': _info,
-          'beta': {'running': true},
+          'n1': _info,
+          'n2': {'running': true},
         },
       ),
     );
@@ -102,7 +102,7 @@ void main() {
   });
 
   test('a refresh updates the dashboard and the list together', () async {
-    var running = <String, Object?>{'alpha': _info};
+    var running = <String, Object?>{'n1': _info};
     final backend = FakeBackend(collected: () => running);
     final home = HomeController(
       backend: backend,
@@ -154,7 +154,7 @@ const _info = {'running': true};
 
 /// A backend whose collection waits for the test to release it.
 class _GatedBackend extends FakeBackend {
-  _GatedBackend(this.gate) : super(collected: () => {'alpha': _info});
+  _GatedBackend(this.gate) : super(collected: () => {'n1': _info});
 
   final Completer<void> gate;
 

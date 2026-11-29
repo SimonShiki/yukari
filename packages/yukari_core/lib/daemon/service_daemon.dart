@@ -44,18 +44,14 @@ final class ServiceDaemon {
   final NetworkStore store;
   final NetworkBackend backend;
 
-  /// The system DNS of the networks this service runs.
+  /// The system DNS and broadcast relay setups still running, keyed by id.
   late final MagicDnsSetup magicDns;
   late final UdpBroadcastRelaySetup udpBroadcastRelay;
-  final _relayStarts = <String, ({String name, Object token})>{};
+  final _relayStarts = <String, Object>{};
+  final _dnsStarts = <String, Object>{};
   bool _shuttingDown = false;
   final void Function(String message) log;
   IpcServer? _server;
-
-  /// The DNS setups still running, and the networks stopping under them.
-  final _dnsRuns = <String, Future<void>>{};
-  final _dnsStopping = <String>{};
-  final _runningNames = <String, String>{};
 
   /// Serves the app on [socket], admitting peers that [admits] lets in and
   /// that present [token], then starts the networks marked to start on boot.
@@ -78,10 +74,9 @@ final class ServiceDaemon {
   Future<void> stop() async {
     _shuttingDown = true;
     await _server?.close();
-    _runningNames.clear();
     _relayStarts.clear();
+    _dnsStarts.clear();
     await _stopBroadcastRelays();
-    _dnsStopping.addAll(_dnsRuns.keys);
     await _revertAllDns();
     await backend.dispose();
     log('Stopped');
@@ -102,7 +97,7 @@ final class ServiceDaemon {
     'version': (_) => serviceVersion,
     'collect': (_) => backend.collectInfos(),
     'start': (params) => _start(params['id'].asString),
-    'stop': (params) => _stop(_names(params)),
+    'stop': (params) => _stop(_ids(params)),
   };
 
   Future<void> _start(String id) async {
@@ -123,37 +118,21 @@ final class ServiceDaemon {
       );
     }
     await backend.start(id, network);
-    _runningNames[id] = network.networkName;
     _startDns(id, network);
     unawaited(_startBroadcastRelay(id, network));
     log('Started ${network.networkName}');
   }
 
   /// Clears relay and DNS state while the TUN devices still exist.
-  Future<void> _stop(List<String> names) async {
-    final stopped = <String, String>{};
-    _runningNames.removeWhere((id, name) {
-      if (!names.contains(name)) return false;
-      stopped[id] = name;
-      return true;
-    });
-    for (final MapEntry(:key, :value) in _relayStarts.entries.toList()) {
-      if (!names.contains(value.name)) continue;
-      _relayStarts.remove(key);
-      await _stopBroadcastRelays(key);
-    }
-    if (stopped.length < names.toSet().length) {
-      for (final MapEntry(:key, :value) in (await _savedNetworks()).entries) {
-        if (names.contains(value.networkName)) {
-          stopped.putIfAbsent(key, () => value.networkName);
-        }
+  Future<void> _stop(List<String> ids) async {
+    for (final id in ids) {
+      if (_relayStarts.remove(id) != null) {
+        await _stopBroadcastRelays(id);
       }
+      _dnsStarts.remove(id);
+      await _revertDns(id);
     }
-    for (final MapEntry(:key, :value) in stopped.entries) {
-      _dnsStopping.add(key);
-      await _revertDns(key, value);
-    }
-    await backend.stop(names);
+    await backend.stop(ids);
   }
 
   Future<void> _startBroadcastRelay(String id, Network network) async {
@@ -162,10 +141,10 @@ final class ServiceDaemon {
       await _stopBroadcastRelays(id);
       return;
     }
-    final run = _relayStarts[id] = (name: network.networkName, token: Object());
+    final token = _relayStarts[id] = Object();
     try {
       final interface = await udpBroadcastRelay.start(id, network);
-      if (_relayStarts[id] == run) {
+      if (_relayStarts[id] == token) {
         if (interface != null) {
           log(
             'UDP broadcast relay set up for ${network.networkName} on $interface',
@@ -177,7 +156,7 @@ final class ServiceDaemon {
         await _stopBroadcastRelays(id);
       }
     } catch (error) {
-      if (_relayStarts[id] == run) _relayStarts.remove(id);
+      if (_relayStarts[id] == token) _relayStarts.remove(id);
       log(
         'Could not start UDP broadcast relay for ${network.networkName}: $error',
       );
@@ -200,37 +179,38 @@ final class ServiceDaemon {
   /// coming up (or never comes) must not hold up the app's start request or
   /// the networks started after it.
   void _startDns(String id, Network network) {
-    _dnsStopping.remove(id);
-    final run = _applyDns(id, network);
-    _dnsRuns[id] = run;
-    unawaited(
-      run.whenComplete(() {
-        if (identical(_dnsRuns[id], run)) _dnsRuns.remove(id);
-      }),
-    );
+    if (_shuttingDown || !magicDns.appliesTo(network)) {
+      if (_dnsStarts.remove(id) != null) unawaited(_revertDns(id));
+      return;
+    }
+    final token = _dnsStarts[id] = Object();
+    unawaited(_applyDns(id, network, token));
   }
 
-  Future<void> _applyDns(String id, Network network) async {
+  Future<void> _applyDns(String id, Network network, Object token) async {
     try {
       final interface = await magicDns.start(id, network);
-      // The network stopped while its interface was still coming up.
-      if (_dnsStopping.contains(id)) {
-        await _revertDns(id, network.networkName);
-        return;
-      }
-      if (interface != null) {
-        log('Magic DNS set up for ${network.networkName} on $interface');
+      if (_dnsStarts[id] == token && !_shuttingDown) {
+        if (interface != null) {
+          log('Magic DNS set up for ${network.networkName} on $interface');
+        } else {
+          _dnsStarts.remove(id);
+        }
+      } else if (!_dnsStarts.containsKey(id) || _shuttingDown) {
+        // The network or service stopped while its interface was coming up.
+        await _revertDns(id);
       }
     } catch (error) {
+      if (_dnsStarts[id] == token) _dnsStarts.remove(id);
       log('Could not set Magic DNS up for ${network.networkName}: $error');
     }
   }
 
-  Future<void> _revertDns(String id, String networkName) async {
+  Future<void> _revertDns(String id) async {
     try {
       await magicDns.revert(id);
     } catch (error) {
-      log('Could not revert Magic DNS for $networkName: $error');
+      log('Could not revert Magic DNS for $id: $error');
     }
   }
 
@@ -249,10 +229,7 @@ final class ServiceDaemon {
   /// finds no interface and waits, rather than breaking the network's start.
   Future<String?> _assignedAddress(String id) async {
     try {
-      final infos = await backend.collectInfos();
-      final name = _runningNames[id] ?? (await _savedNetworks())[id]?.networkName;
-      if (name == null) return null;
-      final info = infos[name];
+      final info = (await backend.collectInfos())[id];
       if (info == null) return null;
       final json = jsonDecode(info) as Map<String, Object?>;
       final myNodeInfo = json['my_node_info'] as Map<String, Object?>?;
@@ -273,12 +250,12 @@ final class ServiceDaemon {
     }
   }
 
-  static List<String> _names(Parameters params) => [
-    for (final name in params['names'].asList)
-      if (name is String)
-        name
+  static List<String> _ids(Parameters params) => [
+    for (final id in params['ids'].asList)
+      if (id is String)
+        id
       else
-        throw RpcException.invalidParams('Instance names must be strings'),
+        throw RpcException.invalidParams('Instance ids must be strings'),
   ];
 }
 

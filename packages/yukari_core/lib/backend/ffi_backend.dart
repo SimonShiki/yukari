@@ -30,26 +30,26 @@ class FfiBackend extends NetworkBackend {
       _list(native.collectNetworkInfos);
 
   /// EasyTier starts the instance in the background and returns, or throws
-  /// when it rejects the configuration or the name is taken.
+  /// when it rejects the configuration or the id is already running.
   @override
   Future<void> start(String id, Network network) {
     if (_disposed) return Future.error(StateError('Backend disposed'));
-    return runInstance(_instanceConfig(network));
+    return runInstance(_instanceConfig(id, network));
   }
 
   @override
-  Future<void> stop(List<String> names) => deleteInstances(names);
+  Future<void> stop(List<String> ids) => deleteInstances(ids);
 
   /// Runs [config] through EasyTier in a helper isolate. Overridable, so an
   /// in-process backend can be exercised without the EasyTier library.
   Future<void> runInstance(String config) =>
       Isolate.run(() => native.runNetworkInstance(config));
 
-  /// Stops the instances named [names]. Overridable, so an in-process backend
+  /// Stops the instances with [ids]. Overridable, so an in-process backend
   /// can be exercised without the EasyTier library.
-  Future<void> deleteInstances(List<String> names) => names.isEmpty
+  Future<void> deleteInstances(List<String> ids) => ids.isEmpty
       ? Future.value()
-      : Isolate.run(() => native.deleteNetworkInstances(names));
+      : Isolate.run(() => native.deleteNetworkInstances(ids));
 
   @override
   Future<TunAccess> tunAccess(Network network) async =>
@@ -82,8 +82,8 @@ class FfiBackend extends NetworkBackend {
   }
 }
 
-/// The instance's TOML; naming it after the network lets collect and stop
-/// address it without a persisted id.
-String _instanceConfig(Network network) =>
-    'instance_name = ${jsonEncode(network.networkName)}\n'
+/// The instance's TOML; keying `instance_name` by [id] lets collect and stop
+/// address the running instance directly even if the network is renamed.
+String _instanceConfig(String id, Network network) =>
+    'instance_name = ${jsonEncode(id)}\n'
     '${network.toEasyTierToml()}';

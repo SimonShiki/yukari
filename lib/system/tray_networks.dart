@@ -51,7 +51,7 @@ final class TrayNetworkActions {
       }
     } else {
       try {
-        await backend.stop([network.networkName]);
+        await backend.stop([id]);
         // The store outlives this click, so a settled stop shows at once.
         running.forgetInstances([id]);
       } catch (_) {

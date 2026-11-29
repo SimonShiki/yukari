@@ -311,7 +311,7 @@ void main() {
       await running.refreshInstances(
         FakeBackend(
           collected: () => {
-            'alpha': {'running': true},
+            'a': {'running': true},
           },
         ),
       );
@@ -343,7 +343,7 @@ void main() {
     addTearDown(auto.dispose);
     final backend = FakeBackend(
       collected: () => {
-        'alpha': {'running': true},
+        'a': {'running': true},
       },
     );
 

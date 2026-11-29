@@ -115,7 +115,7 @@ void main() {
   test('disposing while switching writes no disposed signal', () async {
     await seedNetworks();
     final backend = FakeBackend()
-      ..started['alpha'] = (Network()..networkName = 'alpha');
+      ..started['n1'] = (Network()..networkName = 'alpha');
     final asked = Completer<void>();
     final confirm = Completer<bool>();
     final messages = <String>[];

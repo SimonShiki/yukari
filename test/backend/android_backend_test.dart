@@ -89,15 +89,14 @@ class _TestAndroidBackend extends AndroidBackend {
   Map<String, Object?> collected = const {};
   int? failNextAttachFd;
 
-  String? get tunName => tunCalls.isEmpty ? null : tunCalls.last.$1;
+  String? get tunId => tunCalls.isEmpty ? null : tunCalls.last.$1;
   int? get tunFd => tunCalls.isEmpty ? null : tunCalls.last.$2;
 
   @override
   Future<void> runInstance(String config) async => ran.add(config);
 
   @override
-  Future<void> deleteInstances(List<String> names) async =>
-      deleted.addAll(names);
+  Future<void> deleteInstances(List<String> ids) async => deleted.addAll(ids);
 
   @override
   Future<Map<String, String>> readNetworkInfos() async => {
@@ -105,8 +104,8 @@ class _TestAndroidBackend extends AndroidBackend {
   };
 
   @override
-  Future<void> setTunFd(String instanceName, int fd) async {
-    tunCalls.add((instanceName, fd));
+  Future<void> setTunFd(String id, int fd) async {
+    tunCalls.add((id, fd));
     if (fd != 0 && fd == failNextAttachFd) {
       failNextAttachFd = null;
       throw StateError('TUN attach failed');
@@ -212,9 +211,11 @@ void main() {
       () {
         final config = buildAndroidVpnConfig([
           AndroidVpnMember(
+            id: 'n1',
             network: _network(name: 'alpha', ipv4: '10.1.0.2/24', mtu: 1420),
           ),
           AndroidVpnMember(
+            id: 'n2',
             network: _network(
               name: 'beta',
               ipv4: '10.2.0.2/24',
@@ -259,6 +260,7 @@ void main() {
 
         final existing = [
           AndroidVpnMember(
+            id: 'n1',
             network: _network(name: 'alpha', ipv4: '10.1.0.1/24'),
           ),
         ];
@@ -267,6 +269,7 @@ void main() {
           findVpnRouteConflict(
             existing,
             AndroidVpnMember(
+              id: 'n2',
               network: _network(name: 'beta', ipv4: '10.2.0.1/24'),
             ),
           ),
@@ -276,6 +279,7 @@ void main() {
           findVpnRouteConflict(
             existing,
             AndroidVpnMember(
+              id: 'n2',
               network: _network(
                 name: 'beta',
                 ipv4: '10.2.0.1/24',
@@ -292,6 +296,7 @@ void main() {
       'shared Magic DNS route conflicts with exact and broad proxy routes',
       () {
         final dnsOwner = AndroidVpnMember(
+          id: 'n1',
           network: _network(name: 'dns', ipv4: '10.1.0.1/24'),
         );
         for (final proxyCidr in ['100.100.100.101/32', '100.100.100.0/24']) {
@@ -299,6 +304,7 @@ void main() {
             findVpnRouteConflict(
               [dnsOwner],
               AndroidVpnMember(
+                id: 'n2',
                 network: _network(
                   name: 'proxy',
                   acceptDns: false,
@@ -314,6 +320,7 @@ void main() {
           findVpnRouteConflict(
             const <AndroidVpnMember>[],
             AndroidVpnMember(
+              id: 'n1',
               network: _network(
                 name: 'dns-and-proxy',
                 proxyCidrs: ['100.100.100.0/24'],
@@ -360,7 +367,7 @@ void main() {
 
       expect(vpn.started.single.networkName, 'alpha');
       expect(vpn.started.single.addresses, ['10.126.126.2/24']);
-      expect(backend.tunName, 'alpha');
+      expect(backend.tunId, 'n1');
       expect(backend.tunFd, 9);
     });
 
@@ -381,10 +388,10 @@ void main() {
       ]);
       // Existing member was detached (0) before rebuilding, then both got fd 10.
       expect(backend.tunCalls, [
-        ('alpha', 9),
-        ('alpha', 0),
-        ('alpha', 10),
-        ('beta', 10),
+        ('n1', 9),
+        ('n1', 0),
+        ('n1', 10),
+        ('n2', 10),
       ]);
       expect(vpn.stops, 0);
     });
@@ -400,14 +407,14 @@ void main() {
         await backend.start('n2', _network(name: 'beta', ipv4: '10.2.0.1/24'));
         backend.tunCalls.clear();
 
-        await backend.stop(['alpha']);
+        await backend.stop(['n1']);
 
         expect(vpn.stops, 0, reason: 'beta still uses the shared VPN');
         expect(vpn.started.last.networkName, 'beta');
         expect(vpn.started.last.addresses, ['10.2.0.1/24']);
-        expect(backend.tunCalls, [('beta', 0), ('beta', 11)]);
+        expect(backend.tunCalls, [('n2', 0), ('n2', 11)]);
 
-        await backend.stop(['beta']);
+        await backend.stop(['n2']);
         expect(vpn.stops, 1, reason: 'last TUN network tears down the VPN');
       },
     );
@@ -449,10 +456,10 @@ void main() {
       await backend.start('n1', _network());
       await backend.start('n2', _network(name: 'beta', noTun: true));
 
-      await backend.stop(['beta']);
+      await backend.stop(['n2']);
       expect(vpn.stops, 0, reason: 'the TUN network still owns the VPN');
 
-      await backend.stop(['alpha']);
+      await backend.stop(['n1']);
       expect(vpn.stops, 1, reason: 'its owner stopped the VPN');
     });
 
@@ -463,7 +470,7 @@ void main() {
 
       await expectLater(backend.start('n1', _network()), throwsStateError);
 
-      expect(backend.deleted, ['alpha']);
+      expect(backend.deleted, ['n1']);
       expect(vpn.stops, 1, reason: 'a failed start leaves no VPN behind');
     });
 
@@ -483,10 +490,10 @@ void main() {
         );
 
         expect(vpn.stops, 0, reason: 'alpha still owns the VPN service');
-        expect(backend.deleted, ['beta']);
-        expect(backend.tunCalls, [('alpha', 0), ('alpha', 9)]);
+        expect(backend.deleted, ['n2']);
+        expect(backend.tunCalls, [('n1', 0), ('n1', 9)]);
 
-        await backend.stop(['alpha']);
+        await backend.stop(['n1']);
         expect(vpn.stops, 1, reason: 'its owner can still stop it');
       },
     );
@@ -505,11 +512,11 @@ void main() {
           throwsStateError,
         );
 
-        expect(backend.deleted, ['beta']);
+        expect(backend.deleted, ['n2']);
         expect(vpn.started, hasLength(3));
         expect(vpn.started.last.networkName, 'alpha');
         expect(vpn.stops, 0);
-        expect(backend.tunCalls.last, ('alpha', 11));
+        expect(backend.tunCalls.last, ('n1', 11));
       },
     );
 
@@ -529,13 +536,13 @@ void main() {
         );
 
         expect(vpn.stops, 0);
-        expect(backend.tunCalls.last, ('alpha', 10));
+        expect(backend.tunCalls.last, ('n1', 10));
         vpn.failingNames.clear();
         await backend.collectInfos();
         await pumpEventQueue();
         expect(vpn.started.last.networkName, 'alpha');
         expect(vpn.started.last.addresses, ['10.1.0.1/24']);
-        expect(backend.tunCalls.last, ('alpha', 11));
+        expect(backend.tunCalls.last, ('n1', 11));
       },
     );
 
@@ -550,7 +557,7 @@ void main() {
         expect(vpn.started.single.addresses, ['10.126.126.1/24']);
 
         backend.collected = {
-          'alpha': {
+          'n1': {
             'running': true,
             'my_node_info': {
               'virtual_ipv4': {
@@ -565,7 +572,7 @@ void main() {
 
         expect(vpn.started, hasLength(2));
         expect(vpn.started.last.addresses, ['10.126.126.5/24']);
-        expect(backend.tunCalls.last, ('alpha', 10));
+        expect(backend.tunCalls.last, ('n1', 10));
       },
     );
 
@@ -576,7 +583,7 @@ void main() {
       await backend.start('n1', _network(name: 'alpha'));
       backend.failNextAttachFd = 10;
       backend.collected = {
-        'alpha': {
+        'n1': {
           'running': true,
           'my_node_info': {
             'virtual_ipv4': {
@@ -605,11 +612,11 @@ void main() {
       await backend.start('n1', _network());
       vpn.stopError = StateError('the channel is gone');
 
-      await expectLater(backend.stop(['alpha']), throwsStateError);
+      await expectLater(backend.stop(['n1']), throwsStateError);
 
       // The service may still be up, so the owner keeps it and tries again.
       vpn.stopError = null;
-      await backend.stop(['alpha']);
+      await backend.stop(['n1']);
       expect(vpn.stops, 2);
     });
 
@@ -623,16 +630,16 @@ void main() {
         await backend.start('n2', _network(name: 'beta', ipv4: '10.2.0.1/24'));
         vpn.startError = StateError('replacement failed');
 
-        await expectLater(backend.stop(['beta']), throwsStateError);
+        await expectLater(backend.stop(['n2']), throwsStateError);
 
         expect(vpn.stops, 0);
-        expect(backend.tunCalls.last, ('alpha', 8));
+        expect(backend.tunCalls.last, ('n1', 8));
         vpn.startError = null;
         await backend.collectInfos();
         await pumpEventQueue();
         expect(vpn.started.last.networkName, 'alpha');
 
-        await backend.stop(['alpha']);
+        await backend.stop(['n1']);
         expect(vpn.stops, 1);
       },
     );
@@ -642,7 +649,7 @@ void main() {
       final backend = _TestAndroidBackend(vpn.record);
       await backend.start('n1', _network());
       vpn.stopError = StateError('the channel is gone');
-      await expectLater(backend.stop(['alpha']), throwsStateError);
+      await expectLater(backend.stop(['n1']), throwsStateError);
 
       // The instance is gone and no later stop names it, so only disposing
       // the backend can still release the service.
@@ -672,7 +679,7 @@ void main() {
 
       // The service is released, so the stop super.dispose issues for whatever
       // EasyTier still lists is not passed on to the VPN a second time.
-      await backend.stop(['alpha']);
+      await backend.stop(['n1']);
       expect(vpn.stops, 1);
     });
 
@@ -686,7 +693,7 @@ void main() {
 
       await backend.handleVpnRevoked();
 
-      expect(backend.tunCalls, [('alpha', 0)]);
+      expect(backend.tunCalls, [('n1', 0)]);
       expect(vpn.stops, 0);
     });
 

@@ -70,7 +70,7 @@ void main() {
       reason: 'EasyTier refuses a second instance of the same name',
     );
 
-    await client.stop(['yukari-test-manual']);
+    await client.stop(['manual']);
     expect((await client.collect(saved)).keys, ['boot']);
   });
 }

@@ -68,7 +68,7 @@ class ServiceBackend extends NetworkBackend {
       _request('start', {'id': id});
 
   @override
-  Future<void> stop(List<String> names) => _request('stop', {'names': names});
+  Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
 
   /// The service runs privileged, so every network may create its TUN.
   @override

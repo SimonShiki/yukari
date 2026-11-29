@@ -44,9 +44,9 @@ final class ServiceLikeBackend extends FakeBackend {
   }
 
   @override
-  Future<void> stop(List<String> names) async {
+  Future<void> stop(List<String> ids) async {
     stops++;
     await _wait();
-    await super.stop(names);
+    await super.stop(ids);
   }
 }

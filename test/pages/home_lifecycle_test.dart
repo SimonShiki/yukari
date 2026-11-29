@@ -37,7 +37,7 @@ void main() {
     received = 1000;
     backend = CountingBackend(
       collected: () => {
-        'alpha': instanceInfo(peers: [instancePeer(rx: received)]),
+        'n1': instanceInfo(peers: [instancePeer(rx: received)]),
       },
     );
     home = HomeController(

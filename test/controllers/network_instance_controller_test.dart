@@ -19,7 +19,7 @@ void main() {
 
   test('refresh collects its own network and records the events', () async {
     await seedNetworks();
-    final backend = FakeBackend(collected: () => {'alpha': _info});
+    final backend = FakeBackend(collected: () => {'n1': _info});
     final controller = NetworkInstanceController(id: 'n1', backend: backend);
     addTearDown(controller.dispose);
 
@@ -42,7 +42,7 @@ void main() {
 
   test('an unknown network is missing and collects nothing', () async {
     await seedNetworks();
-    final backend = FakeBackend(collected: () => {'alpha': _info});
+    final backend = FakeBackend(collected: () => {'n1': _info});
     final controller = NetworkInstanceController(id: 'gone', backend: backend);
     addTearDown(controller.dispose);
 
@@ -151,7 +151,7 @@ void main() {
     'setActive refreshes now, then on the interval only while active',
     (tester) async {
       await tester.runAsync(seedNetworks);
-      final backend = CountingBackend(collected: () => {'alpha': _info});
+      final backend = CountingBackend(collected: () => {'n1': _info});
       final controller = NetworkInstanceController(
         id: 'n1',
         backend: backend,
@@ -196,7 +196,7 @@ void main() {
 
 /// A backend whose collection waits for the test to release it.
 class _GatedBackend extends FakeBackend {
-  _GatedBackend() : super(collected: () => {'alpha': _info});
+  _GatedBackend() : super(collected: () => {'n1': _info});
 
   final gate = Completer<void>();
 
@@ -252,7 +252,7 @@ final Map<String, Object?> _info = {
 
 /// A backend that can start failing.
 class _FlakyBackend extends FakeBackend {
-  _FlakyBackend() : super(collected: () => {'alpha': _info});
+  _FlakyBackend() : super(collected: () => {'n1': _info});
 
   bool fail = false;
 

@@ -12,17 +12,20 @@ const _magicDnsRoute = '$magicDnsServer/32';
 /// One TUN-enabled network participating in Android's shared VPN interface.
 final class AndroidVpnMember {
   const AndroidVpnMember({
+    required this.id,
     required this.network,
     this.assignedIpv4,
     this.assignedIpv6,
   });
 
+  final String id;
   final Network network;
   final String? assignedIpv4;
   final String? assignedIpv6;
 
   AndroidVpnMember withAssignedAddresses({String? ipv4, String? ipv6}) =>
       AndroidVpnMember(
+        id: id,
         network: network,
         assignedIpv4: ipv4 ?? assignedIpv4,
         assignedIpv6: ipv6 ?? assignedIpv6,
@@ -101,8 +104,8 @@ final class AndroidVpnConfig {
 }
 
 /// Builds the single-network VPN request for [network].
-AndroidVpnConfig androidVpnRequest(Network network) =>
-    buildAndroidVpnConfig([AndroidVpnMember(network: network)]);
+AndroidVpnConfig androidVpnRequest(Network network, {String id = ''}) =>
+    buildAndroidVpnConfig([AndroidVpnMember(id: id, network: network)]);
 
 /// Aggregates [members] into one Android `VpnService` configuration.
 AndroidVpnConfig buildAndroidVpnConfig(Iterable<AndroidVpnMember> members) {
@@ -155,7 +158,7 @@ String? findVpnRouteConflict(
     }
   }
   for (final member in existing) {
-    if (member.network.networkName == candidate.network.networkName) continue;
+    if (member.id == candidate.id) continue;
     final existingRoutes = member.claimedRoutes;
     for (final existingRoute in existingRoutes) {
       for (final candidateRoute in candidateRoutes) {

@@ -40,7 +40,7 @@ void main() {
       initialTab: initialTab,
       tab: tab,
       backend: FakeBackend(
-        collected: () => running ? {'alpha': collected ?? _instance} : {},
+        collected: () => running ? {'n1': collected ?? _instance} : {},
       ),
     );
     addTearDown(controller.dispose);
@@ -95,7 +95,7 @@ void main() {
 
     await tester.runAsync(
       () => refreshInstances(
-        FakeBackend(collected: () => {'alpha': payload, 'beta': _instance}),
+        FakeBackend(collected: () => {'n1': payload, 'n2': _instance}),
       ),
     );
     await tester.pumpAndSettle();

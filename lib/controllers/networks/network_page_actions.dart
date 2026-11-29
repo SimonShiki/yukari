@@ -197,7 +197,7 @@ extension NetworkPageActions on NetworkPageController {
   Future<void> _stop(String id, Network network) async {
     transitions.value = {...transitions.value, id: NetworkTransition.stopping};
     try {
-      await activeBackend.stop([network.networkName]);
+      await activeBackend.stop([id]);
       // The store outlives this controller, so a settled stop is reflected
       // even if the page is gone.
       forgetInstances([id]);

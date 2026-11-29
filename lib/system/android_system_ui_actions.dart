@@ -46,12 +46,11 @@ extension _AndroidSystemUiActions on AndroidSystemUi {
   }
 
   Future<void> _stopInstances(List<MapEntry<String, Instance>> entries) async {
+    final ids = [for (final entry in entries) entry.key];
     try {
-      await _backend.stop([
-        for (final entry in entries) entry.value.network.networkName,
-      ]);
+      await _backend.stop(ids);
       // The store outlives this listener, so a settled stop shows at once.
-      running.forgetInstances([for (final entry in entries) entry.key]);
+      running.forgetInstances(ids);
       await running.refreshInstances(_backend);
     } catch (_) {
       // A tile or notification tap has no UI to report to: the next

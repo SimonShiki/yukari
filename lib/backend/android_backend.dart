@@ -27,7 +27,7 @@ class AndroidBackend extends FfiBackend {
   final AndroidVpn _vpn;
   final bool _ownsSystemRevoke;
 
-  /// Active TUN-enabled members keyed by EasyTier instance (`networkName`).
+  /// Active TUN-enabled members keyed by network id.
   final _tunMembers = <String, AndroidVpnMember>{};
   final _lastAssignedInfo = <String, String>{};
   AndroidVpnConfig? _activeVpnConfig;
@@ -44,7 +44,7 @@ class AndroidBackend extends FfiBackend {
       return;
     }
 
-    final candidate = AndroidVpnMember(network: network);
+    final candidate = AndroidVpnMember(id: id, network: network);
     await _runVpnOp(() async {
       final conflict = findVpnRouteConflict(_tunMembers.values, candidate);
       if (conflict != null) {
@@ -52,32 +52,30 @@ class AndroidBackend extends FfiBackend {
       }
 
       await super.start(id, network);
-      final previousMembers = _tunMembers.keys.toList();
+      final previousIds = _tunMembers.keys.toList();
       final previousFd = _activeFd;
       final previousConfig = _activeVpnConfig;
-      final nextMembers = {..._tunMembers, network.networkName: candidate};
+      final nextMembers = {..._tunMembers, id: candidate};
       final nextConfig = buildAndroidVpnConfig(nextMembers.values);
       int? establishedFd;
 
       try {
-        for (final name in previousMembers) {
-          await _detachQuietly(name);
+        for (final activeId in previousIds) {
+          await _detachQuietly(activeId);
         }
         final fd = establishedFd = await _startVpn(nextConfig);
-        for (final name in nextMembers.keys) {
-          await setTunFd(name, fd);
+        for (final activeId in nextMembers.keys) {
+          await setTunFd(activeId, fd);
         }
-        _tunMembers[network.networkName] = candidate;
+        _tunMembers[id] = candidate;
         _activeVpnConfig = nextConfig;
         _activeFd = fd;
         _needsVpnRebuild = false;
       } catch (_) {
-        await super.stop([network.networkName]);
-        if (previousMembers.isEmpty) {
+        await super.stop([id]);
+        if (previousIds.isEmpty) {
           await _stopVpnQuietly();
-          _activeVpnConfig = null;
-          _activeFd = null;
-          _needsVpnRebuild = false;
+          _clearVpnState();
         } else if (establishedFd != null && previousConfig != null) {
           try {
             await _rebuildVpn(
@@ -92,8 +90,8 @@ class AndroidBackend extends FfiBackend {
             }
           }
         } else if (previousFd != null) {
-          for (final name in previousMembers) {
-            await _attachQuietly(name, previousFd);
+          for (final activeId in previousIds) {
+            await _attachQuietly(activeId, previousFd);
           }
         }
         rethrow;
@@ -101,27 +99,25 @@ class AndroidBackend extends FfiBackend {
     });
   }
 
-  /// Stops [names] and updates or tears down the shared VPN service when any
+  /// Stops [ids] and updates or tears down the shared VPN service when any
   /// of them participated in it.
   @override
-  Future<void> stop(List<String> names) async {
+  Future<void> stop(List<String> ids) async {
     await _runVpnOp(() async {
-      await super.stop(names);
-      final removesMember = names.any(_tunMembers.containsKey);
+      await super.stop(ids);
+      final removesMember = ids.any(_tunMembers.containsKey);
       final retryPendingStop = _tunMembers.isEmpty && _activeVpnConfig != null;
       if (!removesMember && !retryPendingStop) return;
 
-      for (final name in names) {
-        _tunMembers.remove(name);
-        _lastAssignedInfo.remove(name);
+      for (final id in ids) {
+        _tunMembers.remove(id);
+        _lastAssignedInfo.remove(id);
       }
       if (_tunMembers.isEmpty) {
         await _vpn.stop();
         // Keep _activeVpnConfig non-null until stop() succeeds so a later
         // retry or dispose() still releases a live VPN service.
-        _activeVpnConfig = null;
-        _activeFd = null;
-        _needsVpnRebuild = false;
+        _clearVpnState();
         return;
       }
 
@@ -145,18 +141,16 @@ class AndroidBackend extends FfiBackend {
 
   /// Detaches TUN instances and clears VPN state after Android revokes the VPN.
   Future<void> handleVpnRevoked() => _runVpnOp(() async {
-    final names = _tunMembers.keys.toList();
-    for (final name in names) {
-      await _detachQuietly(name);
+    final ids = _tunMembers.keys.toList();
+    for (final id in ids) {
+      await _detachQuietly(id);
     }
     try {
-      if (names.isNotEmpty) await super.stop(names);
+      if (ids.isNotEmpty) await super.stop(ids);
     } finally {
       _tunMembers.clear();
       _lastAssignedInfo.clear();
-      _activeVpnConfig = null;
-      _activeFd = null;
-      _needsVpnRebuild = false;
+      _clearVpnState();
     }
   });
 
@@ -175,22 +169,20 @@ class AndroidBackend extends FfiBackend {
     }
     await _runVpnOp(() async {
       if (_activeVpnConfig != null || _tunMembers.isNotEmpty) {
-        for (final name in _tunMembers.keys.toList()) {
-          await _detachQuietly(name);
+        for (final id in _tunMembers.keys.toList()) {
+          await _detachQuietly(id);
         }
         await _stopVpnQuietly();
         _tunMembers.clear();
         _lastAssignedInfo.clear();
-        _activeVpnConfig = null;
-        _activeFd = null;
-        _needsVpnRebuild = false;
+        _clearVpnState();
       }
     });
     await super.dispose();
   }
 
-  /// Hands [instanceName] the TUN file descriptor [fd]. Overridable, so the
-  /// backend can be driven without an EasyTier instance of that name.
-  Future<void> setTunFd(String instanceName, int fd) async =>
-      await Isolate.run(() => native.setTunFd(instanceName, fd));
+  /// Hands the instance keyed by [id] the TUN file descriptor [fd].
+  /// Overridable, so the backend can be driven without an EasyTier instance.
+  Future<void> setTunFd(String id, int fd) async =>
+      await Isolate.run(() => native.setTunFd(id, fd));
 }

@@ -151,7 +151,7 @@ void main() {
     var received = 0;
     final backend = FakeBackend(
       collected: () => {
-        'alpha': instanceInfo(peers: [instancePeer(rx: received, tx: 0)]),
+        'n1': instanceInfo(peers: [instancePeer(rx: received, tx: 0)]),
       },
     );
     final platform = FakeTrayPlatform();
@@ -182,7 +182,7 @@ void main() {
   });
 
   test('counts this device in a lone running network', () async {
-    final backend = FakeBackend(collected: () => {'alpha': instanceInfo()});
+    final backend = FakeBackend(collected: () => {'n1': instanceInfo()});
     final platform = FakeTrayPlatform();
     await controller(platform, backend: backend).start();
     await pumpEventQueue();

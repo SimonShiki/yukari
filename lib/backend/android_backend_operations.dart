@@ -95,22 +95,28 @@ extension _AndroidBackendOperations on AndroidBackend {
     }
   }
 
+  void _clearVpnState() {
+    _activeVpnConfig = null;
+    _activeFd = null;
+    _needsVpnRebuild = false;
+  }
+
   Future<void> _rebuildVpn(
     AndroidVpnConfig config, {
     int? activeFd,
     AndroidVpnConfig? activeConfig,
   }) async {
-    final activeNames = _tunMembers.keys.toList();
-    for (final name in activeNames) {
-      await _detachQuietly(name);
+    final activeIds = _tunMembers.keys.toList();
+    for (final id in activeIds) {
+      await _detachQuietly(id);
     }
     final previousFd = activeFd ?? _activeFd;
     final previousConfig = activeConfig ?? _activeVpnConfig;
     int? establishedFd;
     try {
       final fd = establishedFd = await _startVpn(config);
-      for (final name in activeNames) {
-        await setTunFd(name, fd);
+      for (final id in activeIds) {
+        await setTunFd(id, fd);
       }
       _activeVpnConfig = config;
       _activeFd = fd;
@@ -119,8 +125,8 @@ extension _AndroidBackendOperations on AndroidBackend {
       _needsVpnRebuild = true;
       if (establishedFd == null) {
         if (previousFd != null) {
-          for (final name in activeNames) {
-            await _attachQuietly(name, previousFd);
+          for (final id in activeIds) {
+            await _attachQuietly(id, previousFd);
           }
         }
         _activeVpnConfig = previousConfig;
@@ -128,8 +134,8 @@ extension _AndroidBackendOperations on AndroidBackend {
         rethrow;
       }
 
-      for (final name in activeNames) {
-        await _detachQuietly(name);
+      for (final id in activeIds) {
+        await _detachQuietly(id);
       }
       if (previousConfig == null || previousConfig == config) {
         _activeVpnConfig = config;
@@ -140,13 +146,13 @@ extension _AndroidBackendOperations on AndroidBackend {
       int? rollbackFd;
       try {
         rollbackFd = await _startVpn(previousConfig);
-        await _attachAll(activeNames, rollbackFd);
+        await _attachAll(activeIds, rollbackFd);
         _activeVpnConfig = previousConfig;
         _activeFd = rollbackFd;
         _needsVpnRebuild = false;
       } catch (_) {
         if (rollbackFd == null) {
-          await _attachAll(activeNames, establishedFd);
+          await _attachAll(activeIds, establishedFd);
           _activeVpnConfig = config;
           _activeFd = establishedFd;
         } else {
@@ -158,14 +164,14 @@ extension _AndroidBackendOperations on AndroidBackend {
     }
   }
 
-  Future<void> _attachAll(List<String> names, int fd) async {
+  Future<void> _attachAll(List<String> ids, int fd) async {
     try {
-      for (final name in names) {
-        await setTunFd(name, fd);
+      for (final id in ids) {
+        await setTunFd(id, fd);
       }
     } catch (_) {
-      for (final name in names) {
-        await _detachQuietly(name);
+      for (final id in ids) {
+        await _detachQuietly(id);
       }
       await _stopVpnQuietly();
       _activeVpnConfig = null;
@@ -182,17 +188,17 @@ extension _AndroidBackendOperations on AndroidBackend {
     dns: config.dns,
   );
 
-  Future<void> _detachQuietly(String name) async {
+  Future<void> _detachQuietly(String id) async {
     try {
-      await setTunFd(name, 0);
+      await setTunFd(id, 0);
     } catch (_) {
       // Instance may already be gone.
     }
   }
 
-  Future<void> _attachQuietly(String name, int fd) async {
+  Future<void> _attachQuietly(String id, int fd) async {
     try {
-      await setTunFd(name, fd);
+      await setTunFd(id, fd);
     } catch (_) {
       // Best-effort restoration.
     }

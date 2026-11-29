@@ -15,7 +15,7 @@ void main() {
 
   test('identical polls keep the map and do not notify subscribers', () async {
     final revision = instancesRevision.peek();
-    final backend = CountingBackend(collected: () => {'alpha': _info()});
+    final backend = CountingBackend(collected: () => {'n1': _info()});
     var updates = 0;
     addTearDown(
       effect(() {
@@ -65,7 +65,7 @@ void main() {
     addTearDown(() => clearInstanceLogs('n1'));
     final backend = FakeBackend(
       collected: () => {
-        'alpha': _info()..['events'] = [event],
+        'n1': _info()..['events'] = [event],
       },
     );
     await refreshInstances(backend);
@@ -81,7 +81,7 @@ void main() {
   test('a changed network keeps the other instance object stable', () async {
     var beta = _info();
     final backend = FakeBackend(
-      collected: () => {'alpha': _info(), 'beta': beta},
+      collected: () => {'n1': _info(), 'n2': beta},
     );
     await refreshInstances(backend);
     final first = instances.peek();
@@ -97,7 +97,7 @@ void main() {
 
   test('saved configuration changes and reordering are published', () async {
     final backend = FakeBackend(
-      collected: () => {'alpha': _info(), 'beta': _info()},
+      collected: () => {'n1': _info(), 'n2': _info()},
     );
     await refreshInstances(backend);
     final first = instances.peek()['n1'];
@@ -117,7 +117,7 @@ void main() {
     () async {
       final peers = [instancePeer(), instancePeer(rx: 2000, tx: 1000)];
       var info = instanceInfo(peers: peers);
-      final backend = FakeBackend(collected: () => {'alpha': info});
+      final backend = FakeBackend(collected: () => {'n1': info});
       await refreshInstances(backend);
       final first = instances.peek();
 
@@ -160,7 +160,7 @@ void main() {
   for (final change in changes.entries) {
     test('publishes a change to ${change.key}', () async {
       final info = _info();
-      final backend = FakeBackend(collected: () => {'alpha': info});
+      final backend = FakeBackend(collected: () => {'n1': info});
       await refreshInstances(backend);
       final first = instances.peek();
 
@@ -181,7 +181,7 @@ void main() {
       'active': true,
       'recovered': '1',
     });
-    final backend = FakeBackend(collected: () => {'alpha': info});
+    final backend = FakeBackend(collected: () => {'n1': info});
     await refreshInstances(backend);
     final first = instances.peek();
 

@@ -161,7 +161,7 @@ void main() {
       backend: FakeBackend(
         collected: () => running
             ? {
-                'alpha': {'running': true},
+                'n1': {'running': true},
               }
             : {},
       ),
@@ -245,7 +245,7 @@ void main() {
       size: const Size(1000, 800),
       backend: FakeBackend(
         collected: () => {
-          'alpha': {'running': true},
+          'n1': {'running': true},
         },
       ),
       settle: false,
@@ -283,7 +283,7 @@ void main() {
       backend: FakeBackend(
         collected: () => running
             ? {
-                'alpha': {'running': true},
+                'n1': {'running': true},
               }
             : {},
       ),
@@ -567,7 +567,7 @@ void main() {
   ) async {
     final backend = FakeBackend(
       collected: () => {
-        'alpha': {'running': true},
+        'n1': {'running': true},
       },
     );
     final controller = await pumpSelecting(tester, backend: backend);
@@ -579,7 +579,7 @@ void main() {
       'beta',
     ]);
     // The network that runs is stopped before the store forgets it.
-    expect(backend.stopped, ['alpha']);
+    expect(backend.stopped, ['n1']);
     expect(saved.networks.value, isEmpty);
     expect(controller.deleting.value, isEmpty);
     expect(controller.selection.selecting.value, isFalse);
