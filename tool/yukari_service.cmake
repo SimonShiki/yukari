@@ -1,7 +1,7 @@
 # Builds the background service (packages/yukari_core/bin/yukari_service.dart)
-# with `dart build cli` and installs it as bin/yukari-service in the app bundle.
-# Its libraries go to lib/, where the service looks for them; on Linux that is
-# where the app keeps the same EasyTier library.
+# with `dart build cli` and installs its bundle intact under service/ in the
+# app bundle (`service/bin/yukari_service` and its self-contained
+# `service/lib/`).
 function(yukari_add_service)
   # FLUTTER_ROOT and PROJECT_DIR stay local to flutter/, so read them here too.
   include("${CMAKE_CURRENT_SOURCE_DIR}/flutter/ephemeral/generated_config.cmake")
@@ -27,11 +27,8 @@ function(yukari_add_service)
   # Both run build hooks in .dart_tool, so never at once.
   add_dependencies(yukari_service flutter_assemble)
 
-  install(PROGRAMS "${EXECUTABLE}"
-    DESTINATION "${CMAKE_INSTALL_PREFIX}/bin"
-    RENAME "yukari-service${CMAKE_EXECUTABLE_SUFFIX}"
-    COMPONENT Runtime)
-  install(DIRECTORY "${OUTPUT_DIR}/bundle/lib/"
-    DESTINATION "${CMAKE_INSTALL_PREFIX}/lib"
+  install(DIRECTORY "${OUTPUT_DIR}/bundle/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/service"
+    USE_SOURCE_PERMISSIONS
     COMPONENT Runtime)
 endfunction()

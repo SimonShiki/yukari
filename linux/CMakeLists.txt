@@ -112,7 +112,7 @@ install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
    COMPONENT Runtime)
 
-# Build and bundle the background service, which shares the EasyTier library.
+# Build and bundle the background service.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../tool/yukari_service.cmake")
 yukari_add_service()
 

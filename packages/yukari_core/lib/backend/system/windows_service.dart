@@ -52,7 +52,7 @@ final class WindowsService extends SystemService {
   /// Replaces the copy with the bundle around [executable] and returns the copy
   /// to register.
   ///
-  /// [executable] is the app's `bin/yukari-service.exe`; the service finds its
+  /// [executable] is the app's `service/bin/yukari_service.exe`; the service finds its
   /// native libraries in the `lib` directory beside that `bin`, so the copy
   /// keeps the same layout. [prepare] stops the service first, because the copy
   /// being replaced is the file it runs from.

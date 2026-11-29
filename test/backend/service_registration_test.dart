@@ -7,16 +7,15 @@ import 'package:yukari_core/backend/system/systemd_service.dart';
 
 void main() {
   test('systemd unit quotes and escapes the command line', () {
-    final unit = SystemdService.unit('/opt/Yukari App/bin/yukari-service', [
-      'run',
-      '--data-dir',
-      r'/home/u/100%"$x\y',
-    ]);
+    final unit = SystemdService.unit(
+      '/opt/Yukari App/service/bin/yukari_service',
+      ['run', '--data-dir', r'/home/u/100%"$x\y'],
+    );
     expect(
       unit,
       contains(
-        r'ExecStart="/opt/Yukari App/bin/yukari-service" "run" "--data-dir" '
-        r'"/home/u/100%%\"$$x\\y"',
+        r'ExecStart="/opt/Yukari App/service/bin/yukari_service" "run" '
+        r'"--data-dir" "/home/u/100%%\"$$x\\y"',
       ),
     );
     expect(unit, contains('RuntimeDirectory=yukari'));
@@ -55,16 +54,16 @@ void main() {
     late File executable;
     late SystemdService service;
 
-    /// Lays out the app bundle, with [libraries] in its `lib`.
+    /// Lays out the app bundle, with [libraries] in its `service/lib`.
     void bundle(List<String> libraries) {
-      final app = p.join(directory.path, 'app');
-      executable = File(p.join(app, 'bin', 'yukari-service'))
+      final serviceDir = p.join(directory.path, 'app', 'service');
+      executable = File(p.join(serviceDir, 'bin', 'yukari_service'))
         ..createSync(recursive: true)
         ..writeAsStringSync('service');
       // A build anyone could write, whose modes must not carry over.
       Process.runSync('chmod', ['777', executable.path]);
       for (final name in libraries) {
-        File(p.join(app, 'lib', name))
+        File(p.join(serviceDir, 'lib', name))
           ..createSync(recursive: true)
           ..writeAsStringSync(name);
       }
@@ -82,27 +81,39 @@ void main() {
     });
 
     test('copies the service where no one else may write it', () async {
-      bundle(['libeasytier_ffi.so', 'libflutter_linux_gtk.so']);
+      bundle(['libdartaotyukari_service.so', 'libeasytier_ffi.so']);
 
       final staged = await service.prepare(executable.path);
 
-      expect(staged, p.join(service.root, 'bin', 'yukari-service'));
+      expect(staged, p.join(service.root, 'bin', 'yukari_service'));
       expect(File(staged).readAsStringSync(), 'service');
       expect(File(staged).statSync().mode & 0x1FF, 0x1ED /* 0755 */);
-      expect(stagedLibraries(), ['libeasytier_ffi.so']);
+      expect(
+        stagedLibraries(),
+        unorderedEquals(['libdartaotyukari_service.so', 'libeasytier_ffi.so']),
+      );
     });
 
     test('copies the library a release build downloaded', () async {
       // Release builds bundle the prebuilt library under its asset name.
-      bundle(['linux-x86_64-libeasytier_ffi.so', 'libapp.so']);
+      bundle([
+        'libdartaotyukari_service.so',
+        'linux-x86_64-libeasytier_ffi.so',
+      ]);
 
       await service.prepare(executable.path);
 
-      expect(stagedLibraries(), ['linux-x86_64-libeasytier_ffi.so']);
+      expect(
+        stagedLibraries(),
+        unorderedEquals([
+          'libdartaotyukari_service.so',
+          'linux-x86_64-libeasytier_ffi.so',
+        ]),
+      );
     });
 
     test('fails rather than staging a service without its library', () async {
-      bundle(['libapp.so']);
+      bundle(['libdartaotyukari_service.so']);
 
       await expectLater(
         service.prepare(executable.path),

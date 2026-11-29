@@ -13,14 +13,18 @@ void main() {
   late WindowsService service;
   late String bundled;
 
-  /// Writes the layout the app ships: `bin/yukari-service.exe` and the `lib`
-  /// directory beside it, which holds the native libraries the service loads.
+  /// Writes the layout the app ships: `service/bin/yukari_service.exe` and
+  /// the `service/lib` directory beside it, which holds the native libraries
+  /// the service loads.
   Future<void> bundleApp({
     String library = 'windows-x64-easytier_ffi.dll',
   }) async {
-    final bin = await Directory(p.join(app.path, 'bin')).create();
-    await File(p.join(bin.path, 'yukari-service.exe')).writeAsString('service');
-    final lib = await Directory(p.join(app.path, 'lib')).create();
+    final serviceDir = await Directory(
+      p.join(app.path, 'service'),
+    ).create();
+    final bin = await Directory(p.join(serviceDir.path, 'bin')).create();
+    await File(p.join(bin.path, 'yukari_service.exe')).writeAsString('service');
+    final lib = await Directory(p.join(serviceDir.path, 'lib')).create();
     await File(p.join(lib.path, library)).writeAsString('library');
   }
 
@@ -29,7 +33,7 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     app = await Directory(p.join(directory.path, 'app')).create();
     service = WindowsService(root: p.join(directory.path, 'service'));
-    bundled = p.join(app.path, 'bin', 'yukari-service.exe');
+    bundled = p.join(app.path, 'service', 'bin', 'yukari_service.exe');
     await bundleApp();
   });
 
@@ -49,7 +53,7 @@ void main() {
   test('runs the service from a copy of the app bundle', () async {
     final staged = await service.stage(bundled);
 
-    expect(staged, p.join(service.root, 'bin', 'yukari-service.exe'));
+    expect(staged, p.join(service.root, 'bin', 'yukari_service.exe'));
     expect(await File(staged).readAsString(), 'service');
     expect(
       await File(p.join(service.root, 'lib', 'windows-x64-easytier_ffi.dll'))

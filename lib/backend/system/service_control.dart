@@ -48,11 +48,12 @@ final class SystemServiceControl implements ServiceControl {
   final SystemService? system;
   final String executable;
 
-  /// The service executable bundled in `bin/` beside the app.
+  /// The service executable bundled in `service/bin/` beside the app.
   static String get bundledExecutable => p.join(
     p.dirname(Platform.resolvedExecutable),
+    'service',
     'bin',
-    Platform.isWindows ? 'yukari-service.exe' : 'yukari-service',
+    Platform.isWindows ? 'yukari_service.exe' : 'yukari_service',
   );
 
   @override

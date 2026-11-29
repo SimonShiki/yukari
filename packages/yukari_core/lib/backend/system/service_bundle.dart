@@ -11,14 +11,14 @@ import 'package:path/path.dart' as p;
 /// an unpacked archive or an AppImage lives where its user writes, and
 /// whoever replaces the file the OS starts gains those privileges.
 ///
-/// [executable] is the app's `bin/yukari-service`; the service finds its
-/// native libraries in the `lib` directory beside that `bin`, so the copy
-/// keeps the same layout. With [library], only the libraries whose names it
-/// accepts are copied from `lib`, and staging fails when there are none.
+/// [executable] is the app's `service/bin/yukari_service`; the service finds
+/// its native libraries in the `lib` directory beside that `bin`, so the copy
+/// keeps the same layout. With [requiredLibrary], staging fails unless at least
+/// one top-level entry in `lib` satisfies it.
 Future<String> stageBundle(
   String executable,
   String root, {
-  bool Function(String name)? library,
+  bool Function(String name)? requiredLibrary,
 }) async {
   final bin = File(executable).parent;
   final lib = Directory(p.join(bin.parent.path, 'lib'));
@@ -30,11 +30,15 @@ Future<String> stageBundle(
     if (await directory.exists()) await directory.delete(recursive: true);
     await directory.create(recursive: true);
     await _copyInto(bin, Directory(p.join(root, 'bin')));
-    final libraries = await lib.exists()
-        ? await _copyInto(lib, Directory(p.join(root, 'lib')), keep: library)
-        : 0;
+    final hasLibrary = await lib.exists()
+        ? await _copyInto(
+            lib,
+            Directory(p.join(root, 'lib')),
+            required: requiredLibrary,
+          )
+        : requiredLibrary == null;
     // A service without its library fails only once asked to start a network.
-    if (library != null && libraries == 0) {
+    if (!hasLibrary) {
       throw FileSystemException('No service library to stage', lib.path);
     }
   } finally {
@@ -52,26 +56,27 @@ Future<void> removeBundle(String root) async {
 int _umask(int mask) => DynamicLibrary.process()
     .lookupFunction<Uint32 Function(Uint32), int Function(int)>('umask')(mask);
 
-/// Copies every file of [source] into [target], keeping the layout; with
-/// [keep], only the top-level entries whose names it accepts. Answers how many
-/// files it copied.
-Future<int> _copyInto(
+/// Copies every file of [source] into [target], keeping the layout. With
+/// [required], answers whether any copied top-level entry satisfies it;
+/// otherwise answers `true`.
+Future<bool> _copyInto(
   Directory source,
   Directory target, {
-  bool Function(String name)? keep,
+  bool Function(String name)? required,
 }) async {
   await target.create(recursive: true);
-  var copied = 0;
+  var found = required == null;
   await for (final entry in source.list(recursive: true)) {
     final relative = p.relative(entry.path, from: source.path);
-    if (keep != null && !keep(p.split(relative).first)) continue;
     final destination = p.join(target.path, relative);
     if (entry is Directory) {
       await Directory(destination).create(recursive: true);
     } else if (entry is File) {
       await entry.copy(destination);
-      copied++;
+      if (required != null && required(p.split(relative).first)) {
+        found = true;
+      }
     }
   }
-  return copied;
+  return found;
 }

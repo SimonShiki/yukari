@@ -18,9 +18,8 @@ final class SystemdService extends SystemService {
   /// Whether [name] is the EasyTier library the service loads from `lib`.
   ///
   /// A local build names it `libeasytier_ffi.so`, a prebuilt download
-  /// `linux-<arch>-libeasytier_ffi.so`. The app keeps its own Flutter
-  /// libraries in `lib` too, which the copy has no use for.
-  static bool _isServiceLibrary(String name) =>
+  /// `linux-<arch>-libeasytier_ffi.so`.
+  static bool _isEasyTierLibrary(String name) =>
       name.endsWith('libeasytier_ffi.so');
 
   /// Where the copy the unit runs lives.
@@ -28,7 +27,7 @@ final class SystemdService extends SystemService {
 
   @override
   Future<String> prepare(String executable) =>
-      stageBundle(executable, root, library: _isServiceLibrary);
+      stageBundle(executable, root, requiredLibrary: _isEasyTierLibrary);
 
   @override
   Future<ServiceState> state() async {
