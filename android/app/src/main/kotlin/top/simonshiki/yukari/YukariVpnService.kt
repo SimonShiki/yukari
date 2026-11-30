@@ -161,8 +161,12 @@ class YukariVpnService : VpnService() {
         vpnInterface = null
         instance = null
         clearForegroundNotification()
-        onVpnRevoked?.invoke()
-        stopSelf()
+        val revokeHandler = onVpnRevoked
+        if (revokeHandler != null) {
+            revokeHandler.invoke()
+        } else if (TileStateStore.write(this, false, getString(R.string.tile_label))) {
+            TileStateStore.requestUpdate(this)
+        }
         super.onRevoke()
     }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -81,13 +82,14 @@ class _RecordingVpn {
 
 /// An [AndroidBackend] whose EasyTier side is recorded instead of run.
 class _TestAndroidBackend extends AndroidBackend {
-  _TestAndroidBackend(AndroidVpn vpn) : super(vpn: vpn);
+  _TestAndroidBackend(AndroidVpn vpn, {super.onRevoked}) : super(vpn: vpn);
 
   final ran = <String>[];
   final deleted = <String>[];
   final tunCalls = <(String, int)>[];
   Map<String, Object?> collected = const {};
   int? failNextAttachFd;
+  Future<void> Function()? beforeDelete;
 
   String? get tunId => tunCalls.isEmpty ? null : tunCalls.last.$1;
   int? get tunFd => tunCalls.isEmpty ? null : tunCalls.last.$2;
@@ -96,7 +98,10 @@ class _TestAndroidBackend extends AndroidBackend {
   Future<void> runInstance(String config) async => ran.add(config);
 
   @override
-  Future<void> deleteInstances(List<String> ids) async => deleted.addAll(ids);
+  Future<void> deleteInstances(List<String> ids) async {
+    await beforeDelete?.call();
+    deleted.addAll(ids);
+  }
 
   @override
   Future<Map<String, String>> readNetworkInfos() async => {
@@ -683,19 +688,50 @@ void main() {
       expect(vpn.stops, 1);
     });
 
-    test('handleVpnRevoked detaches active TUN members', () async {
-      final vpn = _RecordingVpn(nextFd: 9);
-      final backend = _TestAndroidBackend(vpn.record);
-      addTearDown(backend.dispose);
+    test(
+      'handleVpnRevoked notifies onRevoked immediately and stops TUN members',
+      () async {
+        final vpn = _RecordingVpn(nextFd: 9);
+        final revoked = <List<String>>[];
+        final stopGate = Completer<void>();
+        final backend = _TestAndroidBackend(vpn.record, onRevoked: revoked.add);
+        addTearDown(backend.dispose);
 
-      await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
-      backend.tunCalls.clear();
+        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+        await backend.start('n2', _network(name: 'beta', noTun: true));
+        backend.tunCalls.clear();
+        backend.deleted.clear();
+        backend.collected = {
+          'n2': {'peers': const <Object>[]},
+        };
+        backend.beforeDelete = () => stopGate.future;
 
-      await backend.handleVpnRevoked();
+        final revokeFuture = backend.handleVpnRevoked();
+        await pumpEventQueue();
 
-      expect(backend.tunCalls, [('n1', 0)]);
-      expect(vpn.stops, 0);
-    });
+        expect(revoked, [
+          ['n1'],
+        ]);
+        expect(backend.tunCalls, isEmpty);
+        expect(backend.deleted, isEmpty);
+
+        var collectCompleted = false;
+        final collectFuture = backend.collectInfos().then((infos) {
+          collectCompleted = true;
+          return infos;
+        });
+        await pumpEventQueue();
+        expect(collectCompleted, isFalse);
+
+        stopGate.complete();
+        await revokeFuture;
+        final infos = await collectFuture;
+
+        expect(backend.deleted, ['n1']);
+        expect(infos.keys, ['n2']);
+        expect(vpn.stops, 0);
+      },
+    );
 
     test('a no-TUN network asks for no VPN permission', () async {
       final vpn = _RecordingVpn();

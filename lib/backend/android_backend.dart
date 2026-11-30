@@ -15,7 +15,7 @@ part 'android_backend_operations.dart';
 /// Runs instances in process and shares Android's VpnService across all
 /// TUN-enabled networks via EasyTier's shared virtual NIC.
 class AndroidBackend extends FfiBackend {
-  AndroidBackend({AndroidVpn? vpn})
+  AndroidBackend({AndroidVpn? vpn, this.onRevoked})
     : _vpn = vpn ?? systemAndroidVpn,
       _ownsSystemRevoke = vpn == null {
     if (_ownsSystemRevoke) {
@@ -25,6 +25,7 @@ class AndroidBackend extends FfiBackend {
 
   /// The Android VPN the app drives: the method channel, or a test's recorder.
   final AndroidVpn _vpn;
+  final void Function(List<String> ids)? onRevoked;
   final bool _ownsSystemRevoke;
 
   /// Active TUN-enabled members keyed by network id.
@@ -34,6 +35,7 @@ class AndroidBackend extends FfiBackend {
   int? _activeFd;
   bool _needsVpnRebuild = false;
   Future<void> _vpnQueue = Future.value();
+  Future<void>? _revoking;
   bool _disposing = false;
 
   @override
@@ -129,6 +131,11 @@ class AndroidBackend extends FfiBackend {
 
   @override
   Future<Map<String, String>> collectInfos() async {
+    while (_revoking != null) {
+      try {
+        await _revoking;
+      } catch (_) {}
+    }
     final infos = await readNetworkInfos();
     if (_tunMembers.isNotEmpty) {
       unawaited(_runVpnOp(() => _reconcileAssignedAddresses(infos)));
@@ -139,20 +146,23 @@ class AndroidBackend extends FfiBackend {
   /// Collects raw instance info from FFI. Overridable for tests.
   Future<Map<String, String>> readNetworkInfos() => super.collectInfos();
 
-  /// Detaches TUN instances and clears VPN state after Android revokes the VPN.
-  Future<void> handleVpnRevoked() => _runVpnOp(() async {
-    final ids = _tunMembers.keys.toList();
-    for (final id in ids) {
-      await _detachQuietly(id);
-    }
-    try {
-      if (ids.isNotEmpty) await super.stop(ids);
-    } finally {
+  /// Stops TUN instances and clears VPN state after Android revokes the VPN.
+  Future<void> handleVpnRevoked() {
+    late final Future<void> op;
+    op = _runVpnOp(() async {
+      final ids = _tunMembers.keys.toList();
       _tunMembers.clear();
       _lastAssignedInfo.clear();
       _clearVpnState();
-    }
-  });
+      if (ids.isEmpty) return;
+      onRevoked?.call(ids);
+      await super.stop(ids);
+    }).whenComplete(() {
+      if (identical(_revoking, op)) _revoking = null;
+    });
+    _revoking = op;
+    return op;
+  }
 
   @override
   Future<TunAccess> tunAccess(Network network) async =>
