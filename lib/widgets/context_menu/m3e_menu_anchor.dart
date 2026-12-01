@@ -33,11 +33,16 @@ class M3EMenuAnchorController {
 class M3EMenuAnchor extends StatefulWidget {
   const M3EMenuAnchor({
     super.key,
-    required this.actions,
+    this.actions,
+    this.groups,
     required this.childBuilder,
-  });
+  }) : assert(
+         actions != null || groups != null,
+         'Either actions or groups must be provided.',
+       );
 
-  final List<M3EMenuAction> actions;
+  final List<M3EMenuAction>? actions;
+  final List<List<M3EMenuAction>>? groups;
 
   /// Builds the trigger, which is also the region the menu is laid out from.
   final Widget Function(
@@ -149,6 +154,7 @@ class _M3EMenuAnchorState extends State<M3EMenuAnchor>
                   autofocus: true,
                   child: M3EMenuPanel(
                     actions: widget.actions,
+                    groups: widget.groups,
                     onSelected: (action) {
                       _menu.close();
                       action.onPressed?.call();

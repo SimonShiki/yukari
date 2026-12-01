@@ -163,4 +163,59 @@ void main() {
 
     expect(itemColor(tester, 0), colors.secondaryContainer);
   });
+
+  testWidgets('multi-group M3EMenuPanel renders separate elevated cards and selects per group', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    var selected = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        home: Scaffold(
+          body: M3EMenuPanel(
+            groups: [
+              [
+                M3EMenuAction(
+                  label: 'Name',
+                  selected: true,
+                  onPressed: () => selected = 'name',
+                ),
+                M3EMenuAction(
+                  label: 'Package',
+                  onPressed: () => selected = 'package',
+                ),
+              ],
+              [
+                M3EMenuAction(
+                  label: 'Ascending',
+                  selected: true,
+                  onPressed: () => selected = 'asc',
+                ),
+                M3EMenuAction(
+                  label: 'Descending',
+                  onPressed: () => selected = 'desc',
+                ),
+              ],
+            ],
+            onSelected: (action) => action.onPressed?.call(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
+      findsNWidgets(2),
+    );
+    expect(find.byType(M3ESegmentedColumn), findsNWidgets(2));
+    expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+
+    await tester.tap(find.text('Descending'));
+    expect(selected, 'desc');
+  });
 }
