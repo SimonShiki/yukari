@@ -16,12 +16,16 @@ Network _network({
   String? dhcpIpv4Cidr,
   int mtu = 1380,
   List<String> proxyCidrs = const [],
+  List<String> routes = const [],
+  List<String> exitNodes = const [],
 }) => Network()
   ..networkName = name
   ..ipv4 = ipv4
   ..ipv6 = ipv6
   ..dhcpIpv4Cidr = dhcpIpv4Cidr
   ..proxyNetworks = [for (final cidr in proxyCidrs) ProxyNetwork(cidr: cidr)]
+  ..routes = [...routes]
+  ..exitNodes = [...exitNodes]
   ..flags = (NetworkFlags()
     ..acceptDns = acceptDns
     ..noTun = noTun
@@ -246,6 +250,44 @@ void main() {
         expect(config.dns, magicDnsServer);
       },
     );
+
+    test('includes manual routes such as 0.0.0.0/0', () {
+      final request = androidVpnRequest(
+        _network(
+          ipv4: '10.126.126.2/24',
+          routes: ['0.0.0.0/0', '192.168.10.5/24'],
+          exitNodes: ['10.126.126.1'],
+        ),
+      );
+
+      expect(request.routes, [
+        '0.0.0.0/0',
+        '10.126.126.0/24',
+        '100.100.100.101/32',
+        '192.168.10.0/24',
+      ]);
+    });
+
+    test('adds 0.0.0.0/0 for exit nodes only when manual routes are empty', () {
+      final exitOnly = androidVpnRequest(
+        _network(
+          acceptDns: false,
+          ipv4: '10.126.126.2/24',
+          exitNodes: ['10.126.126.1'],
+        ),
+      );
+      expect(exitOnly.routes, ['0.0.0.0/0', '10.126.126.0/24']);
+
+      final scopedRoutes = androidVpnRequest(
+        _network(
+          acceptDns: false,
+          ipv4: '10.126.126.2/24',
+          routes: ['192.168.10.0/24'],
+          exitNodes: ['10.126.126.1'],
+        ),
+      );
+      expect(scopedRoutes.routes, ['10.126.126.0/24', '192.168.10.0/24']);
+    });
   });
 
   group('CIDR helpers', () {
@@ -337,6 +379,33 @@ void main() {
       },
     );
 
+    test(
+      'default route 0.0.0.0/0 coexists with Magic DNS but conflicts across networks',
+      () {
+        final exitMember = AndroidVpnMember(
+          id: 'n1',
+          network: _network(
+            name: 'exit',
+            ipv4: '10.1.0.2/24',
+            routes: ['0.0.0.0/0'],
+            exitNodes: ['10.1.0.1'],
+          ),
+        );
+
+        expect(findVpnRouteConflict(const [], exitMember), isNull);
+        expect(
+          findVpnRouteConflict(
+            [exitMember],
+            AndroidVpnMember(
+              id: 'n2',
+              network: _network(name: 'beta', ipv4: '10.2.0.1/24'),
+            ),
+          ),
+          contains('exit'),
+        );
+      },
+    );
+
     test('parseAssignedAddresses reads protobuf JSON shapes', () {
       final parsed = parseAssignedAddresses(
         jsonEncode({
@@ -372,6 +441,30 @@ void main() {
 
       expect(vpn.started.single.networkName, 'alpha');
       expect(vpn.started.single.addresses, ['10.126.126.2/24']);
+      expect(backend.tunId, 'n1');
+      expect(backend.tunFd, 9);
+    });
+
+    test('passes exit node default route alongside Magic DNS on start', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record);
+      addTearDown(backend.dispose);
+
+      await backend.start(
+        'n1',
+        _network(
+          ipv4: '10.126.126.2/24',
+          exitNodes: ['10.126.126.1'],
+          routes: ['0.0.0.0/0'],
+        ),
+      );
+
+      expect(vpn.started.single.routes, [
+        '0.0.0.0/0',
+        '10.126.126.0/24',
+        '100.100.100.101/32',
+      ]);
+      expect(vpn.started.single.dns, magicDnsServer);
       expect(backend.tunId, 'n1');
       expect(backend.tunFd, 9);
     });

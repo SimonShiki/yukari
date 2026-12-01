@@ -34,6 +34,15 @@ class AdvancedRoutingSection extends StatelessWidget {
           validateLine: validateProxyNetwork,
           onSaved: controller.setProxyNetworks,
         ),
+        EditorSwitch(
+          icon: Icons.logout_rounded,
+          controller: controller,
+          name: 'flags.enableExitNode',
+          read: (n) => n.flags.enableExitNode,
+          write: (n, value) => n.flags.enableExitNode = value,
+          title: l10n.advancedEnableExitNode,
+          subtitle: l10n.advancedEnableExitNodeSubtitle,
+        ),
         EditorLinesField(
           label: l10n.advancedManualRoutes,
           helper: l10n.advancedManualRoutesHelper,
@@ -49,15 +58,6 @@ class AdvancedRoutingSection extends StatelessWidget {
           initialValue: network.exitNodes.join('\n'),
           validateLine: validateIp,
           onSaved: (lines) => controller.update((n) => n.exitNodes = lines),
-        ),
-        EditorSwitch(
-          icon: Icons.logout_rounded,
-          controller: controller,
-          name: 'flags.enableExitNode',
-          read: (n) => n.flags.enableExitNode,
-          write: (n, value) => n.flags.enableExitNode = value,
-          title: l10n.advancedEnableExitNode,
-          subtitle: l10n.advancedEnableExitNodeSubtitle,
         ),
         EditorSwitch(
           icon: Icons.router_outlined,

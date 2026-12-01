@@ -112,7 +112,9 @@ class YukariVpnService : VpnService() {
             .setBlocking(false)
             .setMtu(mtu)
             .allowFamily(OsConstants.AF_INET)
-            .allowFamily(OsConstants.AF_INET6)
+        if (!routes.contains("0.0.0.0/0")) {
+            builder.allowFamily(OsConstants.AF_INET6)
+        }
 
         addresses.forEach { addr ->
             val ipParts = addr.split("/")

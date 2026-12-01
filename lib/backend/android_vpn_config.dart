@@ -8,6 +8,7 @@ export 'android_vpn_ip.dart'
     show cidrsOverlap, ipNetworkCidr, parseAssignedAddresses;
 
 const _magicDnsRoute = '$magicDnsServer/32';
+const _defaultIpv4Route = '0.0.0.0/0';
 
 /// One TUN-enabled network participating in Android's shared VPN interface.
 final class AndroidVpnMember {
@@ -45,6 +46,10 @@ final class AndroidVpnMember {
   List<String> get claimedRoutes => [
     for (final address in effectiveAddresses) ipNetworkCidr(address),
     for (final proxy in network.proxyNetworks) ipNetworkCidr(proxy.cidr),
+    if (network.routes.isNotEmpty)
+      for (final route in network.routes) ipNetworkCidr(route)
+    else if (network.exitNodes.isNotEmpty)
+      _defaultIpv4Route,
   ];
 
   String? _effectiveIpv4() {
@@ -117,14 +122,8 @@ AndroidVpnConfig buildAndroidVpnConfig(Iterable<AndroidVpnMember> members) {
 
   for (final member in members) {
     names.add(member.network.networkName);
-    final memberAddresses = member.effectiveAddresses;
-    addresses.addAll(memberAddresses);
-    for (final address in memberAddresses) {
-      routes.add(ipNetworkCidr(address));
-    }
-    for (final proxy in member.network.proxyNetworks) {
-      routes.add(ipNetworkCidr(proxy.cidr));
-    }
+    addresses.addAll(member.effectiveAddresses);
+    routes.addAll(member.claimedRoutes);
     magicDns |= magicDnsRequested(member.network.flags);
     final mtu = member.network.flags.mtu;
     if (minMtu == null || mtu < minMtu) minMtu = mtu;
@@ -140,6 +139,15 @@ AndroidVpnConfig buildAndroidVpnConfig(Iterable<AndroidVpnMember> members) {
   );
 }
 
+String? _magicDnsConflict(Iterable<String> routes) {
+  for (final route in routes) {
+    if (route != _defaultIpv4Route && cidrsOverlap(_magicDnsRoute, route)) {
+      return 'Route $route overlaps with shared Magic DNS route';
+    }
+  }
+  return null;
+}
+
 /// Returns a conflict description when [candidate] overlaps an existing route.
 String? findVpnRouteConflict(
   Iterable<AndroidVpnMember> existing,
@@ -151,11 +159,7 @@ String? findVpnRouteConflict(
       existing.any((member) => magicDnsRequested(member.network.flags));
 
   if (magicDnsInUse) {
-    for (final route in candidateRoutes) {
-      if (cidrsOverlap(_magicDnsRoute, route)) {
-        return 'Route $route overlaps with shared Magic DNS route';
-      }
-    }
+    if (_magicDnsConflict(candidateRoutes) case final error?) return error;
   }
   for (final member in existing) {
     if (member.id == candidate.id) continue;
@@ -169,11 +173,7 @@ String? findVpnRouteConflict(
       }
     }
     if (magicDnsInUse) {
-      for (final route in existingRoutes) {
-        if (cidrsOverlap(_magicDnsRoute, route)) {
-          return 'Route $route overlaps with shared Magic DNS route';
-        }
-      }
+      if (_magicDnsConflict(existingRoutes) case final error?) return error;
     }
   }
   return null;
