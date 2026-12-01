@@ -12,12 +12,14 @@ import 'system/android_system_ui.dart';
 import 'system/tray_controller.dart';
 import 'router.dart';
 
+import 'signals/app_proxy.dart' as app_proxy;
 import 'signals/backend.dart';
 import 'signals/bookmarks.dart' as bookmarks;
 import 'signals/udp_broadcast_relay.dart';
 import 'signals/networks.dart' as networks;
 import 'storage/bookmark_store.dart';
 
+import 'package:yukari_core/storage/app_proxy_store.dart';
 import 'package:yukari_core/storage/network_store.dart';
 
 import 'utils/theme_provider.dart';
@@ -30,6 +32,7 @@ Future<void> main() async {
   await networks.init(NetworkStore.inDirectory(dataDir));
   await bookmarks.init(BookmarkStore.inDirectory(dataDir));
   await initSettings();
+  await app_proxy.initAppProxy(AppProxyStore.inDirectory(dataDir));
   await initBackend(dataDir);
   initUdpBroadcastRelayAuto();
   initLocale();

@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:json_rpc_2/json_rpc_2.dart' show Parameters, RpcException;
+import 'package:path/path.dart' as p;
 
 import '../backend/backend.dart';
 import '../backend/ipc/ipc_server.dart';
 import '../backend/service_version.dart';
 import '../models/models.dart';
+import '../storage/app_proxy_store.dart';
 import '../storage/network_store.dart';
+import '../system/app_proxy_android.dart';
 import '../system/magic_dns.dart';
 import '../system/magic_dns_auto.dart';
 import '../system/udp_broadcast_relay.dart';
@@ -25,11 +28,28 @@ final class ServiceDaemon {
   ServiceDaemon({
     required this.store,
     required this.backend,
+    AppProxyStore? appProxyStore,
+    AppProxyRouting? appProxyRouting,
     MagicDnsSetup? magicDns,
     MagicDnsPlatform? dnsPlatform,
     UdpBroadcastRelaySetup? udpBroadcastRelay,
     this.log = _log,
-  }) : assert(store.readOnly, 'The service must not write the network store') {
+  }) : assert(store.readOnly, 'The service must not write the network store'),
+       assert(
+         appProxyStore == null || appProxyStore.readOnly,
+         'The service must not write the app proxy store',
+       ),
+       appProxyStore =
+           appProxyStore ??
+           AppProxyStore.inDirectory(
+             p.dirname(store.file.path),
+             readOnly: true,
+           ),
+       appProxyRouting =
+           appProxyRouting ??
+           (dnsPlatform == MagicDnsPlatform.android
+               ? AndroidAppProxyRouting()
+               : const NoopAppProxyRouting()) {
     this.magicDns =
         magicDns ??
         MagicDnsAuto(
@@ -42,6 +62,8 @@ final class ServiceDaemon {
   }
 
   final NetworkStore store;
+  final AppProxyStore appProxyStore;
+  final AppProxyRouting appProxyRouting;
   final NetworkBackend backend;
 
   /// The system DNS and broadcast relay setups still running, keyed by id.
@@ -67,6 +89,7 @@ final class ServiceDaemon {
       admits: admits,
     );
     log('Serving on ${socket.address.address}');
+    await _applyAppProxySafely();
     await _autoStart();
   }
 
@@ -78,6 +101,7 @@ final class ServiceDaemon {
     _dnsStarts.clear();
     await _stopBroadcastRelays();
     await _revertAllDns();
+    await _revertAppProxy();
     await backend.dispose();
     log('Stopped');
   }
@@ -98,7 +122,29 @@ final class ServiceDaemon {
     'collect': (_) => backend.collectInfos(),
     'start': (params) => _start(params['id'].asString),
     'stop': (params) => _stop(_ids(params)),
+    'reloadAppProxy': (_) => _reloadAppProxy(),
   };
+
+  Future<void> _applyAppProxySafely() async {
+    try {
+      await _reloadAppProxy();
+    } catch (error) {
+      log('Could not apply app proxy routing: $error');
+    }
+  }
+
+  Future<void> _reloadAppProxy() async {
+    final config = await appProxyStore.load();
+    await appProxyRouting.apply(config);
+  }
+
+  Future<void> _revertAppProxy() async {
+    try {
+      await appProxyRouting.revert();
+    } catch (error) {
+      log('Could not revert app proxy routing: $error');
+    }
+  }
 
   Future<void> _start(String id) async {
     // Read afresh: the app saves edits right before starting a network.

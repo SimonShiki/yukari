@@ -15,6 +15,7 @@ import '../backend/system/service_control.dart';
 
 import 'package:yukari_core/models/models.dart';
 
+import 'app_proxy.dart';
 import 'instances.dart' as running;
 import 'settings.dart';
 
@@ -70,6 +71,9 @@ NetworkBackend _create(BackendKind kind) => switch (kind) {
     () => IpcEndpoint.locate(serviceControl.dataDir),
   ),
   BackendKind.ffi => Platform.isAndroid
-      ? AndroidBackend(onRevoked: running.forgetInstances)
+      ? AndroidBackend(
+          onRevoked: running.forgetInstances,
+          appProxy: () => savedAppProxyConfig.peek(),
+        )
       : FfiBackend(),
 };

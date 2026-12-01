@@ -41,7 +41,10 @@ extension _AndroidBackendOperations on AndroidBackend {
     if (!changed) {
       _lastAssignedInfo.addAll(seenInfo);
       if (!_needsVpnRebuild) return;
-      final desiredConfig = buildAndroidVpnConfig(_tunMembers.values);
+      final desiredConfig = buildAndroidVpnConfig(
+        _tunMembers.values,
+        appProxy: _appProxy(),
+      );
       if (desiredConfig != _activeVpnConfig) {
         try {
           await _rebuildVpn(desiredConfig);
@@ -74,7 +77,10 @@ extension _AndroidBackendOperations on AndroidBackend {
       }
       nextMembers[entry.key] = previous;
     }
-    final nextConfig = buildAndroidVpnConfig(nextMembers.values);
+    final nextConfig = buildAndroidVpnConfig(
+      nextMembers.values,
+      appProxy: _appProxy(),
+    );
     final cacheableInfo = {
       for (final entry in seenInfo.entries)
         if (!conflicts.contains(entry.key)) entry.key: entry.value,
@@ -186,6 +192,8 @@ extension _AndroidBackendOperations on AndroidBackend {
     mtu: config.mtu,
     routes: config.routes,
     dns: config.dns,
+    appProxyMode: config.appProxyMode.name,
+    appProxyPackages: config.appProxyPackages,
   );
 
   Future<void> _detachQuietly(String id) async {

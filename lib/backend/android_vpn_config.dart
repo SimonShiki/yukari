@@ -87,6 +87,8 @@ final class AndroidVpnConfig {
     required this.mtu,
     required this.routes,
     this.dns,
+    this.appProxyMode = AppProxyMode.all,
+    this.appProxyPackages = const [],
   });
 
   final List<String> networkNames;
@@ -94,26 +96,44 @@ final class AndroidVpnConfig {
   final int mtu;
   final List<String> routes;
   final String? dns;
+  final AppProxyMode appProxyMode;
+  final List<String> appProxyPackages;
 
   @override
   bool operator ==(Object other) =>
       other is AndroidVpnConfig &&
       mtu == other.mtu &&
       dns == other.dns &&
+      appProxyMode == other.appProxyMode &&
       listEquals(addresses, other.addresses) &&
-      listEquals(routes, other.routes);
+      listEquals(routes, other.routes) &&
+      listEquals(appProxyPackages, other.appProxyPackages);
 
   @override
-  int get hashCode =>
-      Object.hash(mtu, dns, Object.hashAll(addresses), Object.hashAll(routes));
+  int get hashCode => Object.hash(
+    mtu,
+    dns,
+    appProxyMode,
+    Object.hashAll(addresses),
+    Object.hashAll(routes),
+    Object.hashAll(appProxyPackages),
+  );
 }
 
 /// Builds the single-network VPN request for [network].
-AndroidVpnConfig androidVpnRequest(Network network, {String id = ''}) =>
-    buildAndroidVpnConfig([AndroidVpnMember(id: id, network: network)]);
+AndroidVpnConfig androidVpnRequest(
+  Network network, {
+  String id = '',
+  AppProxyConfig appProxy = const AppProxyConfig(),
+}) => buildAndroidVpnConfig([
+  AndroidVpnMember(id: id, network: network),
+], appProxy: appProxy);
 
 /// Aggregates [members] into one Android `VpnService` configuration.
-AndroidVpnConfig buildAndroidVpnConfig(Iterable<AndroidVpnMember> members) {
+AndroidVpnConfig buildAndroidVpnConfig(
+  Iterable<AndroidVpnMember> members, {
+  AppProxyConfig appProxy = const AppProxyConfig(),
+}) {
   final addresses = <String>{};
   final routes = <String>{};
   final names = <String>[];
@@ -136,6 +156,8 @@ AndroidVpnConfig buildAndroidVpnConfig(Iterable<AndroidVpnMember> members) {
     mtu: minMtu ?? 1420,
     routes: routes.toList()..sort(),
     dns: magicDns ? magicDnsServer : null,
+    appProxyMode: appProxy.mode,
+    appProxyPackages: appProxy.activePackages,
   );
 }
 

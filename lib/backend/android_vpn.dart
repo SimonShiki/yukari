@@ -11,6 +11,8 @@ typedef AndroidVpn = ({
     required int mtu,
     required List<String> routes,
     String? dns,
+    String appProxyMode,
+    List<String> appProxyPackages,
   })
   start,
   Future<void> Function() stop,
@@ -58,6 +60,8 @@ class AndroidVpnService {
     required int mtu,
     required List<String> routes,
     String? dns,
+    String appProxyMode = 'all',
+    List<String> appProxyPackages = const [],
   }) async {
     if (!Platform.isAndroid) {
       throw UnsupportedError('VPN service is only supported on Android');
@@ -71,6 +75,8 @@ class AndroidVpnService {
         'mtu': mtu,
         'routes': routes,
         'dns': dns,
+        'appProxyMode': appProxyMode,
+        'appProxyPackages': appProxyPackages,
       },
     );
 

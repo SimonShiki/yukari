@@ -35,6 +35,9 @@ abstract class NetworkBackend {
   /// Whether [network] may create its TUN device, asking the user if needed.
   Future<TunAccess> tunAccess(Network network);
 
+  /// Applies Android per-app proxy rules for [config] when supported.
+  Future<void> applyAppProxy(AppProxyConfig config) async {}
+
   /// Whether [elevate] can grant missing privileges on this platform.
   bool get canElevate => false;
 

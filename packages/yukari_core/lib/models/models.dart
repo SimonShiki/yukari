@@ -1,3 +1,4 @@
+export 'app_proxy.dart';
 export 'backend.dart';
 export 'bookmark.dart';
 export 'network_flags.dart';

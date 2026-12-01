@@ -15,18 +15,25 @@ part 'android_backend_operations.dart';
 /// Runs instances in process and shares Android's VpnService across all
 /// TUN-enabled networks via EasyTier's shared virtual NIC.
 class AndroidBackend extends FfiBackend {
-  AndroidBackend({AndroidVpn? vpn, this.onRevoked})
-    : _vpn = vpn ?? systemAndroidVpn,
-      _ownsSystemRevoke = vpn == null {
+  AndroidBackend({
+    AndroidVpn? vpn,
+    this.onRevoked,
+    AppProxyConfig Function()? appProxy,
+  }) : _vpn = vpn ?? systemAndroidVpn,
+       _ownsSystemRevoke = vpn == null,
+       _appProxy = appProxy ?? _defaultAppProxy {
     if (_ownsSystemRevoke) {
       AndroidVpnService.setRevokeHandler(handleVpnRevoked);
     }
   }
 
+  static AppProxyConfig _defaultAppProxy() => const AppProxyConfig();
+
   /// The Android VPN the app drives: the method channel, or a test's recorder.
   final AndroidVpn _vpn;
   final void Function(List<String> ids)? onRevoked;
   final bool _ownsSystemRevoke;
+  final AppProxyConfig Function() _appProxy;
 
   /// Active TUN-enabled members keyed by network id.
   final _tunMembers = <String, AndroidVpnMember>{};
@@ -58,7 +65,10 @@ class AndroidBackend extends FfiBackend {
       final previousFd = _activeFd;
       final previousConfig = _activeVpnConfig;
       final nextMembers = {..._tunMembers, id: candidate};
-      final nextConfig = buildAndroidVpnConfig(nextMembers.values);
+      final nextConfig = buildAndroidVpnConfig(
+        nextMembers.values,
+        appProxy: _appProxy(),
+      );
       int? establishedFd;
 
       try {
@@ -123,11 +133,26 @@ class AndroidBackend extends FfiBackend {
         return;
       }
 
-      final nextConfig = buildAndroidVpnConfig(_tunMembers.values);
+      final nextConfig = buildAndroidVpnConfig(
+        _tunMembers.values,
+        appProxy: _appProxy(),
+      );
       _needsVpnRebuild = true;
       await _rebuildVpn(nextConfig);
     });
   }
+
+  @override
+  Future<void> applyAppProxy(AppProxyConfig config) => _runVpnOp(() async {
+    if (_tunMembers.isEmpty) return;
+    final nextConfig = buildAndroidVpnConfig(
+      _tunMembers.values,
+      appProxy: config,
+    );
+    if (nextConfig != _activeVpnConfig) {
+      await _rebuildVpn(nextConfig);
+    }
+  });
 
   @override
   Future<Map<String, String>> collectInfos() async {

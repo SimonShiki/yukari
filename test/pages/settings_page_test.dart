@@ -17,6 +17,7 @@ import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari/pages/settings/settings_page.dart';
 import 'package:yukari/pages/settings/widgets/switch_backend_dialog.dart';
+import 'package:yukari/signals/app_proxy.dart';
 import 'package:yukari/signals/backend.dart' as backend_signals;
 import 'package:yukari/signals/settings.dart';
 import 'package:yukari/system/autostart.dart';
@@ -104,6 +105,8 @@ void main() {
     int version = serviceVersion,
     NetworkBackend? backend,
     bool? appUsesSystemVpn,
+    bool? appProxySupport,
+    ReadonlySignal<Map<String, Instance>>? runningInstances,
   }) async {
     messages = [];
     final controller = BackendSettingsController(
@@ -112,6 +115,8 @@ void main() {
       probeVersion: () async => version,
       backend: backend == null ? null : signal<NetworkBackend>(backend),
       appVpn: appUsesSystemVpn,
+      appProxySupport: appProxySupport,
+      runningInstances: runningInstances,
       control: SystemServiceControl(
         dataDir: '/data',
         system: _FakeSystemService(state),
@@ -520,5 +525,130 @@ void main() {
     settings.interface.setPageTransitions(true);
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(pageTransitions).value, isTrue);
+  });
+
+  testWidgets('Networks section shows All/Allow/Deny and conditional app-list entry', (
+    tester,
+  ) async {
+    await initAppProxy(null);
+    addTearDown(() => initAppProxy(null));
+
+    await pump(
+      tester,
+      ServiceState.running,
+      backend: FakeBackend(),
+      appProxySupport: true,
+      runningInstances: signal<Map<String, Instance>>({}),
+    );
+
+    expect(find.text('Networks'), findsOneWidget);
+    expect(find.text('App proxy'), findsOneWidget);
+    expect(find.text('Allowed apps'), findsNothing);
+
+    await tester.ensureVisible(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allowed apps'), findsOneWidget);
+    expect(find.text('No apps selected'), findsOneWidget);
+
+    await tester.tap(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deny').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Denied apps'), findsOneWidget);
+  });
+
+  testWidgets('restart toolbar appears only in App mode with running networks', (
+    tester,
+  ) async {
+    await initAppProxy(null);
+    addTearDown(() => initAppProxy(null));
+
+    final running = signal<Map<String, Instance>>({
+      'n1': Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.running,
+        myself: null,
+        peers: const [],
+        events: const [],
+      ),
+    });
+    await pump(
+      tester,
+      ServiceState.running,
+      backend: FakeBackend(),
+      appProxySupport: true,
+      runningInstances: running,
+    );
+
+    await tester.ensureVisible(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
+    expect(find.text('Restart to apply'), findsOneWidget);
+    expect(find.byTooltip('Restart the VPN to apply changes'), findsOneWidget);
+    expect(find.text('Discard'), findsOneWidget);
+    expect(find.text('Save and Restart'), findsOneWidget);
+
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+    expect(appProxyConfig.value.mode, AppProxyMode.all);
+
+    await tester.ensureVisible(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save and Restart'));
+    await tester.pumpAndSettle();
+    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+    expect(savedAppProxyConfig.value.mode, AppProxyMode.allow);
+  });
+
+  testWidgets('Service mode hides restart toolbar even when networks are running', (
+    tester,
+  ) async {
+    await initAppProxy(null);
+    addTearDown(() => initAppProxy(null));
+
+    final running = signal<Map<String, Instance>>({
+      'n1': Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.running,
+        myself: null,
+        peers: const [],
+        events: const [],
+      ),
+    });
+    await pump(
+      tester,
+      ServiceState.running,
+      backend: _ServiceBackend(),
+      appProxySupport: true,
+      runningInstances: running,
+    );
+
+    await tester.ensureVisible(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App proxy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deny').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+    expect(savedAppProxyConfig.value.mode, AppProxyMode.deny);
   });
 }

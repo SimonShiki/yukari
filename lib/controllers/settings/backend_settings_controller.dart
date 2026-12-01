@@ -13,13 +13,16 @@ import 'package:yukari_core/backend/service_backend.dart';
 
 import '../../backend/system/service_control.dart';
 
+import '../../signals/app_proxy.dart' as app_proxy;
 import '../../signals/backend.dart' as backend_signals;
+import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart';
 import '../../signals/settings.dart';
 
 import '../signal_scope.dart';
 
+part 'app_proxy_settings_actions.dart';
 part 'backend_service_actions.dart';
 part 'interface_settings_actions.dart';
 
@@ -39,12 +42,16 @@ class BackendSettingsController with SignalScope {
     ReadonlySignal<NetworkBackend>? backend,
     bool? traySupport,
     bool? appVpn,
+    bool? appProxySupport,
+    ReadonlySignal<Map<String, Instance>>? runningInstances,
   }) : control = control ?? backend_signals.serviceControl,
        _probe = probeVersion,
        _backend = backend ?? backend_signals.backend,
        _injected = backend != null,
        _traySupported = traySupport,
-       _appUsesSystemVpn = appVpn;
+       _appUsesSystemVpn = appVpn,
+       _appProxySupported = appProxySupport,
+       _runningInstances = runningInstances ?? running.instances;
 
   /// Reports a user-visible outcome.
   final void Function(String message) showMessage;
@@ -70,6 +77,8 @@ class BackendSettingsController with SignalScope {
 
   /// The app-mode VPN this page reports, for tests; null reads the platform.
   final bool? _appUsesSystemVpn;
+  final bool? _appProxySupported;
+  final ReadonlySignal<Map<String, Instance>> _runningInstances;
   bool _disposed = false;
 
   /// The service's installation and run state, as last refreshed.

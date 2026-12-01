@@ -1787,5 +1787,50 @@
         "type": "int"
       }
     }
-  }
+  },
+  "settingsAppProxy": "App proxy",
+  "settingsAppProxyModeAll": "All",
+  "settingsAppProxyModeAllow": "Allow",
+  "settingsAppProxyModeDeny": "Deny",
+  "settingsAppProxyAllDescription": "Route all apps through Yukari",
+  "settingsAppProxyAllowDescription": "Only route selected apps through Yukari",
+  "settingsAppProxyDenyDescription": "Bypass Yukari for selected apps",
+  "settingsAllowedApps": "Allowed apps",
+  "settingsDeniedApps": "Denied apps",
+  "settingsSelectedAppsCount": "{count, plural, =1{1 app selected} other{{count} apps selected}}",
+  "@settingsSelectedAppsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsNoAppsSelected": "No apps selected",
+  "appProxySearchHint": "Search apps or packages",
+  "appProxySearchClear": "Clear search",
+  "appProxyFilterTooltip": "Filter apps",
+  "appProxyFilterUserOnly": "User apps only",
+  "appProxyFilterIncludeSystem": "Include system apps",
+  "appProxySortTooltip": "Sort apps",
+  "appProxySortByName": "Name",
+  "appProxySortByPackage": "Package name",
+  "appProxySortByInstallDate": "Install date",
+  "appProxySortByUpdateDate": "Update date",
+  "appProxySortAscending": "Ascending",
+  "appProxySortDescending": "Descending",
+  "appProxyRestartNotice": "Restart the VPN to apply changes",
+  "appProxyRestartRequired": "Restart to apply",
+  "appProxyDiscard": "Discard",
+  "appProxySaveAndRestart": "Save and Restart",
+  "appProxyApplyFailed": "Could not apply app proxy settings: {error}",
+  "@appProxyApplyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "appProxyEmpty": "No apps found",
+  "appProxyNoResults": "No matching apps",
+  "appProxyLoadFailed": "Could not load installed apps"
 }
