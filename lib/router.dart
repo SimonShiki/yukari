@@ -8,6 +8,7 @@ import 'pages/networks/editor_exit_guard.dart';
 import 'pages/networks/network_creator_page.dart';
 import 'pages/networks/network_instance_page.dart';
 import 'pages/networks/networks_page.dart';
+import 'pages/settings/app_proxy_page.dart';
 import 'pages/settings/settings_page.dart';
 import 'pages/settings/theming_page.dart';
 import 'pages/share/qr_share_receive_page.dart';
@@ -117,6 +118,12 @@ final GoRouter appRouter = GoRouter(
                   parentNavigatorKey: rootNavigatorKey,
                   pageBuilder: (context, state) =>
                       const MaterialPage(child: ThemingPage()),
+                ),
+                GoRoute(
+                  path: 'app-proxy',
+                  parentNavigatorKey: rootNavigatorKey,
+                  pageBuilder: (context, state) =>
+                      const MaterialPage(child: AppProxyPage()),
                 ),
               ],
             ),

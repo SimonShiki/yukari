@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var vpnMethodChannel: VpnMethodChannel? = null
     private var systemUiChannel: SystemUiChannel? = null
+    private var installedAppsChannel: InstalledAppsChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,6 +26,13 @@ class MainActivity : FlutterActivity() {
         )
         systemUiChannel = SystemUiChannel(this, systemChannel, intent)
         systemChannel.setMethodCallHandler(systemUiChannel)
+
+        val appsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            InstalledAppsChannel.CHANNEL,
+        )
+        installedAppsChannel = InstalledAppsChannel(this)
+        appsChannel.setMethodCallHandler(installedAppsChannel)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -48,8 +56,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        installedAppsChannel?.detach()
         systemUiChannel?.detach()
         vpnMethodChannel?.detach()
+        installedAppsChannel = null
         systemUiChannel = null
         vpnMethodChannel = null
         super.onDestroy()

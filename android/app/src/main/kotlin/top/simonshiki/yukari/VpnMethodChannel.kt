@@ -75,6 +75,16 @@ class VpnMethodChannel(
                     val routesList = call.argument<List<String>>("routes")
                     putExtra(YukariVpnService.EXTRA_ROUTES, routesList?.toTypedArray())
                     putExtra(YukariVpnService.EXTRA_DNS, call.argument<String>("dns"))
+                    putExtra(
+                        YukariVpnService.EXTRA_APP_PROXY_MODE,
+                        call.argument<String>("appProxyMode") ?: "all",
+                    )
+                    @Suppress("UNCHECKED_CAST")
+                    val appProxyPackages = call.argument<List<String>>("appProxyPackages")
+                    putExtra(
+                        YukariVpnService.EXTRA_APP_PROXY_PACKAGES,
+                        appProxyPackages?.toTypedArray(),
+                    )
                 }
 
                 startFailure = null

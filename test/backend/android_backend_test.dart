@@ -37,6 +37,8 @@ typedef _VpnStartCall = ({
   int mtu,
   List<String> routes,
   String? dns,
+  String appProxyMode,
+  List<String> appProxyPackages,
 });
 
 /// A VPN whose calls are recorded; [record] is what an [AndroidBackend] drives.
@@ -59,6 +61,8 @@ class _RecordingVpn {
           required int mtu,
           required List<String> routes,
           String? dns,
+          String appProxyMode = 'all',
+          List<String> appProxyPackages = const [],
         }) async {
           started.add((
             networkName: networkName,
@@ -66,6 +70,8 @@ class _RecordingVpn {
             mtu: mtu,
             routes: routes,
             dns: dns,
+            appProxyMode: appProxyMode,
+            appProxyPackages: appProxyPackages,
           ));
           if (startError case final error?) throw error;
           if (failingNames.contains(networkName)) {
@@ -86,7 +92,8 @@ class _RecordingVpn {
 
 /// An [AndroidBackend] whose EasyTier side is recorded instead of run.
 class _TestAndroidBackend extends AndroidBackend {
-  _TestAndroidBackend(AndroidVpn vpn, {super.onRevoked}) : super(vpn: vpn);
+  _TestAndroidBackend(AndroidVpn vpn, {super.onRevoked, super.appProxy})
+    : super(vpn: vpn);
 
   final ran = <String>[];
   final deleted = <String>[];
@@ -840,5 +847,40 @@ void main() {
     expect(magicDnsRequested(_network().flags), isTrue);
     expect(magicDnsRequested(_network(acceptDns: false).flags), isFalse);
     expect(magicDnsRequested(_network(noTun: true).flags), isFalse);
+  });
+
+  test('passes appProxy config on start and rebuilds VPN on applyAppProxy', () async {
+    final vpn = _RecordingVpn();
+    var currentProxy = AppProxyConfig.normalized(
+      mode: AppProxyMode.allow,
+      allowPackages: ['com.example.one'],
+    );
+    final backend = _TestAndroidBackend(
+      vpn.record,
+      appProxy: () => currentProxy,
+    );
+    addTearDown(backend.dispose);
+
+    // No-op when nothing is running.
+    await backend.applyAppProxy(currentProxy);
+    expect(vpn.started, isEmpty);
+
+    await backend.start('n1', _network(ipv4: '10.126.126.1/24'));
+    expect(vpn.started.single.appProxyMode, 'allow');
+    expect(vpn.started.single.appProxyPackages, ['com.example.one']);
+
+    // Unchanged config does not rebuild.
+    await backend.applyAppProxy(currentProxy);
+    expect(vpn.started.length, 1);
+
+    // Changed config rebuilds VPN.
+    currentProxy = AppProxyConfig.normalized(
+      mode: AppProxyMode.deny,
+      denyPackages: ['com.example.two'],
+    );
+    await backend.applyAppProxy(currentProxy);
+    expect(vpn.started.length, 2);
+    expect(vpn.started.last.appProxyMode, 'deny');
+    expect(vpn.started.last.appProxyPackages, ['com.example.two']);
   });
 }

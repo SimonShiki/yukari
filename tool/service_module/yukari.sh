@@ -29,10 +29,6 @@ case $1 in
     if [ ! -e /dev/net/tun ]; then
       mkdir -p /dev/net && ln -s /dev/tun /dev/net/tun
     fi
-    # Android routes through tables of its own; consult the main table, where
-    # EasyTier adds its routes, as well.
-    ip rule show | grep -qE '^[0-9]+:[[:space:]]+from all lookup main$' ||
-      ip rule add from all lookup main
     # A new shell, unlike a subshell, holds none of the caller's descriptors,
     # which would keep su's output, and so the app, waiting.
     setsid sh "$0" supervise </dev/null >"$MODDIR/service.log" 2>&1 &

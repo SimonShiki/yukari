@@ -14,7 +14,9 @@ import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/backend/service_version.dart';
 import 'package:yukari_core/daemon/service_daemon.dart';
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/storage/app_proxy_store.dart';
 import 'package:yukari_core/storage/network_store.dart';
+import 'package:yukari_core/system/app_proxy_android.dart';
 import 'package:yukari_core/system/magic_dns_auto.dart';
 import 'package:yukari_core/system/udp_broadcast_packet.dart';
 import 'package:yukari_core/system/udp_broadcast_relay.dart';
@@ -30,6 +32,7 @@ void main() {
   late int locates;
   late _FakeMagicDnsSetup magicDns;
   late _FakeRelaySetup relay;
+  late _FakeAppProxyRouting appProxyRouting;
   final logs = <String>[];
 
   Future<void> serve() async {
@@ -38,6 +41,7 @@ void main() {
     daemon = ServiceDaemon(
       store: NetworkStore(store.file, readOnly: true),
       backend: runtime,
+      appProxyRouting: appProxyRouting,
       magicDns: magicDns,
       udpBroadcastRelay: relay,
       log: logs.add,
@@ -58,6 +62,7 @@ void main() {
     locates = 0;
     magicDns = _FakeMagicDnsSetup();
     relay = _FakeRelaySetup();
+    appProxyRouting = _FakeAppProxyRouting();
     store = temporaryStore();
     runtime = FakeBackend();
     await store.save({
@@ -100,6 +105,30 @@ void main() {
     expect(relay.active, {'boot'});
     await daemon.stop();
     expect(relay.active, isEmpty);
+  });
+
+  test('applies app proxy on start, reloads via IPC, and reverts on stop', () async {
+    final proxyStore = AppProxyStore.inDirectory(p.dirname(store.file.path));
+    final initial = AppProxyConfig.normalized(
+      mode: AppProxyMode.allow,
+      allowPackages: ['com.example.a'],
+    );
+    await proxyStore.save(initial);
+    await serve();
+
+    expect(appProxyRouting.applied, [initial]);
+
+    final updated = AppProxyConfig.normalized(
+      mode: AppProxyMode.deny,
+      denyPackages: ['com.example.b'],
+    );
+    await proxyStore.save(updated);
+    await client.applyAppProxy(updated);
+
+    expect(appProxyRouting.applied.last, updated);
+
+    await daemon.stop();
+    expect(appProxyRouting.reverted, greaterThanOrEqualTo(1));
   });
 
   test('stops an active relay when a relaunch disables it', () async {
@@ -530,4 +559,15 @@ final class _FakeRelaySetup implements UdpBroadcastRelaySetup {
 
   @override
   Future<void> stopAll() async => active.clear();
+}
+
+final class _FakeAppProxyRouting implements AppProxyRouting {
+  final applied = <AppProxyConfig>[];
+  var reverted = 0;
+
+  @override
+  Future<void> apply(AppProxyConfig config) async => applied.add(config);
+
+  @override
+  Future<void> revert() async => reverted++;
 }

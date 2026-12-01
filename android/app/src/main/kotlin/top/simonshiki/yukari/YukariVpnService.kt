@@ -30,6 +30,8 @@ class YukariVpnService : VpnService() {
         const val EXTRA_MTU = "mtu"
         const val EXTRA_ROUTES = "routes"
         const val EXTRA_DNS = "dns"
+        const val EXTRA_APP_PROXY_MODE = "app_proxy_mode"
+        const val EXTRA_APP_PROXY_PACKAGES = "app_proxy_packages"
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -46,6 +48,11 @@ class YukariVpnService : VpnService() {
         val mtu = intent?.getIntExtra(EXTRA_MTU, 1420) ?: 1420
         val routes = intent?.getStringArrayExtra(EXTRA_ROUTES) ?: arrayOf()
         val dns = intent?.getStringExtra(EXTRA_DNS)
+        val appProxyMode = intent?.getStringExtra(EXTRA_APP_PROXY_MODE) ?: "all"
+        val appProxyPackages = intent?.getStringArrayExtra(EXTRA_APP_PROXY_PACKAGES)
+            ?.filter { it.isNotBlank() && it != packageName }
+            ?.toTypedArray()
+            ?: arrayOf()
 
         YukariNotifications.createChannel(this)
         startForeground(
@@ -60,7 +67,14 @@ class YukariVpnService : VpnService() {
 
         val previousInterface = vpnInterface
         try {
-            val nextInterface = createVpnInterface(addresses, mtu, routes, dns)
+            val nextInterface = createVpnInterface(
+                addresses,
+                mtu,
+                routes,
+                dns,
+                appProxyMode,
+                appProxyPackages,
+            )
             vpnInterface = nextInterface
             previousInterface?.close()
 
@@ -105,7 +119,9 @@ class YukariVpnService : VpnService() {
         addresses: Array<String>,
         mtu: Int,
         routes: Array<String>,
-        dns: String?
+        dns: String?,
+        appProxyMode: String,
+        appProxyPackages: Array<String>,
     ): ParcelFileDescriptor {
         val builder = Builder()
             .setSession("Yukari")
@@ -125,22 +141,50 @@ class YukariVpnService : VpnService() {
             builder.addAddress(ipParts[0], prefix)
         }
 
-        dns?.let { builder.addDnsServer(it) }
-
-        routes.forEach { route ->
-            val parts = route.split("/")
-            require(parts.size == 2) { "Invalid VPN route: $route" }
-            val prefix = parts[1].toIntOrNull()
-                ?: throw IllegalArgumentException("Invalid VPN route: $route")
-            val maxPrefix = if (parts[0].contains(':')) 128 else 32
-            require(prefix in 0..maxPrefix) { "Invalid VPN route: $route" }
-            builder.addRoute(parts[0], prefix)
+        var addedAllowed = 0
+        if (appProxyMode == "allow") {
+            appProxyPackages.forEach { pkg ->
+                try {
+                    builder.addAllowedApplication(pkg)
+                    addedAllowed++
+                } catch (_: Exception) {
+                    // Ignore uninstalled or invalid packages
+                }
+            }
         }
 
-        try {
-            builder.addDisallowedApplication(packageName)
-        } catch (e: Exception) {
-            // Ignore if already added
+        // Fail closed when allow mode has no valid allowed packages: skip routes
+        // and DNS so no app is routed into the VPN while the TUN fd establishes.
+        val routeTraffic = appProxyMode != "allow" || addedAllowed > 0
+        if (routeTraffic) {
+            dns?.let { builder.addDnsServer(it) }
+
+            routes.forEach { route ->
+                val parts = route.split("/")
+                require(parts.size == 2) { "Invalid VPN route: $route" }
+                val prefix = parts[1].toIntOrNull()
+                    ?: throw IllegalArgumentException("Invalid VPN route: $route")
+                val maxPrefix = if (parts[0].contains(':')) 128 else 32
+                require(prefix in 0..maxPrefix) { "Invalid VPN route: $route" }
+                builder.addRoute(parts[0], prefix)
+            }
+        }
+
+        if (appProxyMode != "allow" || addedAllowed == 0) {
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: Exception) {
+                // Ignore if already added
+            }
+            if (appProxyMode == "deny") {
+                appProxyPackages.forEach { pkg ->
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (_: Exception) {
+                        // Ignore uninstalled or invalid packages
+                    }
+                }
+            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

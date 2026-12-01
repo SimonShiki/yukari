@@ -70,6 +70,17 @@ class ServiceBackend extends NetworkBackend {
   @override
   Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
 
+  @override
+  Future<void> applyAppProxy(AppProxyConfig config) async {
+    try {
+      await _request('reloadAppProxy');
+    } on ServiceUnavailableException {
+      // The config is saved on disk and will be applied when the service starts.
+    } on RpcException catch (error) {
+      if (error.code != -32601) rethrow;
+    }
+  }
+
   /// The service runs privileged, so every network may create its TUN.
   @override
   Future<TunAccess> tunAccess(Network network) async => TunAccess.granted;
