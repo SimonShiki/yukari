@@ -1,9 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart';
+import 'package:m3e_core/m3e_core.dart' hide M3EMenuAnchor;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/widgets/context_menu/m3e_context_menu.dart';
+import 'package:yukari/widgets/context_menu/m3e_menu_anchor.dart';
 import 'package:yukari/widgets/context_menu/m3e_menu_panel.dart';
 
 void main() {
@@ -217,5 +218,96 @@ void main() {
 
     await tester.tap(find.text('Descending'));
     expect(selected, 'desc');
+  });
+
+  testWidgets('closeOnSelect false keeps M3EMenuAnchor open and updates selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    var keepOpenSelected = false;
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => M3EMenuAnchor(
+              actions: [
+                M3EMenuAction(
+                  label: 'Stay open',
+                  selected: keepOpenSelected,
+                  closeOnSelect: false,
+                  onPressed: () =>
+                      setState(() => keepOpenSelected = !keepOpenSelected),
+                ),
+                M3EMenuAction(
+                  label: 'Close now',
+                  onPressed: () => closed = true,
+                ),
+              ],
+              childBuilder: (context, menu) => IconButton(
+                tooltip: 'Open',
+                onPressed: () => menu.openAt(const Rect.fromLTWH(0, 0, 48, 48)),
+                icon: const Icon(Icons.filter_list),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(M3EMenuPanel), findsOneWidget);
+
+    await tester.tap(find.text('Stay open'));
+    await tester.pumpAndSettle();
+    expect(keepOpenSelected, isTrue);
+    expect(find.byType(M3EMenuPanel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(M3EMenuPanel),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Close now'));
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(find.byType(M3EMenuPanel), findsNothing);
+  });
+
+  testWidgets('maxLines null allows wrapping without ellipsis truncation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    const longMessage =
+        'No categories or tags yet. Edit a bookmark to add them.';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        home: Scaffold(
+          body: M3EMenuPanel(
+            actions: const [
+              M3EMenuAction(label: longMessage, maxLines: null),
+            ],
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final text = tester.widget<Text>(find.text(longMessage));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    expect(tester.takeException(), isNull);
   });
 }

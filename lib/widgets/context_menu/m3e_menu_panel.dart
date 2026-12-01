@@ -12,6 +12,8 @@ class M3EMenuAction {
     this.onPressed,
     this.destructive = false,
     this.selected = false,
+    this.closeOnSelect = true,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -29,6 +31,12 @@ class M3EMenuAction {
   /// Highlights this entry and, when it has no [icon], marks it with a
   /// leading checkmark.
   final bool selected;
+
+  /// Whether tapping this entry closes the menu before calling [onPressed].
+  final bool closeOnSelect;
+
+  /// Maximum lines for [label], or null to allow wrapping.
+  final int? maxLines;
 }
 
 /// The container and segmented items of an M3 Expressive menu.
@@ -81,8 +89,8 @@ class M3EMenuPanel extends StatelessWidget {
         Flexible(
           child: Text(
             action.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: action.maxLines,
+            overflow: action.maxLines == null ? null : TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(color: color),
           ),

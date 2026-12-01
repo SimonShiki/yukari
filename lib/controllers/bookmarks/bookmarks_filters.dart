@@ -14,8 +14,9 @@ extension BookmarksFilters on BookmarksController {
 
   /// Clears the search, category and tags.
   ///
-  /// The field's clear icon and the drawer's clear action both end up here, so
-  /// neither can leave the field showing text the list no longer filters by.
+  /// The field's clear icon and the filter menu's clear action both end up
+  /// here, so neither can leave the field showing text the list no longer
+  /// filters by.
   void clearFilters() {
     clearQuery();
     category.value = null;

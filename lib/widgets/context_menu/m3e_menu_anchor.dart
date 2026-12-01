@@ -156,7 +156,7 @@ class _M3EMenuAnchorState extends State<M3EMenuAnchor>
                     actions: widget.actions,
                     groups: widget.groups,
                     onSelected: (action) {
-                      _menu.close();
+                      if (action.closeOnSelect) _menu.close();
                       action.onPressed?.call();
                     },
                   ),

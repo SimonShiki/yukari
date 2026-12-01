@@ -21,7 +21,7 @@ import 'widgets/bookmark_editor_dialog.dart';
 import 'widgets/bookmark_network_picker.dart';
 import 'widgets/bookmark_share_sheet.dart';
 import 'widgets/bookmarks_fab_menu.dart';
-import 'widgets/bookmarks_filter_drawer.dart';
+import 'widgets/bookmarks_filter_menu.dart';
 import 'widgets/bookmarks_search_bar.dart';
 import 'widgets/bookmarks_sections.dart';
 
@@ -91,7 +91,6 @@ class _BookmarksPageState extends State<BookmarksPage> {
   @override
   Widget build(BuildContext context) {
     final selection = _controller.selection;
-    final drawer = BookmarksFilterDrawer(controller: _controller);
     final body = SafeArea(child: _body());
     final fab = SelectionFabSwitch(
       selection: selection,
@@ -120,7 +119,6 @@ class _BookmarksPageState extends State<BookmarksPage> {
             selection: selection,
             bar: _appBar(context, selection, _controller.hasBookmarks.value),
           ),
-          endDrawer: drawer,
           floatingActionButton: fab,
           body: body,
         ),
@@ -155,19 +153,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                 : null,
           ),
         ),
-        SignalBuilder(
-          builder: (context) => Badge(
-            isLabelVisible: _controller.activeFilterCount.value > 0,
-            label: Text('${_controller.activeFilterCount.value}'),
-            child: Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.filter_list),
-                tooltip: l10n.bookmarksFilters,
-                onPressed: () => Scaffold.of(context).openEndDrawer(),
-              ),
-            ),
-          ),
-        ),
+        BookmarksFilterMenu(controller: _controller),
       ],
       // The field belongs to the app bar, and hides with the empty state.
       bottom: hasBookmarks

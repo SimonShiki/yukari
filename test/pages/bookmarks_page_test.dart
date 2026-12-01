@@ -18,6 +18,7 @@ import 'package:yukari/share/share_routes.dart';
 import 'package:yukari/signals/bookmarks.dart' as saved;
 import 'package:yukari/signals/networks.dart' as networks;
 import 'package:yukari/utils/bookmark_codec.dart';
+import 'package:yukari/widgets/context_menu/m3e_menu_panel.dart';
 import 'package:yukari/widgets/selection/selection_chrome.dart';
 import 'package:yukari/widgets/selection/selection_fab_menu.dart';
 
@@ -390,7 +391,7 @@ void main() {
     });
   });
 
-  testWidgets('filters by category and tags from the drawer, then clears', (
+  testWidgets('filters by category and tags from the menu, then clears', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -411,43 +412,77 @@ void main() {
         ),
       ]);
       final controller = await pumpPage(tester);
+      expect(find.byType(Drawer), findsNothing);
+
+      Finder menuItem(String label) => find.descendant(
+        of: find.byType(M3EMenuPanel),
+        matching: find.text(label),
+      );
+      Finder menuCards() => find.descendant(
+        of: find.byType(M3EMenuPanel),
+        matching: find.byWidgetPredicate(
+          (w) => w is Material && w.elevation == 3,
+        ),
+      );
+      Finder menuCheckmarks() => find.descendant(
+        of: find.byType(M3EMenuPanel),
+        matching: find.byIcon(Icons.check_rounded),
+      );
 
       await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
-      expect(find.text('Filters'), findsOneWidget);
-      expect(
-        find.text('Narrow the bookmarks down by category or tag.'),
-        findsOneWidget,
-      );
-      expect(find.widgetWithText(CheckboxListTile, 'Home'), findsOneWidget);
-      expect(find.widgetWithText(CheckboxListTile, '#relay'), findsOneWidget);
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
+      expect(menuCards(), findsNWidgets(3));
+      expect(menuItem('Home'), findsOneWidget);
+      expect(menuItem('#relay'), findsOneWidget);
+      expect(menuItem('Clear filters'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Home'));
+      await tester.tap(menuItem('Home'));
       await tester.pumpAndSettle();
       expect(controller.category.value, 'Home');
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
+      expect(menuCheckmarks(), findsOneWidget);
       expect(find.text('Alpha'), findsOneWidget);
       expect(find.text('Beta'), findsNothing);
       expect(find.text('1'), findsOneWidget, reason: 'the filter badge');
 
-      await tester.tap(find.widgetWithText(CheckboxListTile, '#relay'));
+      await tester.tap(menuItem('#relay'));
       await tester.pumpAndSettle();
       expect(controller.tags.value, {'relay'});
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
+      expect(menuCheckmarks(), findsNWidgets(2));
+      expect(find.text('2'), findsOneWidget, reason: 'the filter badge');
+
+      // Tags are multi-select: another tag adds to the selection, and tapping
+      // again deselects it.
+      await tester.tap(menuItem('#shared'));
+      await tester.pumpAndSettle();
+      expect(controller.tags.value, {'relay', 'shared'});
+      expect(menuCheckmarks(), findsNWidgets(3));
+      expect(find.text('3'), findsOneWidget, reason: 'the filter badge');
+
+      await tester.tap(menuItem('#shared'));
+      await tester.pumpAndSettle();
+      expect(controller.tags.value, {'relay'});
+      expect(menuCheckmarks(), findsNWidgets(2));
       expect(find.text('2'), findsOneWidget, reason: 'the filter badge');
 
       // The category is single-select: another one replaces it.
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Work'));
+      await tester.tap(menuItem('Work'));
       await tester.pumpAndSettle();
       expect(controller.category.value, 'Work');
       expect(find.text('Beta'), findsOneWidget);
       expect(find.text('Alpha'), findsNothing);
 
-      // Clearing from the drawer clears the search field's text too.
+      // Clearing from the menu clears the search field's text too and closes
+      // the menu.
       controller.setQuery('beta');
       controller.searchController.text = 'beta';
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Clear filters'));
+      await tester.tap(menuItem('Clear filters'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(M3EMenuPanel), findsNothing);
       expect(controller.query.value, isEmpty);
       expect(controller.searchController.text, isEmpty);
       expect(controller.category.value, isNull);
@@ -459,7 +494,7 @@ void main() {
     });
   });
 
-  testWidgets('the drawer says when there is nothing to filter by', (
+  testWidgets('the filter menu says when there is nothing to filter by', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -471,11 +506,42 @@ void main() {
       await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
       expect(
-        find.text('No categories or tags yet. Edit a bookmark to add them.'),
+        find.descendant(
+          of: find.byType(M3EMenuPanel),
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.elevation == 3,
+          ),
+        ),
         findsOneWidget,
       );
-      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(M3EMenuPanel),
+          matching: find.text(
+            'No categories or tags yet. Edit a bookmark to add them.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(M3EMenuPanel),
+          matching: find.text('Clear filters'),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.text('No categories or tags yet. Edit a bookmark to add them.'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      expect(find.byType(M3EMenuPanel), findsNothing);
     });
   });
 
@@ -1059,6 +1125,7 @@ void main() {
 
       final bar = tester.widget(find.byType(SearchBar));
       final menu = tester.widget(find.byType(M3EFabMenu));
+      final filterButton = tester.widget(find.byTooltip('Filters'));
       final row = tester.widget(find.text('Alpha'));
 
       await tester.enterText(find.byType(SearchBar), 'alp');
@@ -1073,6 +1140,11 @@ void main() {
         identical(tester.widget(find.byType(M3EFabMenu)), menu),
         isTrue,
         reason: 'the action menu does not depend on the query',
+      );
+      expect(
+        identical(tester.widget(find.byTooltip('Filters')), filterButton),
+        isTrue,
+        reason: 'the filter menu does not depend on the query',
       );
       expect(
         identical(tester.widget(find.text('Alpha')), row),
