@@ -7,9 +7,11 @@ import IconCloseFill from '~icons/ri/close-large-fill';
 import IconGithubFill from '~icons/ri/github-fill';
 import IconMenuLeftLine from '~icons/ri/menu-2-line';
 import IconMenuFill from '~icons/ri/menu-fill';
+import IconSearchLine from '~icons/ri/search-line';
 import yukariLogoUrl from '../../assets/yukari-logo.svg';
 import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
+import SearchModal from './SearchModal';
 import styles from './Header.module.css';
 
 function resolveAppHref(path: string): string {
@@ -29,15 +31,42 @@ export default function Header() {
     const sidebar = useSidebar();
     const logoHref = () => resolveAppHref(getLocaleLink(locale.currentLocale()));
     const [scrolled, setScrolled] = createSignal(false);
+    const [searchOpen, setSearchOpen] = createSignal(false);
+    const [shortcutHint, setShortcutHint] = createSignal('Ctrl K');
 
     onSettled(() => {
+        if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform)) {
+            setShortcutHint('⌘K');
+        }
+
         const updateScrolled = () => {
             setScrolled(window.scrollY > 8);
         };
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            const isEditable =
+                target !== null &&
+                (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setSearchOpen(prev => !prev);
+                return;
+            }
+
+            if (!isEditable && !event.metaKey && !event.ctrlKey && !event.altKey && event.key === '/') {
+                event.preventDefault();
+                setSearchOpen(true);
+            }
+        };
+
         updateScrolled();
         window.addEventListener('scroll', updateScrolled, { passive: true });
+        document.addEventListener('keydown', onKeyDown);
         return () => {
             window.removeEventListener('scroll', updateScrolled);
+            document.removeEventListener('keydown', onKeyDown);
         };
     });
 
@@ -99,6 +128,18 @@ export default function Header() {
                             )}
                         </Show>
                     </nav>
+
+                    <button
+                        type="button"
+                        class={styles.searchButton}
+                        aria-label={strings().search.triggerLabel}
+                        onClick={() => setSearchOpen(true)}
+                    >
+                        <Ripple />
+                        <IconSearchLine aria-hidden="true" />
+                        <span class={styles.searchLabel}>{strings().search.triggerText}</span>
+                        <kbd class={styles.searchKbd}>{shortcutHint()}</kbd>
+                    </button>
 
                     <Show when={githubLink()}>
                         {url => (
@@ -180,6 +221,8 @@ export default function Header() {
                     </button>
                 </div>
             </Show>
+
+            <SearchModal open={searchOpen()} onClose={() => setSearchOpen(false)} />
         </header>
     );
 }

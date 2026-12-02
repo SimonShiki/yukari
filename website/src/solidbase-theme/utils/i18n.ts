@@ -48,6 +48,19 @@ export interface ThemeStrings {
         previous: string;
         next: string;
     };
+    search: {
+        triggerLabel: string;
+        triggerText: string;
+        dialogLabel: string;
+        inputPlaceholder: string;
+        clearLabel: string;
+        closeLabel: string;
+        emptyPrompt: string;
+        noResults: string;
+        navigateHint: string;
+        selectHint: string;
+        closeHint: string;
+    };
 }
 
 const EN_STRINGS: ThemeStrings = {
@@ -97,6 +110,19 @@ const EN_STRINGS: ThemeStrings = {
     article: {
         previous: 'Previous',
         next: 'Next'
+    },
+    search: {
+        triggerLabel: 'Search documentation',
+        triggerText: 'Search',
+        dialogLabel: 'Search documentation',
+        inputPlaceholder: 'Search pages and headings…',
+        clearLabel: 'Clear search query',
+        closeLabel: 'Close search',
+        emptyPrompt: 'Pages',
+        noResults: 'No matching results found for',
+        navigateHint: 'Navigate',
+        selectHint: 'Open',
+        closeHint: 'Close'
     }
 };
 
@@ -147,6 +173,19 @@ const ZH_STRINGS: ThemeStrings = {
     article: {
         previous: '上一页',
         next: '下一页'
+    },
+    search: {
+        triggerLabel: '搜索文档',
+        triggerText: '搜索',
+        dialogLabel: '搜索文档',
+        inputPlaceholder: '搜索页面与标题…',
+        clearLabel: '清空搜索内容',
+        closeLabel: '关闭搜索',
+        emptyPrompt: '页面',
+        noResults: '未找到与以下内容匹配的结果：',
+        navigateHint: '选择',
+        selectHint: '打开',
+        closeHint: '关闭'
     }
 };
 
