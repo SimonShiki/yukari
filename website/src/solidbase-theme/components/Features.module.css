@@ -1,0 +1,91 @@
+.features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin: 2.5rem 0 4rem;
+}
+
+.card {
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-md);
+    box-shadow: var(--md-sys-elevation-1);
+    padding: 1.5rem;
+    transition:
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.card:hover {
+    background: var(--md-sys-color-surface-container);
+    box-shadow: var(--md-sys-elevation-2);
+}
+
+.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: 1rem;
+    border-radius: var(--md-sys-shape-corner-sm);
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-size: 1.25rem;
+}
+
+.title {
+    margin: 0 0 0.5rem;
+    font-family: var(--sb-font-headings);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+}
+
+.details {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+@media screen and (max-width: 720px) {
+    .features {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .card {
+        animation: cardEnter var(--md-sys-motion-duration-long) var(--md-sys-motion-easing-emphasized-decelerate)
+            backwards;
+    }
+
+    .card:nth-child(1) {
+        animation-delay: 120ms;
+    }
+
+    .card:nth-child(2) {
+        animation-delay: 165ms;
+    }
+
+    .card:nth-child(3) {
+        animation-delay: 210ms;
+    }
+
+    .card:nth-child(4) {
+        animation-delay: 255ms;
+    }
+}
+
+@keyframes cardEnter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
