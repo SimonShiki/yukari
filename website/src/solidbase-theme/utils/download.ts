@@ -1,7 +1,7 @@
 export const GITHUB_RELEASES_URL = 'https://github.com/SimonShiki/yukari/releases';
 export const GITHUB_LATEST_RELEASE_URL = 'https://github.com/SimonShiki/yukari/releases/latest';
 export const GITHUB_LATEST_API_URL = 'https://api.github.com/repos/SimonShiki/yukari/releases/latest';
-export const CN_GITHUB_PROXY = 'https://gh-proxy.com/';
+export const CN_GITHUB_PROXY = 'https://gh-proxy.org/';
 export const RELEASE_CACHE_KEY = 'yukari:latest-release';
 export const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 

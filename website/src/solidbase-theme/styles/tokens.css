@@ -34,7 +34,9 @@ html,
     --sb-highlight-background-color: var(--md-sys-color-secondary-container);
     --sb-decoration-color: var(--md-sys-color-outline);
     --sb-border-radius: var(--md-sys-shape-corner-sm);
-    --sb-header-height: 4rem;
+    --sb-header-bar-height: 4rem;
+    --sb-header-docs-bar-height: 2.75rem;
+    --sb-header-height: var(--sb-header-bar-height);
     --sb-transition-timing: var(--md-sys-motion-easing-standard);
     --bprogress-color: var(--md-sys-color-primary);
 

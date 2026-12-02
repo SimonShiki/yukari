@@ -71,7 +71,7 @@ function createGuideSidebar(dir: string, sectionTitles: Record<string, string>):
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', 'SITE_URL');
-    const siteUrl = env.SITE_URL?.trim() || 'https://yukari.example.com';
+    const siteUrl = env.SITE_URL?.trim() || '/';
 
     return {
         plugins: [
