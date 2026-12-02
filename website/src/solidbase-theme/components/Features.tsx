@@ -15,7 +15,7 @@ interface FeaturesProps {
     features: FeatureItem[];
 }
 
-const FALLBACK_KINDS: FeatureKind[] = ['cross-platform', 'nat-traversal', 'easytier', 'qr-share'];
+const FALLBACK_KINDS: FeatureKind[] = ['cross-platform', 'nat-traversal', 'features', 'qr-share'];
 
 export default function Features(props: FeaturesProps) {
     const [paused, setPaused] = createSignal(false);

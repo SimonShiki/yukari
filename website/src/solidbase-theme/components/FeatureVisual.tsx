@@ -5,7 +5,7 @@ import FountainShareVisual from './feature-visuals/FountainShareVisual';
 import NatTraversalVisual from './feature-visuals/NatTraversalVisual';
 import styles from './FeatureVisual.module.css';
 
-export type FeatureKind = 'cross-platform' | 'nat-traversal' | 'easytier' | 'qr-share';
+export type FeatureKind = 'cross-platform' | 'nat-traversal' | 'features' | 'qr-share';
 
 interface FeatureVisualProps {
     kind: FeatureKind;
@@ -21,7 +21,7 @@ export default function FeatureVisual(props: FeatureVisualProps) {
                 <Match when={props.kind === 'nat-traversal'}>
                     <NatTraversalVisual />
                 </Match>
-                <Match when={props.kind === 'easytier'}>
+                <Match when={props.kind === 'features'}>
                     <EasyTierMeshVisual />
                 </Match>
                 <Match when={props.kind === 'qr-share'}>
