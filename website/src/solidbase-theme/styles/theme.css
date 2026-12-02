@@ -92,3 +92,52 @@ article nav a[href] {
         background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
         border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition {
+        pointer-events: none;
+    }
+
+    ::view-transition-group(site-header) {
+        animation: none;
+    }
+
+    ::view-transition-old(site-header) {
+        display: none;
+    }
+
+    ::view-transition-new(site-header) {
+        animation: none;
+    }
+
+    ::view-transition-old(root) {
+        animation: md3PageRootExit var(--md-sys-motion-duration-page-exit)
+            var(--md-sys-motion-easing-emphasized-accelerate) both;
+    }
+
+    ::view-transition-new(root) {
+        animation: md3PageRootEnter var(--md-sys-motion-duration-page-enter)
+            var(--md-sys-motion-easing-emphasized-decelerate) both;
+    }
+}
+
+@keyframes md3PageRootExit {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes md3PageRootEnter {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}

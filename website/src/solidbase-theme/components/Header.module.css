@@ -15,6 +15,12 @@
         border-color var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-standard);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .header {
+        view-transition-name: site-header;
+    }
+}
+
 .headerScrolled {
     background: color-mix(in oklab, var(--md-sys-color-surface-container) 78%, transparent);
     -webkit-backdrop-filter: blur(12px) saturate(1.15);

@@ -16,6 +16,8 @@ html,
     --md-sys-motion-duration-short: 150ms;
     --md-sys-motion-duration-medium: 250ms;
     --md-sys-motion-duration-long: 400ms;
+    --md-sys-motion-duration-page-exit: 110ms;
+    --md-sys-motion-duration-page-enter: 220ms;
 
     --md-sys-state-hover-opacity: 0.08;
     --md-sys-state-focus-opacity: 0.1;

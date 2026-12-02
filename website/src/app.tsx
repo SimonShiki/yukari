@@ -1,11 +1,12 @@
 import { pageRoutes } from 'virtual:file-routes';
 import { SolidBaseRoot } from '@kobalte/solidbase/client';
-import { createRouter } from '@solidjs/router';
+import { createRouter, intentPreload } from '@solidjs/router';
 import { fileRoutes } from '@solidjs/router/fs';
 
 const Router = createRouter({
     routes: fileRoutes(pageRoutes),
-    base: import.meta.env.BASE_URL.replace(/\/$/, '')
+    base: import.meta.env.BASE_URL.replace(/\/$/, ''),
+    preloadLinks: intentPreload()
 });
 
 export default function App() {
