@@ -25,12 +25,19 @@
     max-width: 42rem;
 }
 
+.actionsGroup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.625rem;
+    margin-top: 0.25rem;
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.875rem;
-    margin-top: 0.25rem;
 }
 
 .action {
@@ -39,6 +46,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0.625rem 1.5rem;
     border-radius: var(--md-sys-shape-corner-full);
@@ -51,6 +59,14 @@
         box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
         background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
         border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.actionIcon {
+    position: relative;
+    z-index: 1;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
 }
 
 .actionLabel {
@@ -69,6 +85,16 @@
     box-shadow: var(--md-sys-elevation-2);
 }
 
+.actionTonal {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+}
+
+.actionTonal:hover,
+.actionTonal:focus-visible {
+    box-shadow: var(--md-sys-elevation-1);
+}
+
 .actionOutlined {
     background: transparent;
     color: var(--md-sys-color-primary);
@@ -80,6 +106,25 @@
     border-color: var(--md-sys-color-primary);
 }
 
+.downloadHint {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.downloadHintLink {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    transition: color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.downloadHintLink:hover,
+.downloadHintLink:focus-visible {
+    color: var(--md-sys-color-primary);
+}
+
 :global(article:has(.hero)) > div {
     max-width: min(calc(100dvw - 2.5rem), 72rem);
 }
@@ -87,7 +132,7 @@
 @media (prefers-reduced-motion: no-preference) {
     .title,
     .tagline,
-    .actions {
+    .actionsGroup {
         animation: heroFadeUp var(--md-sys-motion-duration-long) var(--md-sys-motion-easing-emphasized-decelerate)
             backwards;
     }
@@ -100,7 +145,7 @@
         animation-delay: 120ms;
     }
 
-    .actions {
+    .actionsGroup {
         animation-delay: 160ms;
     }
 }

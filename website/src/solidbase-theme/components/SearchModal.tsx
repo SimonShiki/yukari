@@ -253,83 +253,72 @@ export default function SearchModal(props: SearchModalProps) {
                 </div>
 
                 <div ref={resultsRef} class={styles.results} role="listbox" aria-label={strings().search.dialogLabel}>
-                            <Show when={!query().trim() && hits().length > 0}>
-                                <div class={styles.groupLabel}>{strings().search.emptyPrompt}</div>
+                    <Show when={!query().trim() && hits().length > 0}>
+                        <div class={styles.groupLabel}>{strings().search.emptyPrompt}</div>
+                    </Show>
+
+                    <Show
+                        when={hits().length > 0}
+                        fallback={
+                            <Show when={query().trim().length > 0}>
+                                <div class={styles.emptyState}>
+                                    {strings().search.noResults}{' '}
+                                    <span class={styles.emptyQuery}>“{query().trim()}”</span>
+                                </div>
                             </Show>
+                        }
+                    >
+                        <For each={hits()}>
+                            {(hit, index) => {
+                                const isActive = () => index() === activeIndex();
+                                const isHeading = () =>
+                                    Boolean(hit.section.anchor) && hit.section.sectionTitle !== hit.section.pageTitle;
 
-                            <Show
-                                when={hits().length > 0}
-                                fallback={
-                                    <Show when={query().trim().length > 0}>
-                                        <div class={styles.emptyState}>
-                                            {strings().search.noResults}{' '}
-                                            <span class={styles.emptyQuery}>“{query().trim()}”</span>
-                                        </div>
-                                    </Show>
-                                }
-                            >
-                                <For each={hits()}>
-                                    {(hit, index) => {
-                                        const isActive = () => index() === activeIndex();
-                                        const isHeading = () =>
-                                            Boolean(hit.section.anchor) &&
-                                            hit.section.sectionTitle !== hit.section.pageTitle;
-
-                                        return (
-                                            <a
-                                                href={buildHref(hit.section)}
-                                                role="option"
-                                                aria-selected={isActive() ? 'true' : 'false'}
-                                                class={{
-                                                    [styles.resultItem]: true,
-                                                    [styles.resultItemActive]: isActive()
-                                                }}
-                                                onPointerEnter={() => setActiveIndex(index())}
-                                                onClick={() => props.onClose()}
-                                            >
-                                                <Ripple />
-                                                <Show
-                                                    when={isHeading()}
-                                                    fallback={
-                                                        <IconFileTextLine
-                                                            class={styles.resultIcon}
-                                                            aria-hidden="true"
-                                                        />
-                                                    }
-                                                >
-                                                    <IconHashtag class={styles.resultIcon} aria-hidden="true" />
+                                return (
+                                    <a
+                                        href={buildHref(hit.section)}
+                                        role="option"
+                                        aria-selected={isActive() ? 'true' : 'false'}
+                                        class={{
+                                            [styles.resultItem]: true,
+                                            [styles.resultItemActive]: isActive()
+                                        }}
+                                        onPointerEnter={() => setActiveIndex(index())}
+                                        onClick={() => props.onClose()}
+                                    >
+                                        <Ripple />
+                                        <Show
+                                            when={isHeading()}
+                                            fallback={<IconFileTextLine class={styles.resultIcon} aria-hidden="true" />}
+                                        >
+                                            <IconHashtag class={styles.resultIcon} aria-hidden="true" />
+                                        </Show>
+                                        <div class={styles.resultBody}>
+                                            <div class={styles.resultHeader}>
+                                                <Show when={isHeading()}>
+                                                    <span class={styles.resultPage}>{hit.section.pageTitle}</span>
+                                                    <IconArrowRightSLine
+                                                        class={styles.resultSeparator}
+                                                        aria-hidden="true"
+                                                    />
                                                 </Show>
-                                                <div class={styles.resultBody}>
-                                                    <div class={styles.resultHeader}>
-                                                        <Show when={isHeading()}>
-                                                            <span class={styles.resultPage}>
-                                                                {hit.section.pageTitle}
-                                                            </span>
-                                                            <IconArrowRightSLine
-                                                                class={styles.resultSeparator}
-                                                                aria-hidden="true"
-                                                            />
-                                                        </Show>
-                                                        <span class={styles.resultTitle}>
-                                                            <HighlightedText segments={hit.titleSegments} />
-                                                        </span>
-                                                    </div>
-                                                    <Show when={hit.snippetSegments.length > 0}>
-                                                        <p class={styles.resultSnippet}>
-                                                            <HighlightedText segments={hit.snippetSegments} />
-                                                        </p>
-                                                    </Show>
-                                                </div>
-                                                <IconCornerDownLeftLine
-                                                    class={styles.resultAction}
-                                                    aria-hidden="true"
-                                                />
-                                            </a>
-                                        );
-                                    }}
-                                </For>
-                            </Show>
-                        </div>
+                                                <span class={styles.resultTitle}>
+                                                    <HighlightedText segments={hit.titleSegments} />
+                                                </span>
+                                            </div>
+                                            <Show when={hit.snippetSegments.length > 0}>
+                                                <p class={styles.resultSnippet}>
+                                                    <HighlightedText segments={hit.snippetSegments} />
+                                                </p>
+                                            </Show>
+                                        </div>
+                                        <IconCornerDownLeftLine class={styles.resultAction} aria-hidden="true" />
+                                    </a>
+                                );
+                            }}
+                        </For>
+                    </Show>
+                </div>
 
                 <div class={styles.footer}>
                     <span class={styles.hintItem}>

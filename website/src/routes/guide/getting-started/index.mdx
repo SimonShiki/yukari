@@ -36,12 +36,12 @@ Download `yukari-<version>-windows-x64-setup.exe` and run the installer. It bund
 
 Pick the package that matches your distribution and CPU architecture (`amd64` / `x86_64` for standard PCs, `arm64` / `aarch64` for ARM boards such as Raspberry Pi):
 
-| Format | Distributions | How to install |
-| --- | --- | --- |
-| `yukari_<version>_<arch>.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS | `sudo apt install ./yukari_*.deb` |
-| `yukari-<version>-1.<arch>.rpm` | Fedora, RHEL, openSUSE | `sudo dnf install ./yukari-*.rpm` |
+| Format                                 | Distributions                             | How to install                         |
+| -------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| `yukari_<version>_<arch>.deb`          | Debian, Ubuntu, Linux Mint, Pop!\_OS      | `sudo apt install ./yukari_*.deb`      |
+| `yukari-<version>-1.<arch>.rpm`        | Fedora, RHEL, openSUSE                    | `sudo dnf install ./yukari-*.rpm`      |
 | `yukari-<version>-1-<arch>.pkg.tar.xz` | Arch Linux, CachyOS, Manjaro, EndeavourOS | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
-| `yukari-<version>-<arch>.AppImage` | Most Linux distributions (portable) | Mark executable (`chmod +x`) and run |
+| `yukari-<version>-<arch>.AppImage`     | Most Linux distributions (portable)       | Mark executable (`chmod +x`) and run   |
 
 ### Android
 
@@ -56,13 +56,13 @@ The Releases page also lists `yukari-service-module.zip` (and its `.sig` signatu
 
 Under **Settings > Working mode**, Yukari offers two modes: **App** and **Service**.
 
-| Aspect | App mode | Service mode |
-| --- | --- | --- |
-| Where networks run | Inside the Yukari app process | In a dedicated background system service |
-| After closing the window | Virtual networks stop | Virtual networks keep running in the background |
-| Start on boot | Not available | Supported (turn on **Start on boot** per network) |
-| Windows / Linux privileges | Needs administrator or root rights on the app to create a TUN device | Install the background service once; everyday UI use needs no elevation |
-| Android behavior | Uses Android's built-in VPN (no root needed); takes the single system VPN slot so it cannot run alongside another VPN | Requires root (KernelSU or Magisk module); leaves the system VPN slot free and unlocks privileged features like UDP Broadcast Relay |
+| Aspect                     | App mode                                                                                                              | Service mode                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Where networks run         | Inside the Yukari app process                                                                                         | In a dedicated background system service                                                                                            |
+| After closing the window   | Virtual networks stop                                                                                                 | Virtual networks keep running in the background                                                                                     |
+| Start on boot              | Not available                                                                                                         | Supported (turn on **Start on boot** per network)                                                                                   |
+| Windows / Linux privileges | Needs administrator or root rights on the app to create a TUN device                                                  | Install the background service once; everyday UI use needs no elevation                                                             |
+| Android behavior           | Uses Android's built-in VPN (no root needed); takes the single system VPN slot so it cannot run alongside another VPN | Requires root (KernelSU or Magisk module); leaves the system VPN slot free and unlocks privileged features like UDP Broadcast Relay |
 
 **Which one should you choose?**
 

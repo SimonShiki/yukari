@@ -34,9 +34,9 @@ On the device sitting inside your home or office network:
 
 1. Open your network settings in Yukari and go to **Advanced > Routing**.
 2. In **Subnet Proxy**, add the local IPv4 subnet you want to share, for example:
-   ```text
-   192.168.1.0/24
-   ```
+    ```text
+    192.168.1.0/24
+    ```
 3. Save and restart the network.
 
 ## Step 2: Reach the local devices from another peer
@@ -45,7 +45,7 @@ By default, other peers in your Yukari network automatically accept announced su
 
 ## Avoiding IP conflicts with CIDR mapping
 
-What if your home network uses `192.168.1.0/24` and the cafe or hotel Wi-Fi you are currently on *also* uses `192.168.1.0/24`? Both networks use the same addresses, so your device will not know which `192.168.1.50` you mean.
+What if your home network uses `192.168.1.0/24` and the cafe or hotel Wi-Fi you are currently on _also_ uses `192.168.1.0/24`? Both networks use the same addresses, so your device will not know which `192.168.1.50` you mean.
 
 Yukari supports **CIDR mapping** to remap the shared subnet to a fresh range:
 

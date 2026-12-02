@@ -36,12 +36,12 @@ Yukari 底层使用开源的去中心化组网引擎 [EasyTier](https://github.c
 
 根据你的发行版和 CPU 架构（普通电脑选 `amd64` / `x86_64`，树莓派等 ARM 设备选 `arm64` / `aarch64`）选择对应文件：
 
-| 文件格式 | 适用系统 | 安装方式 |
-| --- | --- | --- |
-| `yukari_<版本>_<架构>.deb` | Debian、Ubuntu、Linux Mint 等 | `sudo apt install ./yukari_*.deb` |
-| `yukari-<版本>-1.<架构>.rpm` | Fedora、RHEL、openSUSE 等 | `sudo dnf install ./yukari-*.rpm` |
+| 文件格式                            | 适用系统                                     | 安装方式                               |
+| ----------------------------------- | -------------------------------------------- | -------------------------------------- |
+| `yukari_<版本>_<架构>.deb`          | Debian、Ubuntu、Linux Mint 等                | `sudo apt install ./yukari_*.deb`      |
+| `yukari-<版本>-1.<架构>.rpm`        | Fedora、RHEL、openSUSE 等                    | `sudo dnf install ./yukari-*.rpm`      |
 | `yukari-<版本>-1-<架构>.pkg.tar.xz` | Arch Linux、CachyOS、Manjaro、EndeavourOS 等 | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
-| `yukari-<版本>-<架构>.AppImage` | 绝大多数 Linux 发行版（免安装便携版） | 赋予可执行权限（`chmod +x`）后直接运行 |
+| `yukari-<版本>-<架构>.AppImage`     | 绝大多数 Linux 发行版（免安装便携版）        | 赋予可执行权限（`chmod +x`）后直接运行 |
 
 ### Android
 
@@ -56,13 +56,13 @@ Release 页面里还有一个 `yukari-service-module.zip`（以及 `.sig` 签名
 
 在 Yukari 的**设置 > 运行模式**中，可以看到两种模式：**应用**（App mode）和**服务**（Service mode）。
 
-| 对比项 | 应用模式（App） | 服务模式（Service） |
-| --- | --- | --- |
-| 运行方式 | 网络在 Yukari 应用进程内运行 | 网络由独立的系统后台服务运行 |
-| 关闭窗口后 | 虚拟网络随之停止 | 虚拟网络继续在后台保持连接 |
-| 开机自启 | 不支持 | 支持（可在网络高级设置中开启**开机启动**） |
-| Windows / Linux 权限 | 创建虚拟网卡需要以管理员或 root 身份运行 Yukari | 安装一次后台服务即可，日常打开界面无需提权 |
-| Android 实现与限制 | 使用系统 VPN，无需 Root；会占用系统唯一的 VPN 槽位，无法与其他 VPN 同时运行 | 需要 Root（KernelSU / Magisk 模块）；不占用系统 VPN 槽位，支持 UDP 广播中继等特权功能 |
+| 对比项               | 应用模式（App）                                                             | 服务模式（Service）                                                                   |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 运行方式             | 网络在 Yukari 应用进程内运行                                                | 网络由独立的系统后台服务运行                                                          |
+| 关闭窗口后           | 虚拟网络随之停止                                                            | 虚拟网络继续在后台保持连接                                                            |
+| 开机自启             | 不支持                                                                      | 支持（可在网络高级设置中开启**开机启动**）                                            |
+| Windows / Linux 权限 | 创建虚拟网卡需要以管理员或 root 身份运行 Yukari                             | 安装一次后台服务即可，日常打开界面无需提权                                            |
+| Android 实现与限制   | 使用系统 VPN，无需 Root；会占用系统唯一的 VPN 槽位，无法与其他 VPN 同时运行 | 需要 Root（KernelSU / Magisk 模块）；不占用系统 VPN 槽位，支持 UDP 广播中继等特权功能 |
 
 **怎么选？**
 

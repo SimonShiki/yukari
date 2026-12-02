@@ -20,20 +20,20 @@ Before trying to punch a direct tunnel, Yukari queries **STUN** servers (configu
 
 By comparing the mapped ports across multiple STUN queries, Yukari classifies your NAT type and shows it on the **Home** screen:
 
-| NAT type | Mapping behavior | Direct connection difficulty |
-| --- | --- | --- |
-| Open Internet / Full Cone | Same external port reused; any outside host can send to it once opened | Easy |
-| Restricted Cone / Port Restricted Cone | Same external port reused, but router only accepts replies from IPs (or IP:port pairs) you already sent packets to | Moderate (standard hole punching works) |
-| Symmetric NAT | Router assigns a different external port for every destination IP:port | Hard (requires port prediction or relay fallback) |
+| NAT type                               | Mapping behavior                                                                                                   | Direct connection difficulty                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Open Internet / Full Cone              | Same external port reused; any outside host can send to it once opened                                             | Easy                                              |
+| Restricted Cone / Port Restricted Cone | Same external port reused, but router only accepts replies from IPs (or IP:port pairs) you already sent packets to | Moderate (standard hole punching works)           |
+| Symmetric NAT                          | Router assigns a different external port for every destination IP:port                                             | Hard (requires port prediction or relay fallback) |
 
 ### Direct connection odds by NAT combination
 
-| Peer A | Peer B | Typical result |
-| --- | --- | --- |
-| Open Internet / Full Cone | Any NAT type | Direct P2P |
-| Restricted / Port Restricted Cone | Restricted / Port Restricted Cone | Direct P2P |
-| Restricted / Port Restricted Cone | Symmetric NAT | Often direct (via symmetric hole punching); falls back to relay if ports are unpredictable |
-| Symmetric NAT | Symmetric NAT | Usually relayed; direct only if at least one router allocates ports predictably |
+| Peer A                            | Peer B                            | Typical result                                                                             |
+| --------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open Internet / Full Cone         | Any NAT type                      | Direct P2P                                                                                 |
+| Restricted / Port Restricted Cone | Restricted / Port Restricted Cone | Direct P2P                                                                                 |
+| Restricted / Port Restricted Cone | Symmetric NAT                     | Often direct (via symmetric hole punching); falls back to relay if ports are unpredictable |
+| Symmetric NAT                     | Symmetric NAT                     | Usually relayed; direct only if at least one router allocates ports predictably            |
 
 ## Step 2: Coordinated hole punching (UDP and TCP)
 

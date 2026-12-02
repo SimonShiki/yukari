@@ -61,6 +61,15 @@ export interface ThemeStrings {
         selectHint: string;
         closeHint: string;
     };
+    download: {
+        buttonDefault: string;
+        buttonWindows: string;
+        buttonLinux: string;
+        buttonAndroid: string;
+        otherVersionsPrefix: string;
+        otherVersionsLink: string;
+        acceleratedNote: string;
+    };
 }
 
 const EN_STRINGS: ThemeStrings = {
@@ -123,6 +132,15 @@ const EN_STRINGS: ThemeStrings = {
         navigateHint: 'Navigate',
         selectHint: 'Open',
         closeHint: 'Close'
+    },
+    download: {
+        buttonDefault: 'Download',
+        buttonWindows: 'Download for Windows',
+        buttonLinux: 'Download for Linux',
+        buttonAndroid: 'Download for Android',
+        otherVersionsPrefix: 'Want another version?',
+        otherVersionsLink: 'Download here',
+        acceleratedNote: 'CN mirror'
     }
 };
 
@@ -186,6 +204,15 @@ const ZH_STRINGS: ThemeStrings = {
         navigateHint: '选择',
         selectHint: '打开',
         closeHint: '关闭'
+    },
+    download: {
+        buttonDefault: '下载',
+        buttonWindows: '下载 Windows 版',
+        buttonLinux: '下载 Linux 版',
+        buttonAndroid: '下载 Android 版',
+        otherVersionsPrefix: '需要其他版本？',
+        otherVersionsLink: '在此下载',
+        acceleratedNote: '国内加速'
     }
 };
 

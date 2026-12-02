@@ -14,7 +14,7 @@ const solidBase = createSolidBase(theme);
 
 const SECTION_ORDER: Record<string, number> = {
     'getting-started': 1,
-    advanced: 2,
+    'advanced': 2,
     'use-cases': 3,
     'technical-details': 4
 };
@@ -108,7 +108,7 @@ export default defineConfig(({ mode }) => {
                     sidebar: {
                         '/guide': createGuideSidebar('./src/routes/guide', {
                             'Getting Started': 'Getting started',
-                            Advanced: 'Advanced',
+                            'Advanced': 'Advanced',
                             'Use Cases': 'Common use cases',
                             'Technical Details': 'Technical details'
                         })
@@ -129,7 +129,7 @@ export default defineConfig(({ mode }) => {
                             sidebar: {
                                 '/guide': createGuideSidebar('./src/routes/zh/guide', {
                                     'Getting Started': '快速开始',
-                                    Advanced: '进阶使用',
+                                    'Advanced': '进阶使用',
                                     'Use Cases': '常见场景',
                                     'Technical Details': '技术原理'
                                 })

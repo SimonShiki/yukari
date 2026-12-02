@@ -107,14 +107,7 @@ export function SubnetForwardingDiagram(props: SubnetForwardingDiagramProps) {
                     class={styles.lanLine}
                     marker-end="url(#sf-arrow-lan)"
                 />
-                <line
-                    x1="464"
-                    y1="138"
-                    x2="526"
-                    y2="138"
-                    class={styles.lanLine}
-                    marker-end="url(#sf-arrow-lan)"
-                />
+                <line x1="464" y1="138" x2="526" y2="138" class={styles.lanLine} marker-end="url(#sf-arrow-lan)" />
                 <path
                     d="M 464 138 L 494 138 L 494 198 L 526 198"
                     class={styles.lanLine}
