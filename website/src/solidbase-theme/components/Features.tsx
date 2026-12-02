@@ -1,30 +1,69 @@
-import { For, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
+import FeatureVisual, { type FeatureKind } from './FeatureVisual';
 import styles from './Features.module.css';
 
 interface FeatureItem {
+    kind?: FeatureKind;
+    eyebrow?: string;
     title?: string;
     details?: string;
-    icon?: string;
+    highlights?: string[];
 }
 
-export default function Features(props: { features: FeatureItem[] }) {
+interface FeaturesProps {
+    features: FeatureItem[];
+}
+
+const FALLBACK_KINDS: FeatureKind[] = ['cross-platform', 'nat-traversal', 'easytier', 'qr-share'];
+
+export default function Features(props: FeaturesProps) {
+    const [paused, setPaused] = createSignal(false);
+
     return (
-        <section class={styles.features} aria-label="Features">
-            <For each={props.features}>
-                {feature => (
-                    <article class={styles.card}>
-                        <Show when={feature.icon}>
-                            {icon => (
-                                <div class={styles.icon} role="presentation">
-                                    {icon()}
+        <section class={styles.features} aria-label="Features" data-paused={paused() ? 'true' : 'false'}>
+            <div class={styles.controls}>
+                <button type="button" class={styles.pauseButton} onClick={() => setPaused(prev => !prev)}>
+                    {paused() ? 'Play animations' : 'Pause animations'}
+                </button>
+            </div>
+
+            <div class={styles.rows}>
+                <For each={props.features}>
+                    {(feature, index) => {
+                        const kind = () => feature.kind ?? FALLBACK_KINDS[index() % FALLBACK_KINDS.length];
+                        const isReversed = () => index() % 2 === 1;
+
+                        return (
+                            <article
+                                class={{
+                                    [styles.row]: true,
+                                    [styles.rowReversed]: isReversed()
+                                }}
+                            >
+                                <div class={styles.visualCol}>
+                                    <FeatureVisual kind={kind()} />
                                 </div>
-                            )}
-                        </Show>
-                        <h2 class={styles.title}>{feature.title}</h2>
-                        <p class={styles.details}>{feature.details}</p>
-                    </article>
-                )}
-            </For>
+
+                                <div class={styles.copyCol}>
+                                    <Show when={feature.eyebrow}>
+                                        {eyebrow => <p class={styles.eyebrow}>{eyebrow()}</p>}
+                                    </Show>
+                                    <h2 class={styles.title}>{feature.title}</h2>
+                                    <p class={styles.details}>{feature.details}</p>
+
+                                    <Show when={feature.highlights && feature.highlights.length > 0}>
+                                        <ul class={styles.highlights}>
+                                            <For each={feature.highlights}>
+                                                {item => <li class={styles.highlightItem}>{item}</li>}
+                                            </For>
+                                        </ul>
+                                    </Show>
+                                </div>
+                            </article>
+                        );
+                    }}
+                </For>
+            </div>
         </section>
     );
 }

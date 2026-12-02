@@ -1,0 +1,116 @@
+.sukima {
+    position: absolute;
+    left: 50%;
+    top: 54%;
+    width: 102%;
+    height: 0.34em;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    scale: 0.92 0;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.gap {
+    filter: drop-shadow(0 0 5px rgba(248, 174, 203, 0.65));
+}
+
+.eye,
+.bowLeft,
+.bowRight {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.bowLeft,
+.bowRight {
+    opacity: 0;
+    scale: 0;
+}
+
+:global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .sukima {
+    opacity: 1;
+    scale: 1 1;
+}
+
+:global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowLeft,
+:global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowRight {
+    opacity: 1;
+    scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sukima {
+        transition:
+            scale 320ms var(--md-sys-motion-easing-emphasized),
+            opacity 220ms ease-out;
+    }
+
+    .bowLeft,
+    .bowRight {
+        transition:
+            scale 180ms ease-in,
+            opacity 150ms ease-in;
+    }
+
+    :global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowLeft {
+        transition:
+            scale 260ms cubic-bezier(0.22, 1.35, 0.36, 1) 120ms,
+            opacity 180ms ease-out 120ms;
+    }
+
+    :global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowRight {
+        transition:
+            scale 260ms cubic-bezier(0.22, 1.35, 0.36, 1) 160ms,
+            opacity 180ms ease-out 160ms;
+    }
+
+    .eye {
+        animation: eyeOpen 900ms ease-out backwards;
+    }
+
+    .eyeMid {
+        animation-delay: 55ms;
+    }
+
+    .eyeLate {
+        animation-delay: 110ms;
+    }
+
+    @starting-style {
+        :global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .sukima {
+            opacity: 0;
+            scale: 0.92 0;
+        }
+
+        :global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowLeft,
+        :global(.boundary-word):is(:hover, :focus-visible, [aria-pressed='true']) .bowRight {
+            opacity: 0;
+            scale: 0;
+        }
+    }
+}
+
+@keyframes eyeOpen {
+    0% {
+        opacity: 0;
+        scale: 1 0;
+    }
+    25% {
+        opacity: 1;
+        scale: 1 1;
+    }
+    65% {
+        opacity: 1;
+        scale: 1 1;
+    }
+    76% {
+        opacity: 1;
+        scale: 1 0.1;
+    }
+    88%,
+    100% {
+        opacity: 1;
+        scale: 1 1;
+    }
+}

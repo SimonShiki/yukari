@@ -1,0 +1,118 @@
+.meshPath {
+    stroke: var(--md-sys-color-primary);
+    stroke-opacity: 0.35;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.ghostLink {
+    stroke: var(--md-sys-color-outline);
+    stroke-opacity: 0.35;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 5;
+}
+
+.osGlyph {
+    fill: var(--md-sys-color-primary);
+    color: var(--md-sys-color-primary);
+}
+
+.uiBarPrimary {
+    fill: var(--md-sys-color-on-surface);
+    opacity: 0.65;
+}
+
+.uiBarMuted {
+    fill: var(--md-sys-color-on-surface-variant);
+    opacity: 0.4;
+}
+
+.pill {
+    fill: var(--md-sys-color-primary);
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.ghostDevice {
+    opacity: 0.45;
+}
+
+.ghostBox {
+    fill: var(--md-sys-color-surface-container-low);
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 1.75;
+    stroke-dasharray: 5 4;
+}
+
+.packet {
+    fill: var(--md-sys-color-tertiary);
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .meshPath {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: drawLink 700ms ease-out 150ms forwards;
+    }
+
+    .pillOne {
+        animation: pillPulse 2.4s ease-in-out 0s infinite;
+    }
+
+    .pillTwo {
+        animation: pillPulse 2.4s ease-in-out 0.4s infinite;
+    }
+
+    .pillThree {
+        animation: pillPulse 2.4s ease-in-out 0.8s infinite;
+    }
+
+    .packetWinLinux {
+        offset-path: path('M 168 62 L 252 62');
+        animation: travelPacket 2.6s linear 0.6s infinite;
+    }
+
+    .packetWinAndroid {
+        offset-path: path('M 96 112 L 96 144');
+        animation: travelPacket 2.6s linear 1.3s infinite;
+    }
+
+    .packetLinuxAndroid {
+        offset-path: path('M 272 108 L 152 164');
+        animation: travelPacket 2.6s linear 2s infinite;
+    }
+}
+
+@keyframes drawLink {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes pillPulse {
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: scale(0.92);
+    }
+    35% {
+        opacity: 1;
+        transform: scale(1.12);
+    }
+}
+
+@keyframes travelPacket {
+    0% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    15%,
+    85% {
+        opacity: 1;
+    }
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}

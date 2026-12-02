@@ -3,26 +3,8 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 3.5rem 0 2.5rem;
-    gap: 1.5rem;
-}
-
-.emblem {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.75rem;
-    border-radius: var(--md-sys-shape-corner-lg);
-    background: var(--md-sys-color-surface-container-low);
-    border: 1px solid var(--md-sys-color-outline-variant);
-    box-shadow: var(--md-sys-elevation-1);
-}
-
-.emblem img {
-    width: 4.5rem;
-    height: 4.5rem;
-    border-radius: 14px;
-    display: block;
+    padding: 3rem 0 1.5rem;
+    gap: 1.375rem;
 }
 
 .title {
@@ -33,16 +15,6 @@
     letter-spacing: -0.025em;
     line-height: 1.08;
     color: var(--md-sys-color-on-surface);
-}
-
-.headline {
-    margin: 0;
-    font-family: var(--sb-font-headings);
-    font-size: clamp(1.375rem, 2.8vw, 1.875rem);
-    font-weight: 600;
-    line-height: 1.25;
-    color: var(--md-sys-color-primary);
-    max-width: 38rem;
 }
 
 .tagline {
@@ -58,7 +30,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.875rem;
-    margin-top: 0.5rem;
+    margin-top: 0.25rem;
 }
 
 .action {
@@ -109,13 +81,11 @@
 }
 
 :global(article:has(.hero)) > div {
-    max-width: min(calc(100dvw - 2.5rem), 64rem);
+    max-width: min(calc(100dvw - 2.5rem), 72rem);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .emblem,
     .title,
-    .headline,
     .tagline,
     .actions {
         animation: heroFadeUp var(--md-sys-motion-duration-long) var(--md-sys-motion-easing-emphasized-decelerate)
@@ -124,10 +94,6 @@
 
     .title {
         animation-delay: 40ms;
-    }
-
-    .headline {
-        animation-delay: 80ms;
     }
 
     .tagline {

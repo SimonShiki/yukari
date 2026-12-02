@@ -1,0 +1,88 @@
+.meshEdge {
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.75;
+}
+
+.nodeGlyphStroke {
+    stroke: var(--md-sys-color-on-surface);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nodeGlyphFill {
+    fill: var(--md-sys-color-on-surface);
+}
+
+.coreStar {
+    fill: var(--md-sys-color-on-primary);
+}
+
+.packetA,
+.packetC {
+    fill: var(--md-sys-color-primary);
+}
+
+.packetB {
+    fill: var(--md-sys-color-tertiary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .dashFlow {
+        animation: dashFlow 2.4s linear infinite;
+    }
+
+    .packetA {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulseNode 2.2s ease-in-out infinite;
+    }
+
+    .packetB {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulseNode 2.2s ease-in-out 0.7s infinite;
+    }
+
+    .packetC {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulseNode 2.2s ease-in-out 1.3s infinite;
+    }
+
+    .ringBeat {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: ringBeat 2.6s ease-out infinite;
+    }
+}
+
+@keyframes dashFlow {
+    to {
+        stroke-dashoffset: -24;
+    }
+}
+
+@keyframes pulseNode {
+    0%,
+    100% {
+        opacity: 0.45;
+        transform: scale(0.85);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.2);
+    }
+}
+
+@keyframes ringBeat {
+    0% {
+        opacity: 0.8;
+        transform: scale(0.9);
+    }
+    70%,
+    100% {
+        opacity: 0;
+        transform: scale(1.45);
+    }
+}

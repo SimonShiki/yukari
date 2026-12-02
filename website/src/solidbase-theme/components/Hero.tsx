@@ -1,7 +1,9 @@
 import { useDefaultThemeFrontmatter } from '@kobalte/solidbase/default-theme/frontmatter.js';
 import { For, Show } from 'solid-js';
-import yukariLogoUrl from '../../assets/yukari-logo.svg';
+import AppShowcase from './AppShowcase';
+import BoundaryHeadline from './BoundaryHeadline';
 import Ripple from './Ripple';
+import YukariLogoAnimated from './YukariLogoAnimated';
 import styles from './Hero.module.css';
 
 interface HeroAction {
@@ -17,6 +19,10 @@ interface HeroData {
     actions?: HeroAction[];
 }
 
+interface HeroProps {
+    data: HeroData;
+}
+
 function resolveHeroHref(link: string): string {
     if (link.startsWith('http://') || link.startsWith('https://')) {
         return link;
@@ -25,18 +31,16 @@ function resolveHeroHref(link: string): string {
     return link.startsWith('/') ? `${base}${link}` : link;
 }
 
-export default function Hero(props: { data: HeroData }) {
+export default function Hero(props: HeroProps) {
     const frontmatter = useDefaultThemeFrontmatter();
 
     return (
         <section class={styles.hero}>
-            <div class={styles.emblem}>
-                <img src={yukariLogoUrl} alt="" width={72} height={72} />
-            </div>
+            <YukariLogoAnimated />
 
             <h1 class={styles.title}>{props.data.name ?? frontmatter()?.title}</h1>
 
-            <Show when={props.data.text}>{text => <p class={styles.headline}>{text()}</p>}</Show>
+            <Show when={props.data.text}>{text => <BoundaryHeadline text={text()} />}</Show>
 
             <Show when={props.data.tagline}>{tagline => <p class={styles.tagline}>{tagline()}</p>}</Show>
 
@@ -69,6 +73,8 @@ export default function Hero(props: { data: HeroData }) {
                     </div>
                 )}
             </Show>
+
+            <AppShowcase />
         </section>
     );
 }

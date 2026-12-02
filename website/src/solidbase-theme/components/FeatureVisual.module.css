@@ -1,0 +1,100 @@
+.stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    border-radius: 24px;
+    background: linear-gradient(
+        145deg,
+        var(--md-sys-color-surface-container-low),
+        color-mix(in oklab, var(--md-sys-color-secondary-container) 28%, var(--md-sys-color-surface-container))
+    );
+    border: 1px solid var(--md-sys-color-outline-variant);
+    box-shadow: var(--md-sys-elevation-1);
+    overflow: hidden;
+}
+
+.svg {
+    width: 100%;
+    max-width: 24rem;
+    height: auto;
+    display: block;
+}
+
+.softAura {
+    fill: color-mix(in oklab, var(--md-sys-color-primary) 8%, transparent);
+}
+
+.surfaceBox {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 2;
+}
+
+.innerScreen {
+    fill: var(--md-sys-color-surface-container);
+}
+
+.strokeMuted {
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+}
+
+.linkLine {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2.25;
+    stroke-dasharray: 6 6;
+    stroke-linecap: round;
+}
+
+.dotAccent {
+    fill: var(--md-sys-color-primary);
+}
+
+.dotMuted {
+    fill: var(--md-sys-color-outline);
+}
+
+.pulseRing {
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 2;
+    fill: color-mix(in oklab, var(--md-sys-color-tertiary) 12%, transparent);
+}
+
+.nodeBox {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2;
+}
+
+.coreNode {
+    fill: var(--md-sys-color-primary);
+}
+
+.nodeText {
+    fill: var(--md-sys-color-on-surface);
+    font-family: var(--sb-font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.coreNodeText {
+    fill: var(--md-sys-color-on-primary);
+    font-family: var(--sb-font-mono, monospace);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.svgLabel {
+    fill: var(--md-sys-color-primary);
+    font-family: var(--sb-font-mono, monospace);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+:global([data-paused='true']) .stage * {
+    animation-play-state: paused !important;
+}

@@ -1,0 +1,263 @@
+.serverBar {
+    fill: var(--md-sys-color-surface-container);
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.5;
+}
+
+.serverLed {
+    fill: var(--md-sys-color-tertiary);
+}
+
+.wallHalf {
+    fill: var(--md-sys-color-outline);
+    opacity: 0.6;
+}
+
+.wallTop {
+    transform: translateY(-14px);
+}
+.wallBottom {
+    transform: translateY(14px);
+}
+
+.relayPath {
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 2;
+    stroke-dasharray: 5 5;
+    opacity: 0.18;
+}
+
+.relayPacket {
+    fill: var(--md-sys-color-outline);
+    opacity: 0;
+}
+
+.probeLeft,
+.probeRight {
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    opacity: 0;
+}
+
+.directPath {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 1;
+}
+
+.sukimaPortal {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 1;
+}
+
+.directPacket {
+    fill: var(--md-sys-color-tertiary);
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wallTop {
+        animation: wallOpenTop 8s ease-in-out infinite;
+    }
+    .wallBottom {
+        animation: wallOpenBottom 8s ease-in-out infinite;
+    }
+    .relayPath {
+        animation: relayDim 8s ease-in-out infinite;
+    }
+    .relayPacket {
+        offset-path: path('M 62 172 C 62 64 110 46 210 46 C 310 46 352 64 352 164');
+        animation: relayTravel 8s linear infinite;
+    }
+    .probeLeft {
+        animation: probePulseL 8s ease-out infinite;
+    }
+    .probeRight {
+        animation: probePulseR 8s ease-out infinite;
+    }
+    .sukimaPortal {
+        animation: sukimaLoop 8s ease-in-out infinite;
+    }
+    .directPath {
+        animation: directReveal 8s ease-in-out infinite;
+    }
+    .directPacket {
+        offset-path: path('M 96 195 L 326 195');
+        animation: directFlow 8s linear infinite;
+    }
+    .directPacketLate {
+        animation: directFlowLate 8s linear infinite;
+    }
+}
+
+@keyframes wallOpenTop {
+    0%,
+    32%,
+    95%,
+    100% {
+        transform: translateY(0);
+    }
+    48%,
+    90% {
+        transform: translateY(-14px);
+    }
+}
+
+@keyframes wallOpenBottom {
+    0%,
+    32%,
+    95%,
+    100% {
+        transform: translateY(0);
+    }
+    48%,
+    90% {
+        transform: translateY(14px);
+    }
+}
+
+@keyframes relayDim {
+    0%,
+    42%,
+    95%,
+    100% {
+        opacity: 0.8;
+    }
+    55%,
+    88% {
+        opacity: 0.18;
+    }
+}
+
+@keyframes relayTravel {
+    0% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    5%,
+    26% {
+        opacity: 1;
+    }
+    31%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes probePulseL {
+    0%,
+    30% {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    38%,
+    46% {
+        opacity: 1;
+        transform: translateX(4px);
+    }
+    54%,
+    100% {
+        opacity: 0;
+        transform: translateX(6px);
+    }
+}
+
+@keyframes probePulseR {
+    0%,
+    30% {
+        opacity: 0;
+        transform: translateX(8px);
+    }
+    38%,
+    46% {
+        opacity: 1;
+        transform: translateX(-4px);
+    }
+    54%,
+    100% {
+        opacity: 0;
+        transform: translateX(-6px);
+    }
+}
+
+@keyframes sukimaLoop {
+    0%,
+    34%,
+    95%,
+    100% {
+        opacity: 0;
+        scale: 0.15;
+    }
+    49%,
+    90% {
+        opacity: 1;
+        scale: 1;
+    }
+}
+
+@keyframes directReveal {
+    0%,
+    48%,
+    95%,
+    100% {
+        opacity: 0;
+    }
+    57%,
+    90% {
+        opacity: 1;
+    }
+}
+
+@keyframes directFlow {
+    0%,
+    52% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    58%,
+    70% {
+        opacity: 1;
+    }
+    74% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+    75% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    79%,
+    88% {
+        opacity: 1;
+    }
+    92%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes directFlowLate {
+    0%,
+    60% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    65%,
+    78% {
+        opacity: 1;
+    }
+    82% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+    83%,
+    100% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+}
