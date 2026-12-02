@@ -1,0 +1,71 @@
+html,
+[data-theme*='light'],
+[data-theme*='dark'] {
+    --md-sys-shape-corner-xs: 4px;
+    --md-sys-shape-corner-sm: 8px;
+    --md-sys-shape-corner-md: 12px;
+    --md-sys-shape-corner-lg: 16px;
+    --md-sys-shape-corner-full: 9999px;
+
+    --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+    --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+    --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+    --md-sys-motion-duration-short: 150ms;
+    --md-sys-motion-duration-medium: 250ms;
+    --md-sys-motion-duration-long: 400ms;
+    --md-sys-motion-duration-page-exit: 110ms;
+    --md-sys-motion-duration-page-enter: 220ms;
+
+    --md-sys-state-hover-opacity: 0.08;
+    --md-sys-state-focus-opacity: 0.1;
+    --md-sys-state-pressed-opacity: 0.12;
+
+    /* Bridge SolidBase variables to Material Content tokens */
+    --sb-background-color: var(--md-sys-color-surface);
+    --sb-heading-color: var(--md-sys-color-on-surface);
+    --sb-text-color: var(--md-sys-color-on-surface);
+    --sb-active-link-color: var(--md-sys-color-primary);
+    --sb-link-underline-color: var(--md-sys-color-primary-container);
+    --sb-code-background-color: var(--md-sys-color-surface-container-low);
+    --sb-code-text-color: var(--md-sys-color-primary);
+    --sb-highlight-background-color: var(--md-sys-color-secondary-container);
+    --sb-decoration-color: var(--md-sys-color-outline);
+    --sb-border-radius: var(--md-sys-shape-corner-sm);
+    --sb-header-height: 4rem;
+    --sb-transition-timing: var(--md-sys-motion-easing-standard);
+    --bprogress-color: var(--md-sys-color-primary);
+
+    --sb-info-background-color: var(--md-sys-color-surface-container);
+    --sb-info-text-color: var(--md-sys-color-primary);
+    --sb-tip-background-color: color-mix(
+        in oklab,
+        var(--md-sys-color-secondary-container) 55%,
+        var(--md-sys-color-surface)
+    );
+    --sb-tip-text-color: var(--md-sys-color-on-secondary-container);
+    --sb-important-background-color: var(--md-sys-color-secondary-container);
+    --sb-important-text-color: var(--md-sys-color-on-secondary-container);
+    --sb-danger-background-color: var(--md-sys-color-error-container);
+    --sb-danger-text-color: var(--md-sys-color-on-error-container);
+    --ts-js-toggle-background-hover: var(--md-sys-color-surface-container-high);
+}
+
+html,
+[data-theme*='light'] {
+    --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --md-sys-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.09), 0 1px 2px rgba(0, 0, 0, 0.06);
+    --md-sys-elevation-3: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
+    --sb-tint-color: #ffffff;
+    --sb-tint-color-opposite: #000000;
+}
+
+[data-theme*='dark'] {
+    --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+    --md-sys-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.28);
+    --md-sys-elevation-3: 0 4px 12px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.32);
+    --sb-tint-color: #000000;
+    --sb-tint-color-opposite: #ffffff;
+}

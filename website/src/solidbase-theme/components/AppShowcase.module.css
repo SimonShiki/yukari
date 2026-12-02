@@ -1,0 +1,107 @@
+.showcase {
+    width: 100%;
+    max-width: 60rem;
+    margin: 2rem auto 1.75rem;
+    padding-bottom: 2rem;
+}
+
+.stage {
+    position: relative;
+    width: 100%;
+    padding-right: clamp(1rem, 5vw, 3.25rem);
+    box-sizing: border-box;
+}
+
+.desktopFrame {
+    margin: 0;
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 3px solid color-mix(in oklab, var(--md-sys-color-primary) 55%, var(--md-sys-color-outline-variant));
+    background: var(--md-sys-color-surface-container-lowest);
+    box-shadow:
+        var(--md-sys-elevation-3),
+        0 20px 52px -16px color-mix(in oklab, var(--md-sys-color-primary) 20%, transparent);
+}
+
+.desktopImage {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+}
+
+.mobileFrame {
+    position: absolute;
+    right: 0;
+    bottom: -1.75rem;
+    width: clamp(128px, 22%, 212px);
+    margin: 0;
+    padding: 5px;
+    border-radius: 24px;
+    background: color-mix(in oklab, var(--md-sys-color-primary) 24%, var(--md-sys-color-surface-container-high));
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-primary) 45%, var(--md-sys-color-outline-variant));
+    box-shadow:
+        var(--md-sys-elevation-3),
+        0 18px 40px -10px rgba(0, 0, 0, 0.35);
+}
+
+.mobileImage {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 19px;
+    aspect-ratio: 1080 / 2260;
+    object-fit: cover;
+}
+
+@media screen and (max-width: 720px) {
+    .showcase {
+        margin-top: 1.5rem;
+        padding-bottom: 1.25rem;
+    }
+
+    .stage {
+        padding-right: 1.25rem;
+    }
+
+    .desktopFrame {
+        border-width: 2px;
+        border-radius: 12px;
+    }
+
+    .mobileFrame {
+        bottom: -1.1rem;
+        width: clamp(92px, 26%, 138px);
+        padding: 4px;
+        border-radius: 18px;
+    }
+
+    .mobileImage {
+        border-radius: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .desktopFrame {
+        animation: showcaseLift var(--md-sys-motion-duration-long) var(--md-sys-motion-easing-emphasized-decelerate)
+            180ms backwards;
+    }
+
+    .mobileFrame {
+        animation: showcaseLift var(--md-sys-motion-duration-long) var(--md-sys-motion-easing-emphasized-decelerate)
+            260ms backwards;
+    }
+}
+
+@keyframes showcaseLift {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

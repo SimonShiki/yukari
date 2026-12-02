@@ -1,0 +1,84 @@
+---
+title: What is Yukari?
+description: A plain-language introduction to Yukari, virtual local networks, installation, and working modes.
+---
+
+import { VirtualNetworkDiagram } from '../../../components/guide-diagrams/VirtualNetworkDiagram';
+
+# What is Yukari?
+
+When two computers are connected to the same home Wi-Fi, they can find each other directly. You can open a shared folder, play a LAN game, or reach a local web page without uploading anything to a third-party server. Once one of those devices leaves the house, that direct link disappears because every home router hides the devices behind it from the public internet.
+
+Yukari recreates that shared local room across the internet. Every device that joins the same Yukari network gets its own virtual address (for example, `10.126.126.1` and `10.126.126.2`). From the perspective of your games, file shares, and remote desktop apps, those devices are sitting next to each other on the same router.
+
+Under the hood, Yukari runs [EasyTier](https://github.com/EasyTier/EasyTier), an open-source decentralized networking engine. Yukari puts a graphical interface on top of EasyTier while staying compatible with existing EasyTier nodes and configs.
+
+## A few words you will see in the app
+
+You will run into a handful of short terms while using Yukari. Here is what they mean in plain terms:
+
+- **Network**: A private group of devices that are allowed to talk to each other. Devices in different networks cannot see one another.
+- **Peer (or node)**: One device inside a network, such as your laptop, your phone, or a friend's PC.
+- **Virtual IP**: The address Yukari assigns to a device inside your network (such as `10.126.126.1`). You type this address into a game or app to reach that device.
+- **Shared node**: A public helper server that introduces two devices to each other when they first start up, and forwards traffic if a direct connection is blocked by a strict router.
+
+<VirtualNetworkDiagram locale="en" />
+
+## Install Yukari
+
+Download the package for your platform from the [GitHub Releases](https://github.com/SimonShiki/yukari/releases) page:
+
+### Windows
+
+Download `yukari-<version>-windows-x64-setup.exe` and run the installer. It bundles the required Visual C++ runtime and asks for administrator privileges during setup.
+
+### Linux
+
+Pick the package that matches your distribution and CPU architecture (`amd64` / `x86_64` for standard PCs, `arm64` / `aarch64` for ARM boards such as Raspberry Pi):
+
+| Format                                 | Distributions                             | How to install                         |
+| -------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| `yukari_<version>_<arch>.deb`          | Debian, Ubuntu, Linux Mint, Pop!\_OS      | `sudo apt install ./yukari_*.deb`      |
+| `yukari-<version>-1.<arch>.rpm`        | Fedora, RHEL, openSUSE                    | `sudo dnf install ./yukari-*.rpm`      |
+| `yukari-<version>-1-<arch>.pkg.tar.xz` | Arch Linux, CachyOS, Manjaro, EndeavourOS | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
+| `yukari-<version>-<arch>.AppImage`     | Most Linux distributions (portable)       | Mark executable (`chmod +x`) and run   |
+
+### Android
+
+- **Most phones and tablets**: download `yukari-<version>-android-arm64-v8a.apk` (choose this one if you are unsure).
+- **x86 tablets, Chromebooks, or Android emulators**: download `yukari-<version>-android-x86_64.apk`.
+
+:::note
+The Releases page also lists `yukari-service-module.zip` (and its `.sig` signature file) for **Service mode** on rooted Android devices. You do not need to download it by hand; Yukari downloads, verifies, and installs the matching module automatically from inside the app.
+:::
+
+## Working modes
+
+Under **Settings > Working mode**, Yukari offers two modes: **App** and **Service**.
+
+| Aspect                     | App mode                                                                                                              | Service mode                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Where networks run         | Inside the Yukari app process                                                                                         | In a dedicated background system service                                                                                            |
+| After closing the window   | Virtual networks stop                                                                                                 | Virtual networks keep running in the background                                                                                     |
+| Start on boot              | Not available                                                                                                         | Supported (turn on **Start on boot** per network)                                                                                   |
+| Windows / Linux privileges | Needs administrator or root rights on the app to create a TUN device                                                  | Install the background service once; everyday UI use needs no elevation                                                             |
+| Android behavior           | Uses Android's built-in VPN (no root needed); takes the single system VPN slot so it cannot run alongside another VPN | Requires root (KernelSU or Magisk module); leaves the system VPN slot free and unlocks privileged features like UDP Broadcast Relay |
+
+**Which one should you choose?**
+
+- **Windows / Linux**: Installing the **Background service** in **Settings** and switching **Working mode** to **Service** is usually the smoother setup. You will not have to approve an administrator prompt every time you open Yukari, and closing the window will not drop your connection.
+- **Android (non-rooted)**: Use the default **App** mode and accept the system VPN permission prompt when starting a network.
+- **Android (rooted)**: Use **Service** mode if you want to run Yukari alongside another VPN app, keep networks alive in the background, or use features that require root such as **UDP Broadcast Relay**.
+
+### Enabling Service mode on Android
+
+On Android, Service mode runs Yukari's background service as root through a KernelSU or Magisk module:
+
+1. Grant Yukari root access in **KernelSU** or **Magisk**.
+2. Open Yukari, go to **Settings > Background service**, and install the service. Yukari automatically downloads the matching `yukari-service-module.zip` from GitHub Releases and verifies its signature.
+3. Reboot your phone if your root manager prompts you to activate the module.
+4. Go to **Settings > Working mode** and switch to **Service**. Any networks currently running in App mode will stop; start them again to run them inside the background service.
+
+## Next step
+
+Once Yukari is installed and open, head to [Create a network](/guide/getting-started/create-network) to set up your first virtual network.

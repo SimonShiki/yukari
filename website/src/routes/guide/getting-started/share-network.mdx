@@ -1,0 +1,58 @@
+---
+title: Share with others
+description: Invite another device or a friend into your Yukari network using QR codes or config files.
+order: 2
+---
+
+# Share with others
+
+To connect a second device (your phone, another PC, or a friend's computer), that device needs to join the same network with the same **Network Name**, **Network Secret**, and at least one common **Initial Peer**.
+
+You can type those settings in by hand, or let Yukari package them for you via QR code or a config file.
+
+## Option 1: Share with a QR code
+
+1. Open the network you created and choose the **Share** action.
+2. Decide what to include in the share:
+    - Whether to include the **Network Secret** (leave it off if you plan to send the password over a separate message).
+    - Whether to include extra configuration options.
+3. Show the QR code directly to the other device's camera, or export it as an image or GIF to send over chat.
+
+![Network overflow menu showing Share via QR code and Export](/images/guide/share-network-menu.webp)
+
+:::caution
+If you include the Network Secret in the QR code or exported file, treat that image or file like a password. Do not post it in a public group chat.
+:::
+
+## Option 2: Export a config file
+
+If you are sending settings between two desktop computers, exporting a file can be simpler than scanning a screen.
+
+1. Export the network configuration from Yukari.
+2. Send the file to the other device.
+
+---
+
+## How the other person joins
+
+On the second device:
+
+1. Open Yukari and go to the **Networks** tab.
+2. Click **Add network** and choose either **Scan QR code** (from camera, screenshot, or GIF) or **Import from file**.
+3. If the network secret was excluded when sharing, enter it now.
+4. Optional: change the **Hostname** so you can recognize this device in the peer list.
+5. Save and click **Start**.
+
+## Verify the connection
+
+After a few seconds, open the **Peers** list on either device:
+
+- You should see the other device appear with its own virtual IP address (for example, `10.126.126.2`).
+- Yukari shows whether the connection to that peer is **direct** (P2P) or **relayed** through a shared node. Both work; direct connections just have lower latency and higher speed.
+
+![Peer list showing two connected devices with their virtual IPs and connection status](/images/guide/share-network-peers.webp)
+
+## What to read next
+
+- Want stronger protection on shared nodes? Read [Security and encryption](/guide/advanced/security) and [Public key authentication](/guide/advanced/public-key-auth).
+- Tired of typing IP addresses like `10.126.126.2`? Set up [Magic DNS](/guide/advanced/magic-dns).

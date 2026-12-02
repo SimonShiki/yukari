@@ -1,0 +1,42 @@
+---
+title: Exit node
+description: Route your internet traffic through another device in your Yukari network.
+order: 5
+---
+
+# Exit node
+
+Normally, Yukari only carries traffic meant for other devices inside your virtual network. Regular internet traffic (like browsing websites or streaming video) still goes straight out through your current Wi-Fi or mobile data.
+
+An **Exit Node** lets one device in your network act as your gateway to the internet. Any peer that selects that exit node sends its internet traffic through the encrypted Yukari tunnel first, and out to the internet from the exit node's connection.
+
+## When an exit node is useful
+
+- Using untrusted public Wi-Fi (such as a hotel or cafe) and routing traffic through your home network instead.
+- Accessing websites or services that only accept connections from your home or office IP address.
+
+## Step 1: Allow a device to act as an exit node
+
+Do this on the device whose internet connection you want to share (for example, your home PC or a server):
+
+1. Open your network settings in Yukari.
+2. Go to **Advanced > Routing**.
+3. Turn on **Allow as Exit Node**.
+4. Save and restart the network, and note this device's virtual IP address (for example, `10.126.126.1`).
+
+![Allow as Exit Node toggle under Advanced > Routing](/images/guide/exit-node-allow.webp)
+
+## Step 2: Use the exit node from another device
+
+Do this on the device whose traffic you want to route through the exit node (for example, your laptop or phone):
+
+1. Open the same network's settings in Yukari.
+2. Go to **Advanced > Routing**.
+3. In **Use Exit Nodes**, enter the virtual IP address of the exit node (such as `10.126.126.1`).
+    - You can list multiple exit nodes in order of priority if you want a fallback.
+4. Save and restart the network.
+
+## Caveats and troubleshooting
+
+- **Speed depends on the exit node's upload bandwidth**: All of your downloads now travel through the exit node's upload link.
+- **If the exit node goes offline**: Your device may lose internet access until you remove the exit node or switch to a backup one.

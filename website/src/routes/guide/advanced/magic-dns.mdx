@@ -1,0 +1,40 @@
+---
+title: Magic DNS
+description: Reach devices in your Yukari network by hostname instead of memorizing virtual IP addresses.
+order: 4
+---
+
+# Magic DNS
+
+Typing `10.126.126.4` every time you want to open a home server or join a friend's game gets old fast, especially if DHCP assigns a different address later. **Magic DNS** lets you reach any peer by its name instead, such as `marisa-nas.et.net` or `alice-pc.et.net`.
+
+## How it works
+
+When Magic DNS is turned on, Yukari automatically maps each peer's **Hostname** to its current virtual IP address using the pattern:
+
+```text
+<hostname>.<dns-suffix>
+```
+
+For example, if a device's hostname is `home-server` and your DNS suffix is `et.net`, you can type `home-server.et.net` in your browser, SSH client, or game.
+
+## How to enable Magic DNS
+
+1. Give each device a clear, easy-to-type **Hostname** in its basic network settings (letters, numbers, and hyphens work best).
+2. Open **Advanced > Network Flags** and turn on **Magic DNS**.
+3. Check the **DNS Suffix** field (or keep the default suffix).
+4. Save and restart the network.
+
+## Things to keep in mind
+
+- **Requires TUN mode**: Magic DNS needs a virtual network adapter (TUN device), so it cannot be used together with **Disable TUN Mode**.
+- **Modifies system DNS**: Turning on Magic DNS updates your system DNS configuration so lookups for your chosen suffix are answered by Yukari. Other websites continue to resolve normally.
+- **Duplicate hostnames**: Give every device in the same network a unique hostname so names do not collide.
+
+## Quick check
+
+Once Magic DNS is running, try reaching another peer by name from a terminal:
+
+```bash
+ping <peer-hostname>.<suffix>
+```

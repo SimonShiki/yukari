@@ -1,0 +1,53 @@
+.surface {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.surface::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+:global(*):hover > .surface::before {
+    opacity: var(--md-sys-state-hover-opacity);
+}
+
+:global(*):focus-visible > .surface::before {
+    opacity: var(--md-sys-state-focus-opacity);
+}
+
+.wave {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, currentColor max(calc(100% - 70px), 65%), transparent 100%);
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: center center;
+    will-change: transform, opacity;
+}
+
+.reducedWave {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (forced-colors: active) {
+    .surface {
+        display: none;
+    }
+}

@@ -1,0 +1,49 @@
+---
+title: Host your own node
+description: Run your own EasyTier or Yukari node on a server with a public IP for faster, private relaying and peer discovery.
+order: 3
+---
+
+# Host your own node
+
+Community shared nodes are convenient when you are getting started, because they work as soon as you add them. If you use Yukari regularly, or want lower latency and more privacy, hosting your own node on a cloud server (VPS) or a home connection with a public IP is often a better option.
+
+## What you need
+
+- A device with a public IPv4 or IPv6 address (for example, a VPS from a cloud provider).
+- At least one open port in your server's firewall and cloud security group (EasyTier commonly uses port `11010` for TCP/UDP, though you can choose any free port).
+
+## Option 1: Configure a node in Yukari
+
+If the host machine runs Yukari:
+
+1. Create or edit a network on the host machine.
+2. Under **Listeners**, add the protocol and port your node should listen on (for example, `tcp://0.0.0.0:11010` and `udp://0.0.0.0:11010`).
+3. If your server sits behind a port mapping or reverse NAT, set **Mapped Listeners** under **Advanced** to the public address other peers should dial.
+4. Optional: turn on **Start on boot** under **Advanced > Startup** so the node comes back automatically after a reboot.
+
+## Option 2: Run EasyTier headless on a Linux server
+
+Because Yukari is compatible with EasyTier, your self-hosted node can run the lightweight `easytier-core` binary on a headless Linux server without a desktop environment.
+
+```bash
+easytier-core --network-name my-network --network-secret my-secret -l tcp://0.0.0.0:11010 -l udp://0.0.0.0:11010
+```
+
+:::info
+Make sure your server's firewall and your cloud provider's security group allow traffic on your chosen listening port, or other devices will not be able to reach your node.
+:::
+
+## Control who can relay through your node
+
+Once your server is reachable on the public internet, configure relay and access control settings so unrelated traffic does not use up your bandwidth:
+
+- **Private Mode** (**Advanced > Access Control**): Refuses connections from any network other than yours or with a different secret.
+- **Relay Network Whitelist** (**Advanced > Relay**): Only allows listed network names to relay traffic through this node.
+- **Relay All Peer RPC**: Lets outside peers use your node only for lightweight hole-punching introductions, without carrying their bulk data.
+- **Foreign Relay Limit**: Caps the bandwidth (bytes per second) relayed for other networks if you decide to share your node with friends.
+
+## Connect your devices to your node
+
+1. Open **Bookmarks** in Yukari and save your server's address (for example, `tcp://your-server-ip:11010`), plus its public key if you use [Public key authentication](/guide/advanced/public-key-auth).
+2. Add that bookmark to your network's **Initial Peers** and remove public shared nodes if you want everything to stay self-hosted.

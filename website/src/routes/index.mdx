@@ -1,0 +1,53 @@
+---
+title: Home
+sidebar: false
+toc: false
+prev: false
+next: false
+editLink: false
+lastUpdated: false
+copyButton: false
+footer: true
+hero:
+    name: Yukari
+    text: Cross the boundaries between your devices.
+    tagline: A cross-platform decentralized networking app built on EasyTier.
+    actions:
+        - theme: tonal
+          text: Get started
+          link: /guide/getting-started
+        - theme: alt
+          text: GitHub
+          link: https://github.com/SimonShiki/yukari
+features:
+    - kind: cross-platform
+      eyebrow: Desktop and mobile
+      title: Cross-platform
+      details: Yukari supports Windows, Linux, and Android, with optimizations for different devices and screen sizes.
+      highlights:
+          - On wide screens, the selected network's information is displayed in a split view on the right
+          - Platform-specific adaptations and features are included (e.g., per-app traffic filtering)
+    - kind: nat-traversal
+      eyebrow: NAT traversal
+      title: Peer-to-peer direct connections through NAT
+      details: Yukari detects your NAT type and punches a direct path between peers. When no direct path exists, traffic falls back to a relay instead of dropping.
+      highlights:
+          - Shows your NAT type on the home screen and how hard it is to punch through
+          - Displays whether each peer is direct, relayed, or a shared node
+          - Encrypts traffic and shows each peer's verification status
+    - kind: features
+      eyebrow: Advanced features
+      title: All Pro features shipped
+      details: With power of EasyTier, we support features that are common or missing in other networking tools, such as magic DNS, encrypted transport, subnet forwarding, and exit nodes.
+      highlights:
+          - Works with existing EasyTier nodes
+          - Presents advanced features in a clearer way in the UI
+    - kind: qr-share
+      eyebrow: Optical transfer
+      title: Share by QR code
+      details: Besides exporting configs, you can also share your network with others via QR codes.
+      highlights:
+          - Scan from a camera, a screenshot, or an exported GIF
+          - Choose whether to include the network secret and configs
+          - Uses fountain codes to remove the size limit of static QR codes
+---

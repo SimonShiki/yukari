@@ -1,0 +1,348 @@
+.qrFinder {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2.5;
+    fill: none;
+}
+
+.qrModule {
+    fill: var(--md-sys-color-on-surface);
+    opacity: 0.85;
+}
+
+.qrFrame {
+    opacity: 0;
+}
+
+.frame0 {
+    opacity: 1;
+}
+
+.streamTrack {
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+}
+
+.droplet {
+    opacity: 0;
+}
+.drop1,
+.drop4 {
+    fill: var(--md-sys-color-primary);
+}
+.drop2,
+.drop5 {
+    fill: var(--md-sys-color-tertiary);
+}
+.drop3,
+.dropLost {
+    fill: var(--md-sys-color-secondary);
+}
+
+.viewfinder {
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.7;
+}
+
+.blockCell {
+    fill: var(--md-sys-color-primary);
+    opacity: 1;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.progressTrack {
+    fill: var(--md-sys-color-outline-variant);
+    opacity: 0.45;
+}
+
+.progressFill {
+    fill: var(--md-sys-color-primary);
+    transform-box: fill-box;
+    transform-origin: left center;
+}
+
+.checkPill {
+    fill: color-mix(in oklab, var(--md-sys-color-tertiary) 18%, transparent);
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 1.4;
+}
+
+.checkMark {
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .qrFrame {
+        animation: frameCycle 1.2s steps(1, end) infinite;
+    }
+
+    .frame0 {
+        animation-delay: 0s;
+    }
+    .frame1 {
+        animation-delay: -0.9s;
+    }
+    .frame2 {
+        animation-delay: -0.6s;
+    }
+    .frame3 {
+        animation-delay: -0.3s;
+    }
+
+    .droplet {
+        offset-path: path('M 188 138 Q 236 108 284 138');
+        animation: dropletArc 2.4s linear infinite;
+    }
+
+    .drop1 {
+        animation-delay: 0s;
+    }
+    .drop2 {
+        animation-delay: 0.4s;
+    }
+    .dropLost {
+        offset-path: path('M 188 138 Q 222 124 232 198');
+        animation: dropletDrop 2.4s ease-in 0.8s infinite;
+    }
+    .drop3 {
+        animation-delay: 1.2s;
+    }
+    .drop4 {
+        animation-delay: 1.6s;
+    }
+    .drop5 {
+        animation-delay: 2s;
+    }
+
+    .wave0 {
+        animation: fillWave0 7s ease-out infinite;
+    }
+    .wave1 {
+        animation: fillWave1 7s ease-out infinite;
+    }
+    .wave2 {
+        animation: fillWave2 7s ease-out infinite;
+    }
+    .wave3 {
+        animation: fillWave3 7s ease-out infinite;
+    }
+    .wave4 {
+        animation: fillWave4 7s ease-out infinite;
+    }
+    .wave5 {
+        animation: fillWave5 7s ease-out infinite;
+    }
+
+    .progressFill {
+        animation: progressBar 7s linear infinite;
+    }
+
+    .checkBadge {
+        animation: badgeShow 7s ease-out infinite;
+    }
+    .checkMark {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: checkDraw 7s ease-out infinite;
+    }
+}
+
+@keyframes frameCycle {
+    0% {
+        opacity: 1;
+    }
+    25%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes dropletArc {
+    0% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    15%,
+    80% {
+        opacity: 1;
+    }
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes dropletDrop {
+    0% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    15%,
+    45% {
+        opacity: 0.85;
+    }
+    85%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes fillWave0 {
+    0%,
+    4% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    12%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes fillWave1 {
+    0%,
+    15% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    23%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes fillWave2 {
+    0%,
+    26% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    34%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes fillWave3 {
+    0%,
+    38% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    46%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes fillWave4 {
+    0%,
+    50% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    58%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes fillWave5 {
+    0%,
+    62% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+    70%,
+    93% {
+        opacity: 1;
+        scale: 1;
+    }
+    98%,
+    100% {
+        opacity: 0.15;
+        scale: 0.6;
+    }
+}
+
+@keyframes progressBar {
+    0% {
+        transform: scaleX(0);
+    }
+    75%,
+    93% {
+        transform: scaleX(1);
+    }
+    98%,
+    100% {
+        transform: scaleX(0);
+    }
+}
+
+@keyframes badgeShow {
+    0%,
+    73% {
+        opacity: 0;
+    }
+    78%,
+    93% {
+        opacity: 1;
+    }
+    98%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes checkDraw {
+    0%,
+    73% {
+        stroke-dashoffset: 1;
+    }
+    80%,
+    93% {
+        stroke-dashoffset: 0;
+    }
+    98%,
+    100% {
+        stroke-dashoffset: 1;
+    }
+}
