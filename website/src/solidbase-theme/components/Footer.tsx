@@ -3,11 +3,13 @@ import type { ParentProps } from 'solid-js';
 import { Show } from 'solid-js';
 import IconGithubFill from '~icons/ri/github-fill';
 import yukariLogoUrl from '../../assets/yukari-logo.svg';
+import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
 import styles from './Footer.module.css';
 
 export default function Footer(props: ParentProps) {
     const config = useRouteConfig();
+    const strings = useThemeStrings();
 
     const githubLink = () => {
         const links = config().themeConfig?.socialLinks;
@@ -37,7 +39,7 @@ export default function Footer(props: ParentProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             class={styles.socialButton}
-                            aria-label="Yukari on GitHub"
+                            aria-label={strings().footer.githubLabel}
                         >
                             <Ripple />
                             <IconGithubFill aria-hidden="true" />

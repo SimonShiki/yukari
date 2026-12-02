@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
+import { useThemeStrings } from '../utils/i18n';
 import FeatureVisual, { type FeatureKind } from './FeatureVisual';
 import styles from './Features.module.css';
 
@@ -18,12 +19,17 @@ const FALLBACK_KINDS: FeatureKind[] = ['cross-platform', 'nat-traversal', 'easyt
 
 export default function Features(props: FeaturesProps) {
     const [paused, setPaused] = createSignal(false);
+    const strings = useThemeStrings();
 
     return (
-        <section class={styles.features} aria-label="Features" data-paused={paused() ? 'true' : 'false'}>
+        <section
+            class={styles.features}
+            aria-label={strings().features.sectionLabel}
+            data-paused={paused() ? 'true' : 'false'}
+        >
             <div class={styles.controls}>
                 <button type="button" class={styles.pauseButton} onClick={() => setPaused(prev => !prev)}>
-                    {paused() ? 'Play animations' : 'Pause animations'}
+                    {paused() ? strings().features.playAnimations : strings().features.pauseAnimations}
                 </button>
             </div>
 

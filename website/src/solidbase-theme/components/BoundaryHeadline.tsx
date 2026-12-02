@@ -7,13 +7,16 @@ interface HeadlineSegment {
     isBoundary: boolean;
 }
 
+const BOUNDARY_SEGMENT_REGEX = /(\bboundaries\b|境界)/i;
+const BOUNDARY_EXACT_REGEX = /^(\bboundaries\b|境界)$/i;
+
 function splitBoundarySegments(text: string): HeadlineSegment[] {
-    const parts = text.split(/\b(boundaries)\b/i);
+    const parts = text.split(BOUNDARY_SEGMENT_REGEX);
     return parts
         .filter(part => part.length > 0)
         .map(part => ({
             text: part,
-            isBoundary: /^boundaries$/i.test(part)
+            isBoundary: BOUNDARY_EXACT_REGEX.test(part)
         }));
 }
 

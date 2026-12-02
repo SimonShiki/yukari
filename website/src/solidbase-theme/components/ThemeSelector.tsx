@@ -5,6 +5,8 @@ import IconMoonFill from '~icons/ri/moon-fill';
 import IconMoonLine from '~icons/ri/moon-line';
 import IconSunFill from '~icons/ri/sun-fill';
 import IconSunLine from '~icons/ri/sun-line';
+import { useThemeStrings, type ThemeStrings } from '../utils/i18n';
+import { useMenuDismiss } from '../utils/useMenuDismiss';
 import Ripple from './Ripple';
 import styles from './ThemeSelector.module.css';
 
@@ -12,57 +14,39 @@ type ThemeOptionValue = ThemeType | 'system';
 
 interface ThemeOption {
     value: ThemeOptionValue;
-    label: string;
+    labelKey: keyof Pick<ThemeStrings['themeSelector'], 'light' | 'dark' | 'system'>;
     icon: () => ReturnType<typeof IconSunFill>;
 }
 
 const THEME_OPTIONS: ThemeOption[] = [
     {
         value: 'light',
-        label: 'Light',
+        labelKey: 'light',
         icon: () => <IconSunFill aria-hidden="true" />
     },
     {
         value: 'dark',
-        label: 'Dark',
+        labelKey: 'dark',
         icon: () => <IconMoonFill aria-hidden="true" />
     },
     {
         value: 'system',
-        label: 'System',
+        labelKey: 'system',
         icon: () => <IconComputerLine aria-hidden="true" />
     }
 ];
 
 export default function ThemeSelector() {
+    const strings = useThemeStrings();
     const [open, setOpen] = createSignal(false);
     const [rootRef, setRootRef] = createSignal<HTMLDivElement>();
     const [hydrated, setHydrated] = createSignal(false);
 
     onSettled(() => {
         setHydrated(true);
-
-        const onPointerDown = (event: PointerEvent) => {
-            const root = rootRef();
-            if (open() && root && event.target instanceof Node && !root.contains(event.target)) {
-                setOpen(false);
-            }
-        };
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (open() && event.key === 'Escape') {
-                setOpen(false);
-            }
-        };
-
-        document.addEventListener('pointerdown', onPointerDown);
-        document.addEventListener('keydown', onKeyDown);
-
-        return () => {
-            document.removeEventListener('pointerdown', onPointerDown);
-            document.removeEventListener('keydown', onKeyDown);
-        };
     });
+
+    useMenuDismiss(open, setOpen, rootRef);
 
     const isSelected = (value: ThemeOptionValue) => hydrated() && getThemeVariant() === value;
 
@@ -71,7 +55,7 @@ export default function ThemeSelector() {
             <button
                 type="button"
                 class={styles.trigger}
-                aria-label="Change theme mode"
+                aria-label={strings().themeSelector.triggerLabel}
                 aria-expanded={open() ? 'true' : 'false'}
                 aria-haspopup="menu"
                 onClick={() => setOpen(prev => !prev)}
@@ -84,7 +68,7 @@ export default function ThemeSelector() {
             </button>
 
             <Show when={open()}>
-                <div class={styles.menu} role="menu" aria-label="Theme mode">
+                <div class={styles.menu} role="menu" aria-label={strings().themeSelector.menuLabel}>
                     <For each={THEME_OPTIONS}>
                         {option => (
                             <button
@@ -102,7 +86,7 @@ export default function ThemeSelector() {
                             >
                                 <Ripple />
                                 {option.icon()}
-                                <span class={styles.itemLabel}>{option.label}</span>
+                                <span class={styles.itemLabel}>{strings().themeSelector[option.labelKey]}</span>
                             </button>
                         )}
                     </For>

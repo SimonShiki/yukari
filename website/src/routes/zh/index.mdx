@@ -1,0 +1,46 @@
+---
+layout: home
+title: 主页
+hero:
+    name: Yukari
+    text: 跨越阻碍设备相连的境界线。
+    tagline: 基于 EasyTier 的跨平台去中心化组网应用。
+    actions:
+        - theme: brand
+          text: 开始使用
+          link: /guide/getting-started
+        - theme: alt
+          text: GitHub
+          link: https://github.com/SimonShiki/yukari
+features:
+    - kind: cross-platform
+      eyebrow: 桌面与移动端
+      title: 跨平台支持
+      details: Yukari 支持 Windows、Linux 和 Android 平台，并为不同设备和屏幕尺寸进行了优化。
+      highlights:
+          - 宽屏设备将在右侧以分栏的形式显示选中网络的信息
+          - 根据不同平台的特性，我们为其添加了相应的适配和平台特有的功能 (如按应用过滤流量)
+    - kind: nat-traversal
+      eyebrow: NAT 穿透
+      title: 穿透 NAT 进行点对点直连
+      details: Yukari 会检测当前 NAT 类型并尝试在节点间打洞直连；无法直连时，流量会自动切换为中继转发，避免断连。
+      highlights:
+          - 首页直接显示当前 NAT 类型与打洞难度
+          - 标明每个节点是直连、中继还是共享节点
+          - 加密传输流量，并显示各节点的认证状态
+    - kind: features
+      eyebrow: 进阶功能
+      title: 内置专业功能
+      details: 得益于 EasyTier 的支持，我们同样支持在其他组网工具中常见或不提供的魔法 DNS, 加密传输, 子网转发, 出口节点等功能。
+      highlights:
+          - 兼容现有的 EasyTier 节点
+          - 以更清晰的方式将高级性能呈现在 UI 中
+    - kind: qr-share
+      eyebrow: 光学传输
+      title: 二维码分享
+      details: 除了传统的导出配置文件外，你还可以以二维码的方式快速地将网络分享给他人。
+      highlights:
+          - 支持摄像头扫码、导入截图或 GIF 动图
+          - 分享时可自行选择是否附带网络密钥与配置
+          - 使用喷泉码技术来解除静态二维码的数据携带大小上限
+---

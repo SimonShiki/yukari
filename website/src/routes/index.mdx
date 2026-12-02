@@ -1,10 +1,10 @@
 ---
 layout: home
-title: Yukari
+title: Home
 hero:
     name: Yukari
     text: Break the boundaries between your devices.
-    tagline: A cross-platform decentralized networking app built on EasyTier. Punch through NATs and link your devices directly, wherever they are.
+    tagline: A cross-platform decentralized networking app built on EasyTier.
     actions:
         - theme: brand
           text: Get started
@@ -16,30 +16,31 @@ features:
     - kind: cross-platform
       eyebrow: Desktop and mobile
       title: Cross-platform
-      details: Yukari uses the same network and Material 3 interface on Windows, Linux, and Android, with Apple platforms on the way.
+      details: Yukari supports Windows, Linux, and Android, with optimizations for different devices and screen sizes.
       highlights:
-          - Runs as a system service on desktop, so the network stays up after you close the window
-          - On Android, service mode runs through a KernelSU or Magisk module
+          - On wide screens, the selected network's information is displayed in a split view on the right
+          - Platform-specific adaptations and features are included (e.g., per-app traffic filtering)
     - kind: nat-traversal
       eyebrow: NAT traversal
-      title: Direct connections through NAT
+      title: Peer-to-peer direct connections through NAT
       details: Yukari detects your NAT type and punches a direct path between peers. When no direct path exists, traffic falls back to a relay instead of dropping.
       highlights:
           - Shows your NAT type on the home screen and how hard it is to punch through
           - Displays whether each peer is direct, relayed, or a shared node
           - Encrypts traffic and shows each peer's verification status
     - kind: features
-      eyebrow: batteries included
+      eyebrow: Advanced features
       title: All Pro features shipped
-      details: Magic DNS, Encryption, Subnet forwarding, Exit nodes, etc. With the power of EasyTier, most features you may expect are built-in.
+      details: Withthe power of EasyTier, we support features that are common or missing in other networking tools, such as magic DNS, encrypted transport, subnet forwarding, and exit nodes.
       highlights:
           - Works with existing EasyTier nodes
-          - Keeps every EasyTier option under Advanced
+          - Presents advanced features in a clearer way in the UI
     - kind: qr-share
-      eyebrow: Fountain codes
-      title: Share by animated QR
-      details: Send a network with its peers and options as an animated QR code. Fountain coding lets the receiver start on any frame, skip missed ones, and finish once enough frames arrive.
+      eyebrow: Optical transfer
+      title: Share by QR code
+      details: Besides exporting configs, you can also share your network with others via QR codes.
       highlights:
           - Scan from a camera, a screenshot, or an exported GIF
           - Choose whether to include the network secret and configs
+          - Uses fountain codes to remove the size limit of static QR codes
 ---

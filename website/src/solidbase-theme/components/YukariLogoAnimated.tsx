@@ -1,8 +1,10 @@
 import { createSignal, For } from 'solid-js';
+import { useThemeStrings } from '../utils/i18n';
 import styles from './YukariLogoAnimated.module.css';
 
 export default function YukariLogoAnimated() {
     const [replayKey, setReplayKey] = createSignal(1);
+    const strings = useThemeStrings();
 
     const replay = () => {
         setReplayKey(prev => prev + 1);
@@ -13,8 +15,8 @@ export default function YukariLogoAnimated() {
             type="button"
             class={styles.logoButton}
             onClick={replay}
-            aria-label="Yukari logo, click to replay animation"
-            title="Replay logo animation"
+            aria-label={strings().logo.ariaLabel}
+            title={strings().logo.title}
         >
             <For each={[replayKey()]}>
                 {() => (

@@ -8,6 +8,7 @@ import IconGithubFill from '~icons/ri/github-fill';
 import IconMenuLeftLine from '~icons/ri/menu-2-line';
 import IconMenuFill from '~icons/ri/menu-fill';
 import yukariLogoUrl from '../../assets/yukari-logo.svg';
+import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
 import styles from './Header.module.css';
 
@@ -20,10 +21,11 @@ function resolveAppHref(path: string): string {
 }
 
 export default function Header() {
-    const { ThemeSelector } = useDefaultThemeComponents();
+    const { ThemeSelector, LocaleSelector } = useDefaultThemeComponents();
     const { frontmatter, setSidebarOpen, navOpen, setNavOpen } = useDefaultThemeState();
     const config = useRouteConfig();
     const locale = useLocale();
+    const strings = useThemeStrings();
     const sidebar = useSidebar();
     const logoHref = () => resolveAppHref(getLocaleLink(locale.currentLocale()));
     const [scrolled, setScrolled] = createSignal(false);
@@ -68,7 +70,7 @@ export default function Header() {
                 </a>
 
                 <div class={styles.actions}>
-                    <nav class={styles.navList} aria-label="Main navigation">
+                    <nav class={styles.navList} aria-label={strings().header.mainNavLabel}>
                         <Show when={config().themeConfig?.nav}>
                             {nav => (
                                 <For each={nav()}>
@@ -105,7 +107,7 @@ export default function Header() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class={styles.iconLink}
-                                aria-label="GitHub repository"
+                                aria-label={strings().header.githubLabel}
                             >
                                 <Ripple />
                                 <IconGithubFill aria-hidden="true" />
@@ -113,12 +115,14 @@ export default function Header() {
                         )}
                     </Show>
 
+                    <LocaleSelector />
+
                     <ThemeSelector />
 
                     <button
                         type="button"
                         class={styles.mobileMenuButton}
-                        aria-label={navOpen() ? 'Close navigation' : 'Open navigation'}
+                        aria-label={navOpen() ? strings().header.closeNavLabel : strings().header.openNavLabel}
                         aria-expanded={navOpen() ? 'true' : 'false'}
                         onClick={() => setNavOpen(prev => !prev)}
                     >
@@ -131,7 +135,7 @@ export default function Header() {
             </div>
 
             <Show when={navOpen()}>
-                <nav class={styles.mobileNavPanel} aria-label="Mobile navigation">
+                <nav class={styles.mobileNavPanel} aria-label={strings().header.mobileNavLabel}>
                     <Show when={config().themeConfig?.nav}>
                         {nav => (
                             <For each={nav()}>
@@ -167,12 +171,12 @@ export default function Header() {
                     <button
                         type="button"
                         class={styles.mobileBarButton}
-                        aria-label="Open documentation menu"
+                        aria-label={strings().header.openMenuLabel}
                         onClick={() => setSidebarOpen(prev => !prev)}
                     >
                         <Ripple />
                         <IconMenuLeftLine aria-hidden="true" />
-                        <span class={styles.mobileBarText}>Menu</span>
+                        <span class={styles.mobileBarText}>{strings().header.menu}</span>
                     </button>
                 </div>
             </Show>

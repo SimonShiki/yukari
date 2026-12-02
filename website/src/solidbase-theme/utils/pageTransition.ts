@@ -1,6 +1,12 @@
 export type PageTransitionDirection = 'forward' | 'backward' | 'lateral';
 
 export interface SidebarLinkNode {
+    title?: string;
+    link: string;
+}
+
+export interface SidebarFlatLink {
+    title: string;
     link: string;
 }
 
@@ -59,16 +65,24 @@ function joinSidebarPath(prefix: string, link: string): string {
     return `${cleanPrefix}${cleanLink}`;
 }
 
-function collectSidebarPaths(prefix: string, items: readonly SidebarNode[], base: string, out: string[]): void {
+function collectSidebarEntries(
+    prefix: string,
+    items: readonly SidebarNode[],
+    base: string,
+    out: SidebarFlatLink[]
+): void {
     for (const item of items) {
         if ('link' in item) {
             if (!item.link.includes('//')) {
-                out.push(normalizePath(joinSidebarPath(prefix, item.link), base));
+                out.push({
+                    title: item.title ?? '',
+                    link: normalizePath(joinSidebarPath(prefix, item.link), base)
+                });
             }
             continue;
         }
         const childPrefix = `${prefix === '/' ? '' : prefix}${item.base ?? ''}` || '/';
-        collectSidebarPaths(childPrefix, item.items, base, out);
+        collectSidebarEntries(childPrefix, item.items, base, out);
     }
 }
 
@@ -77,9 +91,30 @@ export function flattenSidebarLinks(sidebar?: SidebarSectionInput, base = '/'): 
     if (!sidebar) {
         return [];
     }
-    const result: string[] = [];
-    collectSidebarPaths(sidebar.prefix, sidebar.items, base, result);
-    return result;
+    const result: SidebarFlatLink[] = [];
+    collectSidebarEntries(sidebar.prefix, sidebar.items, base, result);
+    return result.map(entry => entry.link);
+}
+
+/** Resolve previous and next sidebar links relative to a locale-stripped route path. */
+export function resolvePrevNextLinks(
+    sidebar: SidebarSectionInput | undefined,
+    routePath: string
+): { prev?: SidebarFlatLink; next?: SidebarFlatLink } {
+    if (!sidebar) {
+        return {};
+    }
+    const entries: SidebarFlatLink[] = [];
+    collectSidebarEntries(sidebar.prefix, sidebar.items, '/', entries);
+    const normalizedCurrent = normalizePath(routePath, '/');
+    const idx = entries.findIndex(entry => entry.link === normalizedCurrent);
+    if (idx === -1) {
+        return {};
+    }
+    return {
+        prev: entries[idx - 1],
+        next: entries[idx + 1]
+    };
 }
 
 function countPathSegments(path: string): number {

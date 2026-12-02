@@ -1,3 +1,4 @@
+import { useLocale } from '@kobalte/solidbase/client';
 import { useDefaultThemeFrontmatter } from '@kobalte/solidbase/default-theme/frontmatter.js';
 import { For, Show } from 'solid-js';
 import AppShowcase from './AppShowcase';
@@ -23,16 +24,18 @@ interface HeroProps {
     data: HeroData;
 }
 
-function resolveHeroHref(link: string): string {
-    if (link.startsWith('http://') || link.startsWith('https://')) {
+function resolveHeroHref(link: string, applyPathPrefix: (path: string) => string): string {
+    if (link === '#' || link.startsWith('http://') || link.startsWith('https://')) {
         return link;
     }
+    const prefixed = applyPathPrefix(link);
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    return link.startsWith('/') ? `${base}${link}` : link;
+    return prefixed.startsWith('/') ? `${base}${prefixed}` : prefixed;
 }
 
 export default function Hero(props: HeroProps) {
     const frontmatter = useDefaultThemeFrontmatter();
+    const locale = useLocale();
 
     return (
         <section class={styles.hero}>
@@ -49,7 +52,7 @@ export default function Hero(props: HeroProps) {
                     <div class={styles.actions}>
                         <For each={actions()}>
                             {action => {
-                                const href = () => resolveHeroHref(action.link ?? '#');
+                                const href = () => resolveHeroHref(action.link ?? '#', locale.applyPathPrefix);
                                 const isExternal = () => Boolean(action.link?.startsWith('http'));
                                 const isOutlined = () => action.theme === 'alt';
 
