@@ -1,6 +1,5 @@
 import { useLocale } from '@kobalte/solidbase/client';
 import { useNavigate } from '@solidjs/router';
-import { Portal } from '@solidjs/web';
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import IconArrowRightSLine from '~icons/ri/arrow-right-s-line';
 import IconCloseLine from '~icons/ri/close-line';
@@ -44,7 +43,9 @@ export default function SearchModal(props: SearchModalProps) {
     const [query, setQuery] = createSignal('');
     const [activeIndex, setActiveIndex] = createSignal(0);
     const [sections, setSections] = createSignal<SearchDocumentSection[]>([]);
+    let dialogRef: HTMLDialogElement | undefined;
     let inputRef: HTMLInputElement | undefined;
+    let resultsRef: HTMLDivElement | undefined;
     let indexLoaded = false;
 
     const currentLocale = (): 'en' | 'zh' => (locale.currentLocale().code.toLowerCase().startsWith('zh') ? 'zh' : 'en');
@@ -86,7 +87,14 @@ export default function SearchModal(props: SearchModalProps) {
         () => props.open,
         open => {
             if (!open) {
+                if (dialogRef?.open) {
+                    dialogRef.close();
+                }
                 return;
+            }
+
+            if (dialogRef && !dialogRef.open) {
+                dialogRef.showModal();
             }
 
             setActiveIndex(0);
@@ -99,6 +107,9 @@ export default function SearchModal(props: SearchModalProps) {
             }
 
             queueMicrotask(() => {
+                if (resultsRef) {
+                    resultsRef.scrollTop = 0;
+                }
                 inputRef?.focus();
                 inputRef?.select();
             });
@@ -115,17 +126,50 @@ export default function SearchModal(props: SearchModalProps) {
     );
 
     onSettled(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (props.open && event.key === 'Escape') {
-                event.preventDefault();
-                props.onClose();
+        const dialog = dialogRef;
+        if (!dialog) {
+            return;
+        }
+
+        dialog.setAttribute('closedby', 'any');
+
+        if (typeof HTMLDialogElement === 'undefined' || 'closedBy' in HTMLDialogElement.prototype) {
+            return;
+        }
+
+        const isOutside = (event: PointerEvent) => {
+            const rect = dialog.getBoundingClientRect();
+            return (
+                event.clientX < rect.left ||
+                event.clientX > rect.right ||
+                event.clientY < rect.top ||
+                event.clientY > rect.bottom
+            );
+        };
+
+        let pressedOutside = false;
+        const onPointerDown = (event: PointerEvent) => {
+            pressedOutside = isOutside(event);
+        };
+        const onPointerUp = (event: PointerEvent) => {
+            if (pressedOutside && isOutside(event)) {
+                dialog.close();
             }
         };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
+
+        dialog.addEventListener('pointerdown', onPointerDown);
+        dialog.addEventListener('pointerup', onPointerUp);
+        return () => {
+            dialog.removeEventListener('pointerdown', onPointerDown);
+            dialog.removeEventListener('pointerup', onPointerUp);
+        };
     });
 
     const buildHref = (section: SearchDocumentSection) => resolveAppHref(`${section.routePath}${section.anchor ?? ''}`);
+
+    const scrollOptionIntoView = (index: number) => {
+        resultsRef?.querySelectorAll<HTMLElement>('[role="option"]')[index]?.scrollIntoView({ block: 'nearest' });
+    };
 
     const openHit = (hit: SearchHit | undefined) => {
         if (!hit) {
@@ -144,10 +188,14 @@ export default function SearchModal(props: SearchModalProps) {
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
-            setActiveIndex(prev => (prev + 1) % results.length);
+            const nextIndex = (activeIndex() + 1) % results.length;
+            setActiveIndex(nextIndex);
+            scrollOptionIntoView(nextIndex);
         } else if (event.key === 'ArrowUp') {
             event.preventDefault();
-            setActiveIndex(prev => (prev - 1 + results.length) % results.length);
+            const nextIndex = (activeIndex() - 1 + results.length) % results.length;
+            setActiveIndex(nextIndex);
+            scrollOptionIntoView(nextIndex);
         } else if (event.key === 'Enter') {
             event.preventDefault();
             openHit(results[activeIndex()]);
@@ -155,55 +203,56 @@ export default function SearchModal(props: SearchModalProps) {
     };
 
     return (
-        <Show when={props.open}>
-            <Portal>
-                <div
-                    class={styles.backdrop}
-                    onPointerDown={event => {
-                        if (event.target === event.currentTarget) {
-                            props.onClose();
-                        }
-                    }}
-                >
-                    <div
-                        class={styles.dialog}
-                        role="dialog"
-                        aria-modal="true"
+        <dialog
+            ref={dialogRef}
+            class={styles.dialog}
+            aria-label={strings().search.dialogLabel}
+            onClose={() => {
+                if (props.open) {
+                    props.onClose();
+                }
+            }}
+        >
+            <Show when={props.open}>
+                <div class={styles.searchBar}>
+                    <IconSearchLine class={styles.searchIcon} aria-hidden="true" />
+                    <input
+                        ref={inputRef}
+                        type="search"
+                        class={styles.input}
+                        value={query()}
+                        placeholder={strings().search.inputPlaceholder}
                         aria-label={strings().search.dialogLabel}
-                    >
-                        <div class={styles.searchBar}>
-                            <IconSearchLine class={styles.searchIcon} aria-hidden="true" />
-                            <input
-                                ref={inputRef}
-                                type="search"
-                                class={styles.input}
-                                value={query()}
-                                placeholder={strings().search.inputPlaceholder}
-                                aria-label={strings().search.dialogLabel}
-                                onInput={event => {
-                                    setQuery(event.currentTarget.value);
-                                    setActiveIndex(0);
-                                }}
-                                onKeyDown={handleInputKeyDown}
-                            />
-                            <Show when={query().length > 0}>
-                                <button
-                                    type="button"
-                                    class={styles.iconButton}
-                                    aria-label={strings().search.clearLabel}
-                                    onClick={() => {
-                                        setQuery('');
-                                        setActiveIndex(0);
-                                        inputRef?.focus();
-                                    }}
-                                >
-                                    <Ripple />
-                                    <IconCloseLine aria-hidden="true" />
-                                </button>
-                            </Show>
-                        </div>
+                        onInput={event => {
+                            setQuery(event.currentTarget.value);
+                            setActiveIndex(0);
+                            if (resultsRef) {
+                                resultsRef.scrollTop = 0;
+                            }
+                        }}
+                        onKeyDown={handleInputKeyDown}
+                    />
+                    <Show when={query().length > 0}>
+                        <button
+                            type="button"
+                            class={styles.iconButton}
+                            aria-label={strings().search.clearLabel}
+                            onClick={() => {
+                                setQuery('');
+                                setActiveIndex(0);
+                                if (resultsRef) {
+                                    resultsRef.scrollTop = 0;
+                                }
+                                inputRef?.focus();
+                            }}
+                        >
+                            <Ripple />
+                            <IconCloseLine aria-hidden="true" />
+                        </button>
+                    </Show>
+                </div>
 
-                        <div class={styles.results} role="listbox" aria-label={strings().search.dialogLabel}>
+                <div ref={resultsRef} class={styles.results} role="listbox" aria-label={strings().search.dialogLabel}>
                             <Show when={!query().trim() && hits().length > 0}>
                                 <div class={styles.groupLabel}>{strings().search.emptyPrompt}</div>
                             </Show>
@@ -282,24 +331,22 @@ export default function SearchModal(props: SearchModalProps) {
                             </Show>
                         </div>
 
-                        <div class={styles.footer}>
-                            <span class={styles.hintItem}>
-                                <kbd class={styles.kbd}>↑</kbd>
-                                <kbd class={styles.kbd}>↓</kbd>
-                                {strings().search.navigateHint}
-                            </span>
-                            <span class={styles.hintItem}>
-                                <kbd class={styles.kbd}>↵</kbd>
-                                {strings().search.selectHint}
-                            </span>
-                            <span class={styles.hintItem}>
-                                <kbd class={styles.kbd}>Esc</kbd>
-                                {strings().search.closeHint}
-                            </span>
-                        </div>
-                    </div>
+                <div class={styles.footer}>
+                    <span class={styles.hintItem}>
+                        <kbd class={styles.kbd}>↑</kbd>
+                        <kbd class={styles.kbd}>↓</kbd>
+                        {strings().search.navigateHint}
+                    </span>
+                    <span class={styles.hintItem}>
+                        <kbd class={styles.kbd}>↵</kbd>
+                        {strings().search.selectHint}
+                    </span>
+                    <span class={styles.hintItem}>
+                        <kbd class={styles.kbd}>Esc</kbd>
+                        {strings().search.closeHint}
+                    </span>
                 </div>
-            </Portal>
-        </Show>
+            </Show>
+        </dialog>
     );
 }
