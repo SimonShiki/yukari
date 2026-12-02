@@ -1,0 +1,17 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": ["**/*.gen.*", "dist", ".solid", ".output", ".vinxi"],
+    "printWidth": 120,
+    "tabWidth": 4,
+    "useTabs": false,
+    "semi": true,
+    "singleQuote": true,
+    "jsxSingleQuote": false,
+    "trailingComma": "none",
+    "bracketSpacing": true,
+    "arrowParens": "avoid",
+    "quoteProps": "consistent",
+    "endOfLine": "lf",
+    "insertFinalNewline": true,
+    "experimentalOperatorPosition": "end"
+}

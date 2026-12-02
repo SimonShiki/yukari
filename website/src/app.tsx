@@ -1,17 +1,13 @@
-import { pageRoutes } from "virtual:file-routes";
-import { SolidBaseRoot } from "@kobalte/solidbase/client";
-import { createRouter } from "@solidjs/router";
-import { fileRoutes } from "@solidjs/router/fs";
+import { pageRoutes } from 'virtual:file-routes';
+import { SolidBaseRoot } from '@kobalte/solidbase/client';
+import { createRouter } from '@solidjs/router';
+import { fileRoutes } from '@solidjs/router/fs';
 
 const Router = createRouter({
-	routes: fileRoutes(pageRoutes),
-	base: import.meta.env.BASE_URL.replace(/\/$/, ""),
+    routes: fileRoutes(pageRoutes),
+    base: import.meta.env.BASE_URL.replace(/\/$/, '')
 });
 
 export default function App() {
-	return (
-		<Router>
-			{(props) => <SolidBaseRoot>{props.children}</SolidBaseRoot>}
-		</Router>
-	);
+    return <Router>{props => <SolidBaseRoot>{props.children}</SolidBaseRoot>}</Router>;
 }
