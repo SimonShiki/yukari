@@ -1,0 +1,56 @@
+---
+title: Subnet forwarding
+description: Reach devices on a home or office LAN that cannot install Yukari, using EasyTier subnet proxy.
+order: 6
+---
+
+# Subnet forwarding
+
+Not every device on your home or office network can install Yukari. Smart TVs, printers, routers, IP cameras, and some NAS boxes do not run desktop or mobile apps.
+
+**Subnet forwarding** (called **Subnet Proxy** in Yukari's settings) solves this. You install Yukari on one device inside that local network (like a home PC, Raspberry Pi, or mini server) and tell it to share the surrounding local network with the rest of your Yukari peers.
+
+## What is a subnet (and CIDR)?
+
+On a typical home router, every device gets a local address starting with `192.168.1.`, such as `192.168.1.1` (the router) or `192.168.1.50` (a NAS).
+
+Network tools write "all addresses from `192.168.1.0` to `192.168.1.255`" in shorthand as `192.168.1.0/24`. That shorthand is called **CIDR notation**.
+
+{/* TODO: Add a quick note on how a beginner can check their home subnet on Windows (`ipconfig`), Linux (`ip addr`), or macOS/router admin page. */}
+
+## Step 1: Share a local subnet on the gateway device
+
+On the device sitting inside your home or office network:
+
+1. Open your network settings in Yukari and go to **Advanced > Routing**.
+2. In **Subnet Proxy**, add the local IPv4 subnet you want to share, for example:
+   ```text
+   192.168.1.0/24
+   ```
+3. Save and restart the network.
+
+{/* TODO: Add screenshot of the Subnet Proxy setting in Advanced > Routing. */}
+
+## Step 2: Reach the local devices from another peer
+
+By default, other peers in your Yukari network automatically accept announced subnet routes. Once the gateway device is online, you can open `http://192.168.1.50` directly from your laptop or phone while away from home.
+
+## Avoiding IP conflicts with CIDR mapping
+
+What if your home network uses `192.168.1.0/24` and the cafe or hotel Wi-Fi you are currently on *also* uses `192.168.1.0/24`? Both networks use the same addresses, so your device will not know which `192.168.1.50` you mean.
+
+Yukari supports **CIDR mapping** to remap the shared subnet to a fresh range:
+
+```text
+192.168.1.0/24->10.1.1.0/24
+```
+
+With that mapping in place, `192.168.1.50` on your home network becomes reachable at `10.1.1.50` over Yukari, with no conflict against local Wi-Fi.
+
+## Related routing options
+
+- **Manual Routes**: If you only want a device to accept specific subnets (and ignore everything else peers announce), list only those subnets here. Leave it empty to accept routes automatically.
+- **System Forwarding**: By default, EasyTier uses its built-in NAT to forward subnet traffic so you do not have to configure routes on your home router. Turn on **System Forwarding** only if you want traffic forwarded through the OS kernel directly.
+- **User-Space Network Stack (smoltcp)**: Under **Advanced > Tuning**, enable this if a strict system firewall blocks subnet proxying.
+
+{/* TODO: Add a simple diagram showing Remote Laptop -> Yukari Tunnel -> Home Gateway PC -> Home Printer / NAS. */}

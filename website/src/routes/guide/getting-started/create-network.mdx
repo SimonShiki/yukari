@@ -1,0 +1,55 @@
+---
+title: Create a network
+description: Step-by-step guide to creating and starting your first network in Yukari.
+order: 1
+---
+
+# Create a network
+
+## Step 1: Add a new network
+
+1. Open Yukari and go to the **Networks** tab.
+2. Click **Add network**, then choose **Create manually**.
+
+![Networks tab with the Add network menu open on Create manually](/images/guide/create-network-add.webp)
+
+## Step 2: Fill in the basic information
+
+Give your network a name and a secret so only people you invite can join it.
+
+- **Network Name**: Pick any name that is unlikely to collide with someone else's on a public shared node (for example, `alice-home-2026` instead of `test`).
+- **Network Secret**: Think of this as the password for your network. Click **Generate random secret** to let Yukari create a strong one for you. Every device in the same network must use the exact same name and secret.
+- **Hostname (Optional)**: A friendly name for this device (such as `my-laptop`), so you can tell devices apart in the peer list.
+
+:::tip
+Avoid common names like `minecraft` or `home` when using public shared nodes. Anyone who guesses both the network name and an empty or weak secret could join the same room.
+:::
+
+## Step 3: Add an initial peer (shared node)
+
+Devices on different Wi-Fi networks cannot find each other out of thin air. They need at least one reachable address (an **Initial Peer**) to act as a meeting point.
+
+1. In the **Initial Peers** section, add a community shared node from **Bookmarks** (or paste a node URL such as `tcp://public.easytier.top:11010`).
+2. You can add more than one shared node if you want a backup in case one goes offline.
+
+{/* TODO: Update the example shared node URL or explain how to pick one directly from Yukari's Bookmarks tab. */}
+
+## Step 4: Save and start the network
+
+1. Save your new network.
+2. Click **Start** to bring it online.
+3. On Windows or Android, accept the system prompt to create a virtual network adapter (VPN permission).
+
+## Step 5: Check that it is running
+
+Once started, open the network's detail view:
+
+- Your device should show a virtual IP address (for example, `10.126.126.1`).
+- In the **Peers** tab, you should see the shared node you connected to.
+- On the **Home** screen, Yukari also displays your current NAT type, which gives a rough idea of how easily your device can make direct peer-to-peer connections.
+
+![Running network showing the local virtual IP and connected shared nodes](/images/guide/create-network-running.webp)
+
+## Next step
+
+Congrats! Your network is up and running, even though it only has your device in it for now. Continue to [Share with others](/guide/getting-started/share-network) to bring a second device or a friend into the same network.

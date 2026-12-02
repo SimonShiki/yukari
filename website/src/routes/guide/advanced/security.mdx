@@ -1,0 +1,44 @@
+---
+title: Security and encryption
+description: Protect your virtual network traffic with encryption, strong secrets, Private Mode, and Secure Mode.
+order: 1
+---
+
+# Security and encryption
+
+When your devices talk over the internet, especially when traffic passes through a public shared node, encryption keeps outsiders from reading or modifying your data. Yukari enables encryption by default, and gives you extra controls when you want stricter isolation.
+
+## Network name and network secret
+
+Your **Network Name** and **Network Secret** work together as the entry key to your virtual network:
+
+- Anyone who knows both can join the network.
+- Use a long, random secret (Yukari's **Generate random secret** button makes one for you) rather than a short word or leaving the field empty.
+
+## Traffic encryption
+
+Under **Advanced > Network Flags**, check **Enable Encryption**.
+
+- Encryption must be turned on (or off) consistently on every device in the network. If one device turns it off while others keep it on, they will not be able to communicate.
+- When traffic goes through a shared relay node, the relay only sees encrypted packets, not your actual files, chats, or web requests.
+
+### Choosing an encryption algorithm
+
+Under **Advanced > Tuning > Encryption Algorithm**, you can pick which cipher EasyTier uses. Every peer in the same network must use the same algorithm.
+
+:::caution
+Do not choose **XOR (insecure)** for real traffic. It only scrambles bytes lightly for testing or benchmarking and does not protect your data.
+:::
+
+## Private mode
+
+Under **Advanced > Access Control**, you will find **Private Mode**.
+
+- When enabled, your node refuses handshakes and relay requests from nodes that belong to other networks or use a different secret.
+- This is useful when you run your own node and only want your own devices to connect to it.
+
+## Secure mode and key-based identity
+
+A shared network secret proves that a device knows the password, much like a Wi-Fi password. If you also want to verify *which* exact device or server you are talking to, turn on **Secure Mode** under **Advanced > Security**.
+
+Secure Mode uses an Ed25519 key pair (a private key you keep secret, and a public key you share) to authenticate peers. See [Public key authentication](/guide/advanced/public-key-auth) for the full walkthrough.

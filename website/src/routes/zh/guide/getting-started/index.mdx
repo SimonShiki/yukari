@@ -1,0 +1,82 @@
+---
+title: 认识 Yukari
+description: 用通俗的方式了解 Yukari 和虚拟局域网的概念，以及如何下载安装和选择运行模式。
+---
+
+# 认识 Yukari
+
+两台电脑连在同一个家庭 Wi-Fi 下时，它们可以直接找到对方：共享文件夹、玩局域网联机游戏、访问本地网页，都不需要把数据传到外部服务器。但只要其中一台设备带出了家门，这种直连就会断开，因为家庭路由器会把内网设备隐藏在公网之外。
+
+Yukari 的作用，就是在互联网上重新搭出这样一个“本地房间”。加入同一个 Yukari 网络的设备都会拿到一个虚拟地址（例如 `10.126.126.1` 和 `10.126.126.2`）。对游戏、文件共享或远程桌面软件来说，这些设备就像插在同一台路由器上。
+
+Yukari 底层使用开源的去中心化组网引擎 [EasyTier](https://github.com/EasyTier/EasyTier)。它在提供图形界面的同时，保持与现有 EasyTier 节点和配置的兼容。
+
+## 界面里常见的几个词
+
+使用过程中你会遇到几个简短的术语，先认识一下它们：
+
+- **网络**：一个私密的设备分组。只有加入同一个网络的设备才能互相通信，不同网络之间彼此不可见。
+- **节点**：网络里的某一台设备，比如你的笔记本、手机或朋友的台式机。
+- **虚拟 IP**：Yukari 给设备分配的内部地址（如 `10.126.126.1`）。在游戏或软件里输入这个地址，就能连到对应设备。
+- **共享节点**：由社区或你自己提供的公共中转服务器。设备刚启动时通过它互相“打招呼”；如果两边路由器限制太严无法直连，它也会帮忙转发流量。
+
+{/* TODO: 补充一张简单的示意图或截图，展示两台不在同一局域网的设备通过 Yukari 互联。 */}
+
+## 安装 Yukari
+
+前往 [GitHub Releases](https://github.com/SimonShiki/yukari/releases) 页面，根据你的系统下载对应的安装包：
+
+### Windows
+
+下载 `yukari-<版本>-windows-x64-setup.exe`，双击运行安装程序即可。安装包已内置所需的 C++ 运行库，安装过程需要管理员权限。
+
+### Linux
+
+根据你的发行版和 CPU 架构（普通电脑选 `amd64` / `x86_64`，树莓派等 ARM 设备选 `arm64` / `aarch64`）选择对应文件：
+
+| 文件格式 | 适用系统 | 安装方式 |
+| --- | --- | --- |
+| `yukari_<版本>_<架构>.deb` | Debian、Ubuntu、Linux Mint 等 | `sudo apt install ./yukari_*.deb` |
+| `yukari-<版本>-1.<架构>.rpm` | Fedora、RHEL、openSUSE 等 | `sudo dnf install ./yukari-*.rpm` |
+| `yukari-<版本>-1-<架构>.pkg.tar.xz` | Arch Linux、CachyOS、Manjaro、EndeavourOS 等 | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
+| `yukari-<版本>-<架构>.AppImage` | 绝大多数 Linux 发行版（免安装便携版） | 赋予可执行权限（`chmod +x`）后直接运行 |
+
+### Android
+
+- **绝大多数手机和平板**下载 `yukari-<版本>-android-arm64-v8a.apk`。
+- **x86 架构平板、Chromebook 或电脑上的安卓模拟器**下载 `yukari-<版本>-android-x86_64.apk`。
+
+:::note
+Release 页面里还有一个 `yukari-service-module.zip`（以及 `.sig` 签名文件），这是给已 Root 的 Android 设备用于**服务模式**的模块。正常情况下你**不需要手动下载它**，Yukari 会在应用内自动下载、校验签名并安装。
+:::
+
+## 运行模式：应用模式与服务模式
+
+在 Yukari 的**设置 > 运行模式**中，可以看到两种模式：**应用**（App mode）和**服务**（Service mode）。
+
+| 对比项 | 应用模式（App） | 服务模式（Service） |
+| --- | --- | --- |
+| 运行方式 | 网络在 Yukari 应用进程内运行 | 网络由独立的系统后台服务运行 |
+| 关闭窗口后 | 虚拟网络随之停止 | 虚拟网络继续在后台保持连接 |
+| 开机自启 | 不支持 | 支持（可在网络高级设置中开启**开机启动**） |
+| Windows / Linux 权限 | 创建虚拟网卡需要以管理员或 root 身份运行 Yukari | 安装一次后台服务即可，日常打开界面无需提权 |
+| Android 实现与限制 | 使用系统 VPN，无需 Root；会占用系统唯一的 VPN 槽位，无法与其他 VPN 同时运行 | 需要 Root（KernelSU / Magisk 模块）；不占用系统 VPN 槽位，支持 UDP 广播中继等特权功能 |
+
+**怎么选？**
+
+- **Windows / Linux**：推荐在**设置**中安装并启用**后台服务**，再把运行模式切换为**服务**。这样日常打开 Yukari 不必每次弹管理员权限提示，关掉窗口也不会断网。
+- **Android（未 Root）**：直接使用默认的**应用**模式即可，首次启动网络时允许系统的 VPN 权限提示。
+- **Android（已 Root）**：如果你希望同时使用其他 VPN 应用、更稳定地后台保活，或需要**UDP 广播中继**，可以启用服务模式。
+
+### 在 Android 上启用服务模式
+
+Android 的服务模式通过 KernelSU 或 Magisk 模块以 root 权限在后台运行 Yukari 服务。启用步骤如下：
+
+1. 在 **KernelSU** 或 **Magisk** 管理器中授予 Yukari root 权限。
+2. 打开 Yukari，进入**设置 > 后台服务**，点击安装服务。Yukari 会自动从 GitHub Releases 下载与当前版本匹配的 `yukari-service-module.zip` 并校验签名。
+3. 如果 Root 管理器提示需要重启设备以加载模块，按提示重启一次。
+4. 回到**设置 > 运行模式**，将模式切换为**服务**。如果之前有网络正在应用模式下运行，切换时会自动停止，重新启动这些网络即可在服务中运行。
+
+## 下一步
+
+安装并打开 Yukari 后，继续阅读[创建你的第一个网络](/zh/guide/getting-started/create-network)。
