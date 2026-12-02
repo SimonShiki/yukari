@@ -1,0 +1,109 @@
+.figure {
+    margin: 1.5rem 0;
+    padding: 1.25rem;
+    border-radius: 16px;
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    overflow-x: auto;
+}
+
+.svg {
+    display: block;
+    width: 100%;
+    max-width: 720px;
+    height: auto;
+    margin: 0 auto;
+    font-family: var(--sb-font-sans, Inter, system-ui, sans-serif);
+}
+
+.groupBox {
+    fill: var(--md-sys-color-surface-container);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.25;
+    stroke-dasharray: 5 4;
+}
+
+.groupLabel {
+    fill: var(--md-sys-color-on-surface-variant);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.nodeCard {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.5;
+}
+
+.nodePrimary {
+    fill: var(--md-sys-color-secondary-container);
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.5;
+}
+
+.nodeMuted {
+    fill: var(--md-sys-color-surface-container-high);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.25;
+}
+
+.title {
+    fill: var(--md-sys-color-on-surface);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.titlePrimary {
+    fill: var(--md-sys-color-on-secondary-container);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.mono {
+    fill: var(--md-sys-color-on-surface-variant);
+    font-family: var(--sb-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+    font-size: 11.5px;
+}
+
+.monoPrimary {
+    fill: var(--md-sys-color-primary);
+    font-family: var(--sb-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.caption {
+    fill: var(--md-sys-color-on-surface-variant);
+    font-size: 11.5px;
+}
+
+.tunnelLine {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+}
+
+.helperLine {
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+    stroke-linecap: round;
+}
+
+.lanLine {
+    stroke: var(--md-sys-color-outline);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+}
+
+.pill {
+    fill: var(--md-sys-color-secondary-container);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1;
+}
+
+.pillText {
+    fill: var(--md-sys-color-on-secondary-container);
+    font-size: 11.5px;
+    font-weight: 600;
+}

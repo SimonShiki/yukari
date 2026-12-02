@@ -3,6 +3,8 @@ title: What is Yukari?
 description: A plain-language introduction to Yukari, virtual local networks, installation, and working modes.
 ---
 
+import { VirtualNetworkDiagram } from '../../../components/guide-diagrams/VirtualNetworkDiagram';
+
 # What is Yukari?
 
 When two computers are connected to the same home Wi-Fi, they can find each other directly. You can open a shared folder, play a LAN game, or reach a local web page without uploading anything to a third-party server. Once one of those devices leaves the house, that direct link disappears because every home router hides the devices behind it from the public internet.
@@ -20,7 +22,7 @@ You will run into a handful of short terms while using Yukari. Here is what they
 - **Virtual IP**: The address Yukari assigns to a device inside your network (such as `10.126.126.1`). You type this address into a game or app to reach that device.
 - **Shared node**: A public helper server that introduces two devices to each other when they first start up, and forwards traffic if a direct connection is blocked by a strict router.
 
-{/* TODO: Add a simple diagram or screenshot showing two devices connected through a Yukari virtual network. */}
+<VirtualNetworkDiagram locale="en" />
 
 ## Install Yukari
 
@@ -50,7 +52,7 @@ Pick the package that matches your distribution and CPU architecture (`amd64` / 
 The Releases page also lists `yukari-service-module.zip` (and its `.sig` signature file) for **Service mode** on rooted Android devices. You do not need to download it by hand; Yukari downloads, verifies, and installs the matching module automatically from inside the app.
 :::
 
-## Working modes: App mode vs Service mode
+## Working modes
 
 Under **Settings > Working mode**, Yukari offers two modes: **App** and **Service**.
 

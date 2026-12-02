@@ -6,7 +6,7 @@ order: 1
 
 # How NAT hole punching works
 
-You do not need to read this page to use Yukari. It is here for readers who are curious about how two devices behind home routers manage to talk directly to each other without port forwarding.
+It is here for readers who are curious about how two devices behind home routers manage to talk directly to each other without port forwarding.
 
 ## Why two home devices cannot just call each other
 
@@ -26,7 +26,14 @@ By comparing the mapped ports across multiple STUN queries, Yukari classifies yo
 | Restricted Cone / Port Restricted Cone | Same external port reused, but router only accepts replies from IPs (or IP:port pairs) you already sent packets to | Moderate (standard hole punching works) |
 | Symmetric NAT | Router assigns a different external port for every destination IP:port | Hard (requires port prediction or relay fallback) |
 
-{/* TODO: Add a table or graphic showing which NAT combinations succeed directly vs fall back to relay (e.g., Cone + Cone, Cone + Symmetric, Symmetric + Symmetric). */}
+### Direct connection odds by NAT combination
+
+| Peer A | Peer B | Typical result |
+| --- | --- | --- |
+| Open Internet / Full Cone | Any NAT type | Direct P2P |
+| Restricted / Port Restricted Cone | Restricted / Port Restricted Cone | Direct P2P |
+| Restricted / Port Restricted Cone | Symmetric NAT | Often direct (via symmetric hole punching); falls back to relay if ports are unpredictable |
+| Symmetric NAT | Symmetric NAT | Usually relayed; direct only if at least one router allocates ports predictably |
 
 ## Step 2: Coordinated hole punching (UDP and TCP)
 
@@ -50,4 +57,11 @@ When both sides are behind strict symmetric NATs or carrier-grade NAT (CGNAT) wi
 
 If a direct connection cannot be established, traffic does not drop. EasyTier routes encrypted packets through an intermediate node (a shared node or another reachable peer in your mesh) and continues trying to upgrade to a direct path in the background when conditions allow.
 
-{/* TODO: Mention P2P tuning flags briefly (Lazy P2P, Need P2P, P2P Only, Disable P2P) and when someone might touch them. */}
+## P2P tuning options
+
+Most networks work fine with the default settings. If you have a specific constraint, **Advanced > P2P & NAT Traversal** exposes a few overrides:
+
+- **Lazy P2P**: Wait to punch a direct tunnel to a peer until you actually send traffic to it. Helpful in large networks to reduce idle keepalive traffic and battery use.
+- **Need P2P**: Ask other peers to connect directly to this node even if they have Lazy P2P turned on (useful for a game host or file server).
+- **P2P Only**: Never fall back to a relay; only talk to peers with a direct connection. Useful when you want strict zero-relay traffic and are fine with unreachable peers dropping out.
+- **Disable P2P**: Always relay traffic through other nodes instead of punching direct tunnels (peers that have **Need P2P** enabled can still initiate direct links).

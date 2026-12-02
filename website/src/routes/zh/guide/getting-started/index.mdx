@@ -3,6 +3,8 @@ title: 认识 Yukari
 description: 用通俗的方式了解 Yukari 和虚拟局域网的概念，以及如何下载安装和选择运行模式。
 ---
 
+import { VirtualNetworkDiagram } from '../../../../components/guide-diagrams/VirtualNetworkDiagram';
+
 # 认识 Yukari
 
 两台电脑连在同一个家庭 Wi-Fi 下时，它们可以直接找到对方：共享文件夹、玩局域网联机游戏、访问本地网页，都不需要把数据传到外部服务器。但只要其中一台设备带出了家门，这种直连就会断开，因为家庭路由器会把内网设备隐藏在公网之外。
@@ -20,7 +22,7 @@ Yukari 底层使用开源的去中心化组网引擎 [EasyTier](https://github.c
 - **虚拟 IP**：Yukari 给设备分配的内部地址（如 `10.126.126.1`）。在游戏或软件里输入这个地址，就能连到对应设备。
 - **共享节点**：由社区或你自己提供的公共中转服务器。设备刚启动时通过它互相“打招呼”；如果两边路由器限制太严无法直连，它也会帮忙转发流量。
 
-{/* TODO: 补充一张简单的示意图或截图，展示两台不在同一局域网的设备通过 Yukari 互联。 */}
+<VirtualNetworkDiagram locale="zh" />
 
 ## 安装 Yukari
 
@@ -50,7 +52,7 @@ Yukari 底层使用开源的去中心化组网引擎 [EasyTier](https://github.c
 Release 页面里还有一个 `yukari-service-module.zip`（以及 `.sig` 签名文件），这是给已 Root 的 Android 设备用于**服务模式**的模块。正常情况下你**不需要手动下载它**，Yukari 会在应用内自动下载、校验签名并安装。
 :::
 
-## 运行模式：应用模式与服务模式
+## 运行模式
 
 在 Yukari 的**设置 > 运行模式**中，可以看到两种模式：**应用**（App mode）和**服务**（Service mode）。
 

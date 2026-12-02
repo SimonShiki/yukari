@@ -4,6 +4,8 @@ description: Reach devices on a home or office LAN that cannot install Yukari, u
 order: 6
 ---
 
+import { SubnetForwardingDiagram } from '../../../components/guide-diagrams/SubnetForwardingDiagram';
+
 # Subnet forwarding
 
 Not every device on your home or office network can install Yukari. Smart TVs, printers, routers, IP cameras, and some NAS boxes do not run desktop or mobile apps.
@@ -16,7 +18,15 @@ On a typical home router, every device gets a local address starting with `192.1
 
 Network tools write "all addresses from `192.168.1.0` to `192.168.1.255`" in shorthand as `192.168.1.0/24`. That shorthand is called **CIDR notation**.
 
-{/* TODO: Add a quick note on how a beginner can check their home subnet on Windows (`ipconfig`), Linux (`ip addr`), or macOS/router admin page. */}
+### How to find your home subnet
+
+Check the IPv4 address and subnet mask on any computer connected to your home network:
+
+- **Windows**: Open Command Prompt or PowerShell, run `ipconfig`, and look for **IPv4 Address** and **Subnet Mask** under your active Wi-Fi or Ethernet adapter.
+- **Linux**: Run `ip -4 addr` in a terminal and look for an entry such as `inet 192.168.1.23/24`.
+- **Router admin page**: Check the **LAN** settings page in your router's web panel.
+
+If your IPv4 address is `192.168.1.23` and your subnet mask is `255.255.255.0` (which corresponds to `/24`), replace the last number with `0` to get your subnet: `192.168.1.0/24`. Similarly, `192.168.31.18` with mask `255.255.255.0` gives `192.168.31.0/24`.
 
 ## Step 1: Share a local subnet on the gateway device
 
@@ -28,8 +38,6 @@ On the device sitting inside your home or office network:
    192.168.1.0/24
    ```
 3. Save and restart the network.
-
-{/* TODO: Add screenshot of the Subnet Proxy setting in Advanced > Routing. */}
 
 ## Step 2: Reach the local devices from another peer
 
@@ -53,4 +61,6 @@ With that mapping in place, `192.168.1.50` on your home network becomes reachabl
 - **System Forwarding**: By default, EasyTier uses its built-in NAT to forward subnet traffic so you do not have to configure routes on your home router. Turn on **System Forwarding** only if you want traffic forwarded through the OS kernel directly.
 - **User-Space Network Stack (smoltcp)**: Under **Advanced > Tuning**, enable this if a strict system firewall blocks subnet proxying.
 
-{/* TODO: Add a simple diagram showing Remote Laptop -> Yukari Tunnel -> Home Gateway PC -> Home Printer / NAS. */}
+## How traffic flows
+
+<SubnetForwardingDiagram locale="en" />
