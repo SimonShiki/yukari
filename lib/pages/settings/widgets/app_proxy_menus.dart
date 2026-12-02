@@ -123,13 +123,13 @@ class _AppProxyFilterMenuState extends State<AppProxyFilterMenu> {
               onPressed: () => widget.controller.setShowSystemApps(true),
             ),
           ],
-          childBuilder: (context, menu) => Badge(
-            isLabelVisible: showSystem,
-            child: IconButton(
-              key: _buttonKey,
-              tooltip: l10n.appProxyFilterTooltip,
-              onPressed: () => _open(menu),
-              icon: const Icon(Icons.more_vert_rounded),
+          childBuilder: (context, menu) => IconButton(
+            key: _buttonKey,
+            tooltip: l10n.appProxyFilterTooltip,
+            onPressed: () => _open(menu),
+            icon: Badge(
+              isLabelVisible: showSystem,
+              child: const Icon(Icons.more_vert_rounded),
             ),
           ),
         );

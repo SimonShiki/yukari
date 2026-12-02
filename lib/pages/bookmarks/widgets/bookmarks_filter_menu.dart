@@ -74,15 +74,15 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
 
         return M3EMenuAnchor(
           groups: groups,
-          childBuilder: (context, menu) => Badge(
-            isLabelVisible: activeCount > 0,
-            label: Text('$activeCount'),
-            child: IconButton(
-              key: _buttonKey,
-              icon: const Icon(Icons.filter_list),
-              tooltip: l10n.bookmarksFilters,
-              onPressed: () => _open(menu),
+          childBuilder: (context, menu) => IconButton(
+            key: _buttonKey,
+            icon: Badge.count(
+              count: activeCount,
+              isLabelVisible: activeCount > 0,
+              child: const Icon(Icons.filter_list),
             ),
+            tooltip: l10n.bookmarksFilters,
+            onPressed: () => _open(menu),
           ),
         );
       },
