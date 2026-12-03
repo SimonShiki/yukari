@@ -17,6 +17,8 @@ A cross-platform decentralized networking app built on [EasyTier](https://github
 
 Despite keeps Easytier's full functionality, this app spends its effort on the UX designs to make networking easier.
 
+Check [our website](https://yukari.simonshiki.top) for more info!
+
 ## Screenshots
 
 <p align="center">
