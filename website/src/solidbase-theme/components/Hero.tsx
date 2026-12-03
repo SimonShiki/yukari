@@ -1,16 +1,14 @@
 import { useLocale } from '@kobalte/solidbase/client';
 import { useDefaultThemeFrontmatter } from '@kobalte/solidbase/default-theme/frontmatter.js';
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { updatesManifest } from 'virtual:yukari/updates';
 import IconDownload2Line from '~icons/ri/download-2-line';
 import {
     detectClientMainlandChina,
     detectClientPlatform,
-    fetchLatestRelease,
-    GITHUB_LATEST_RELEASE_URL,
     GITHUB_RELEASES_URL,
     resolveDownload,
     type DetectedPlatform,
-    type LatestRelease,
     type LinuxPackageFormat
 } from '../utils/download';
 import { useThemeStrings } from '../utils/i18n';
@@ -67,6 +65,8 @@ function formatPlatformMeta(platform: DetectedPlatform): string | null {
     return null;
 }
 
+const latestStableRelease = updatesManifest.channels.stable;
+
 export default function Hero(props: HeroProps) {
     const frontmatter = useDefaultThemeFrontmatter();
     const locale = useLocale();
@@ -74,19 +74,19 @@ export default function Hero(props: HeroProps) {
 
     const [platform, setPlatform] = createSignal<DetectedPlatform | null>(null);
     const [isChina, setIsChina] = createSignal(false);
-    const [release, setRelease] = createSignal<LatestRelease | null>(null);
 
     onSettled(() => {
         let cancelled = false;
-        const china = detectClientMainlandChina();
-        setIsChina(china);
+        setIsChina(detectClientMainlandChina());
 
-        void Promise.all([detectClientPlatform(), fetchLatestRelease(china)]).then(([detected, latest]) => {
-            if (cancelled) {
-                return;
+        const detect = async () => {
+            const detected = await detectClientPlatform();
+            if (!cancelled) {
+                setPlatform(detected);
             }
-            setPlatform(detected);
-            setRelease(latest);
+        };
+        detect().catch(error => {
+            console.error('Failed to detect client platform:', error);
         });
 
         return () => {
@@ -94,20 +94,9 @@ export default function Hero(props: HeroProps) {
         };
     });
 
-    const resolved = createMemo(() => {
-        const currentPlatform = platform();
-        if (!currentPlatform) {
-            return {
-                url: GITHUB_LATEST_RELEASE_URL,
-                releasesUrl: GITHUB_RELEASES_URL,
-                version: null,
-                assetName: null,
-                platform: { os: 'unsupported' as const, arch: 'x64' as const },
-                accelerated: false
-            };
-        }
-        return resolveDownload(release(), currentPlatform, isChina());
-    });
+    const resolved = createMemo(() =>
+        resolveDownload(latestStableRelease, platform() ?? { os: 'unsupported', arch: 'x64' }, isChina())
+    );
 
     const downloadLabel = createMemo(() => {
         const dl = strings().download;
@@ -208,7 +197,7 @@ export default function Hero(props: HeroProps) {
                     </Show>
                     {strings().download.otherVersionsPrefix}{' '}
                     <a
-                        href={resolved().releasesUrl}
+                        href={GITHUB_RELEASES_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         class={styles.downloadHintLink}

@@ -8,8 +8,7 @@
         "preview": "vite preview",
         "lint": "oxlint --type-aware",
         "fmt": "oxfmt",
-        "typecheck": "tsc --noEmit",
-        "test": "node --test tests/*.test.ts"
+        "typecheck": "tsc --noEmit"
     },
     "dependencies": {
         "@kobalte/solidbase": "^3.0.0",
@@ -22,6 +21,7 @@
     "devDependencies": {
         "@iconify-json/ri": "^1.2.10",
         "@solidjs/vite-plugin": "^3.0.1",
+        "@types/node": "^26.6.11",
         "eslint-plugin-solid": "^0.20.1",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",

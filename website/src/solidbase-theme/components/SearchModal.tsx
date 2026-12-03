@@ -101,8 +101,13 @@ export default function SearchModal(props: SearchModalProps) {
 
             if (!indexLoaded) {
                 indexLoaded = true;
-                void import('virtual:yukari/search-index').then(mod => {
+                const loadIndex = async () => {
+                    const mod = await import('virtual:yukari/search-index');
                     setSections(mod.searchIndex);
+                };
+                loadIndex().catch(error => {
+                    indexLoaded = false;
+                    console.error('Failed to load search index:', error);
                 });
             }
 

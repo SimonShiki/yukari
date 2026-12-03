@@ -1,9 +1,8 @@
+import type { ChannelRelease, UpdateAsset } from '../../updates/types.ts';
+
 export const GITHUB_RELEASES_URL = 'https://github.com/SimonShiki/yukari/releases';
 export const GITHUB_LATEST_RELEASE_URL = 'https://github.com/SimonShiki/yukari/releases/latest';
-export const GITHUB_LATEST_API_URL = 'https://api.github.com/repos/SimonShiki/yukari/releases/latest';
 export const CN_GITHUB_PROXY = 'https://gh-proxy.org/';
-export const RELEASE_CACHE_KEY = 'yukari:latest-release';
-export const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const CHINA_TIMEZONES = new Set([
     'Asia/Shanghai',
@@ -24,34 +23,16 @@ export interface DetectedPlatform {
     linuxFormat?: LinuxPackageFormat;
 }
 
-export interface ReleaseAsset {
-    name: string;
-    browser_download_url: string;
-}
-
-export interface LatestRelease {
-    tagName: string;
-    htmlUrl: string;
-    assets: ReleaseAsset[];
-}
-
 export interface ResolvedDownload {
     url: string;
-    releasesUrl: string;
     version: string | null;
     assetName: string | null;
-    platform: DetectedPlatform;
     accelerated: boolean;
 }
 
 interface NavigatorUAData {
     platform?: string;
     getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string; platform?: string }>;
-}
-
-interface CachedRelease {
-    timestamp: number;
-    release: LatestRelease;
 }
 
 function detectLinuxFormat(userAgent: string): LinuxPackageFormat {
@@ -111,7 +92,7 @@ export function detectMainlandChina(input: { timeZone?: string; languages?: read
     return Boolean(primaryLang && /-cn$/i.test(primaryLang));
 }
 
-export function selectReleaseAsset(assets: readonly ReleaseAsset[], platform: DetectedPlatform): ReleaseAsset | null {
+export function selectReleaseAsset(assets: readonly UpdateAsset[], platform: DetectedPlatform): UpdateAsset | null {
     if (platform.os === 'unsupported') {
         return null;
     }
@@ -154,27 +135,23 @@ export function applyDownloadProxy(url: string, isMainlandChina: boolean): strin
 }
 
 export function resolveDownload(
-    release: LatestRelease | null,
+    release: ChannelRelease | null,
     platform: DetectedPlatform,
     isMainlandChina: boolean
 ): ResolvedDownload {
     const asset = release ? selectReleaseAsset(release.assets, platform) : null;
     if (asset) {
         return {
-            url: applyDownloadProxy(asset.browser_download_url, isMainlandChina),
-            releasesUrl: GITHUB_RELEASES_URL,
+            url: applyDownloadProxy(asset.url, isMainlandChina),
             version: release?.tagName ?? null,
             assetName: asset.name,
-            platform,
             accelerated: isMainlandChina
         };
     }
     return {
         url: release?.htmlUrl ?? GITHUB_LATEST_RELEASE_URL,
-        releasesUrl: GITHUB_RELEASES_URL,
         version: release?.tagName ?? null,
         assetName: null,
-        platform,
         accelerated: false
     };
 }
@@ -211,95 +188,4 @@ export function detectClientMainlandChina(): boolean {
     }
     const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
     return detectMainlandChina({ timeZone, languages });
-}
-
-function parseLatestRelease(data: unknown): LatestRelease | null {
-    if (!data || typeof data !== 'object') {
-        return null;
-    }
-    const record = data as Record<string, unknown>;
-    if (typeof record.tag_name !== 'string' || typeof record.html_url !== 'string' || !Array.isArray(record.assets)) {
-        return null;
-    }
-    const assets: ReleaseAsset[] = [];
-    for (const item of record.assets) {
-        if (!item || typeof item !== 'object') {
-            continue;
-        }
-        const asset = item as Record<string, unknown>;
-        if (typeof asset.name === 'string' && typeof asset.browser_download_url === 'string') {
-            assets.push({ name: asset.name, browser_download_url: asset.browser_download_url });
-        }
-    }
-    return {
-        tagName: record.tag_name,
-        htmlUrl: record.html_url,
-        assets
-    };
-}
-
-function readCachedRelease(): LatestRelease | null {
-    try {
-        const raw = sessionStorage.getItem(RELEASE_CACHE_KEY);
-        if (!raw) {
-            return null;
-        }
-        const parsed = JSON.parse(raw) as Partial<CachedRelease>;
-        if (
-            typeof parsed.timestamp !== 'number' ||
-            Date.now() - parsed.timestamp > RELEASE_CACHE_TTL_MS ||
-            !parsed.release
-        ) {
-            return null;
-        }
-        return parsed.release;
-    } catch {
-        return null;
-    }
-}
-
-function writeCachedRelease(release: LatestRelease): void {
-    try {
-        const payload: CachedRelease = { timestamp: Date.now(), release };
-        sessionStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(payload));
-    } catch {
-        // Ignore storage quota or privacy-mode errors.
-    }
-}
-
-async function fetchReleaseJson(url: string): Promise<LatestRelease | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    try {
-        const response = await fetch(url, {
-            signal: controller.signal,
-            headers: { Accept: 'application/vnd.github+json' }
-        });
-        if (!response.ok) {
-            return null;
-        }
-        const json: unknown = await response.json();
-        return parseLatestRelease(json);
-    } catch {
-        return null;
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-export async function fetchLatestRelease(isMainlandChina: boolean): Promise<LatestRelease | null> {
-    const cached = readCachedRelease();
-    if (cached) {
-        return cached;
-    }
-
-    let release = await fetchReleaseJson(GITHUB_LATEST_API_URL);
-    if (!release && isMainlandChina) {
-        release = await fetchReleaseJson(`${CN_GITHUB_PROXY}${GITHUB_LATEST_API_URL}`);
-    }
-
-    if (release) {
-        writeCachedRelease(release);
-    }
-    return release;
 }

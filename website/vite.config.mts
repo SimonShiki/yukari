@@ -4,6 +4,7 @@ import defaultTheme from '@kobalte/solidbase/default-theme';
 import solid from '@solidjs/vite-plugin';
 import { defineConfig, loadEnv } from 'vite';
 import { yukariSearchPlugin } from './src/search/searchIndexPlugin.ts';
+import { yukariUpdatesPlugin } from './src/updates/updatesPlugin.ts';
 
 const theme = defineTheme({
     componentsPath: import.meta.resolve('./src/solidbase-theme'),
@@ -76,6 +77,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             yukariSearchPlugin(),
+            yukariUpdatesPlugin(),
             solidBase.plugin({
                 title: 'Yukari',
                 description: 'A cross-platform decentralized networking app built on EasyTier',
