@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:signals_flutter/signals_flutter.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   // The theme's platform colors must be known before the first frame paints.
   await initSystemColorSchemes();
   if (Platform.isAndroid) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     await AndroidSystemUi(
       backend: backend,
       backendKind: backendKind,
@@ -86,6 +88,22 @@ class Yukari extends StatelessWidget {
             ...GlobalMaterialLocalizations.delegates,
           ],
           routerConfig: appRouter,
+          builder: (context, child) {
+            final iconBrightness =
+                Theme.of(context).brightness == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: iconBrightness,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness: iconBrightness,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           debugShowCheckedModeBanner: false,
         );
       },
