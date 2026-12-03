@@ -17,20 +17,23 @@ const List<String> windowsRuntimeLibraries = <String>[
 ];
 
 /// Returns the prebuilt library published as [assetName] when it was built from
-/// [fingerprint], downloading it into [cacheDirectory] if needed, or null when
-/// the release publishes no library for those sources.
+/// [fingerprint], downloading it into [cacheDirectory] under [fileName] if
+/// needed, or null when the release publishes no library for those sources.
 ///
 /// [manifestUrl] locates the release; its libraries are expected next to the
 /// manifest. A cached library that still matches the manifest is returned
 /// without a single request.
 Future<Uri?> fetchPrebuiltLibrary({
   required String assetName,
+  required String fileName,
   required String fingerprint,
   required Directory cacheDirectory,
   Uri? manifestUrl,
 }) async {
   final release = manifestUrl ?? nativeVersionManifestUrl;
-  final library = File.fromUri(cacheDirectory.uri.resolve(assetName));
+  final library = File.fromUri(
+    cacheDirectory.uri.resolve('prebuilt/$assetName/$fileName'),
+  );
   if (await isNativeVersionCurrent(library, fingerprint)) return library.uri;
 
   final published = (await fetchNativeVersionManifest(release))[assetName];

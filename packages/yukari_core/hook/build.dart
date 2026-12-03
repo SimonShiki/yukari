@@ -49,6 +49,7 @@ void main(List<String> args) async {
           arch: arch,
           library: libraryName,
         ),
+        fileName: libraryName,
         fingerprint: fingerprint,
         cacheDirectory: Directory.fromUri(input.outputDirectory),
       ),
