@@ -506,8 +506,9 @@ void main() {
       await pumpHome(tester, controller: home);
       await settle(tester);
 
-      final notice =
-          'New service v${service_meta.serviceVersion} available — upgrade recommended. Tap to update.';
+      final notice = lookupAppLocalizations(
+        const Locale('en'),
+      ).homeServiceUpgradeNotice(service_meta.serviceVersion);
       expect(find.text('Running in service mode'), findsOneWidget);
       expect(find.text('Service v$olderVersion'), findsOneWidget);
       expect(find.text(notice), findsOneWidget);
