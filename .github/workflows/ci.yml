@@ -19,7 +19,7 @@ jobs:
     needs: [changes, build-native-libraries]
     # Native libraries are rebuilt before tests when their sources changed.
     # When they did not, the hook uses the published natives release as usual.
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.app == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -90,11 +90,14 @@ jobs:
       # How dorny/paths-filter lists the files of a pull request.
       pull-requests: read
     outputs:
+      app: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.app == 'true' }}
       natives: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.natives == 'true' }}
       module: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.module == 'true' }}
 
     steps:
       - name: Checkout repository
+        # A manual run runs everything, so there is nothing to diff.
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/checkout@v4
 
       - name: Find the changed inputs
@@ -104,11 +107,25 @@ jobs:
         uses: dorny/paths-filter@v4
         with:
           filters: |
+            app:
+              - 'lib/**'
+              - 'test/**'
+              - 'packages/yukari_core/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - 'analysis_options.yaml'
+              - 'l10n.yaml'
+              - 'assets/**'
+              - 'launcher_icons.yaml'
+              - 'linux/**'
+              - '.github/actions/setup-flutter/**'
+              - '.github/workflows/ci.yml'
             natives:
               - 'packages/yukari_core/xmake.lua'
               - 'packages/yukari_core/third_party/**'
               - 'packages/yukari_core/hook/**'
               - 'packages/yukari_core/tool/native_version.dart'
+              - '.github/actions/upload-native-asset/**'
               - '.github/workflows/ci.yml'
             module:
               - 'packages/yukari_core/**'
@@ -116,6 +133,7 @@ jobs:
               - 'pubspec.lock'
               - 'tool/service_module/**'
               - 'tool/pack_service_module.sh'
+              - '.github/actions/setup-flutter/**'
               - '.github/workflows/ci.yml'
 
   build-native-libraries:
@@ -223,8 +241,8 @@ jobs:
           if-no-files-found: error
 
   publish-native-libraries:
-    needs: build-native-libraries
-    if: github.ref == 'refs/heads/trunk'
+    needs: [changes, build-native-libraries]
+    if: ${{ success() && github.ref == 'refs/heads/trunk' && needs.changes.outputs.natives == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
