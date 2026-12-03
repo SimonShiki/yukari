@@ -1549,6 +1549,7 @@
     }
   },
   "aboutSourceCode": "Source code",
+  "aboutWebsite": "Official website",
   "aboutLicenses": "View licenses",
   "aboutOpenFailed": "Could not open the link: {error}",
   "@aboutOpenFailed": {

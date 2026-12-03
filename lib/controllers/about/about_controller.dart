@@ -29,6 +29,9 @@ class AboutController {
     'https://github.com/SimonShiki/yukari',
   );
 
+  /// Yukari's official website.
+  static final Uri website = Uri.parse('https://yukari.simonshiki.top');
+
   /// The installed app version, or null while it is unknown or unavailable.
   final version = signal<String?>(null);
 
@@ -51,10 +54,15 @@ class AboutController {
   }
 
   /// Opens [repository], reporting a failure instead of throwing into the UI.
-  Future<void> openSourceCode() async {
+  Future<void> openSourceCode() => _openUrl(repository);
+
+  /// Opens [website], reporting a failure instead of throwing into the UI.
+  Future<void> openWebsite() => _openUrl(website);
+
+  Future<void> _openUrl(Uri url) async {
     try {
-      if (await _launch(repository)) return;
-      _fail(repository.toString());
+      if (await _launch(url)) return;
+      _fail(url.toString());
     } catch (error) {
       _fail('$error');
     }

@@ -82,6 +82,11 @@ class _AboutPageState extends State<AboutPage> {
                   LinkList(
                     entries: [
                       LinkListEntry(
+                        icon: const Icon(Icons.language_rounded),
+                        label: l10n.aboutWebsite,
+                        onTap: _controller.openWebsite,
+                      ),
+                      LinkListEntry(
                         // GitHub's mark is not in the Material icon font; the
                         // source-code icon names the link just as clearly.
                         icon: const Icon(Icons.code_rounded),

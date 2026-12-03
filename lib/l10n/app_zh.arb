@@ -602,6 +602,7 @@
   "aboutTitle": "关于",
   "aboutVersion": "版本 {version}",
   "aboutSourceCode": "源代码",
+  "aboutWebsite": "官方网站",
   "aboutLicenses": "查看许可证",
   "aboutOpenFailed": "无法打开链接：{error}",
   "settingsLanguageDescription": "应用显示的语言",
