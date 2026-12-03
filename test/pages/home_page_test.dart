@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
+import 'package:yukari_core/backend/service_version.dart' as service_meta;
 import 'package:yukari/controllers/home/home_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
+import 'package:yukari/signals/backend.dart' as backend_signals;
 import 'package:yukari_core/models/backend.dart';
 import 'package:yukari_core/models/peer.dart';
 import 'package:yukari/pages/home/home_page.dart';
+import 'package:yukari/widgets/card_surface/card_surface.dart';
 import 'package:yukari/widgets/link_list/link_list.dart';
 import 'package:yukari/pages/home/widgets/dashboard_card.dart';
 import 'package:yukari/pages/home/widgets/dashboard_skeleton.dart';
@@ -48,10 +51,17 @@ class _UnreachableBackend extends _HomeBackend {
   ReadonlySignal<BackendStatus> get status => _status;
 }
 
+/// A [_HomeBackend] running in service mode.
+class _ServiceHomeBackend extends _HomeBackend {
+  @override
+  BackendKind get kind => BackendKind.service;
+}
+
 void main() {
   HomeController controller({
     required FakeBackend backend,
     Future<NatProbe> Function()? probe,
+    Future<int?> Function()? probeServiceVersion,
   }) => HomeController(
     backend: backend,
     probe:
@@ -60,7 +70,7 @@ void main() {
           publicAddress: '203.0.113.7',
           natType: NatType.portRestricted,
         ),
-    probeServiceVersion: () async => null,
+    probeServiceVersion: probeServiceVersion ?? () async => null,
   );
 
   /// Pumps the page behind a router, as the app's shell routes it.
@@ -481,6 +491,73 @@ void main() {
     expect(tester.widget<Text>(find.text('1 of 2 running')), same(networks));
     home.dispose();
   });
+
+  testWidgets(
+    'makes the version banner clickable to upgrade in outdated service mode',
+    (tester) async {
+      backend_signals.focusServiceSection.value = false;
+      addTearDown(() => backend_signals.focusServiceSection.value = false);
+      final olderVersion = service_meta.serviceVersion - 1;
+      final home = controller(
+        backend: _ServiceHomeBackend(),
+        probeServiceVersion: () async => olderVersion,
+      );
+      await tester.runAsync(seedNetworks);
+      await pumpHome(tester, controller: home);
+      await settle(tester);
+
+      final notice =
+          'New service v${service_meta.serviceVersion} available — upgrade recommended. Tap to update.';
+      expect(find.text('Running in service mode'), findsOneWidget);
+      expect(find.text('Service v$olderVersion'), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
+      expect(find.byIcon(Icons.upgrade_rounded), findsOneWidget);
+
+      final bannerCard = tester.widget<CardSurface>(find.byType(CardSurface).first);
+      expect(bannerCard.onTap, isNotNull);
+
+      await tester.tap(find.text(notice));
+      await settle(tester);
+
+      expect(find.text('settings route'), findsOneWidget);
+      expect(backend_signals.focusServiceSection.value, isTrue);
+      home.dispose();
+    },
+  );
+
+  testWidgets(
+    'keeps the version banner non-clickable when service is up to date or in app mode',
+    (tester) async {
+      final upToDateServiceHome = controller(
+        backend: _ServiceHomeBackend(),
+        probeServiceVersion: () async => service_meta.serviceVersion,
+      );
+      await tester.runAsync(seedNetworks);
+      await pumpHome(tester, controller: upToDateServiceHome);
+      await settle(tester);
+
+      expect(
+        tester.widget<CardSurface>(find.byType(CardSurface).first).onTap,
+        isNull,
+      );
+      expect(find.byIcon(Icons.upgrade_rounded), findsNothing);
+      upToDateServiceHome.dispose();
+
+      final appHome = controller(
+        backend: _HomeBackend(),
+        probeServiceVersion: () async => service_meta.serviceVersion - 1,
+      );
+      await pumpHome(tester, controller: appHome);
+      await settle(tester);
+
+      expect(
+        tester.widget<CardSurface>(find.byType(CardSurface).first).onTap,
+        isNull,
+      );
+      expect(find.byIcon(Icons.upgrade_rounded), findsNothing);
+      appHome.dispose();
+    },
+  );
 }
 
 /// A stand-in for the page another route shows.

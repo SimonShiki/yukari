@@ -16,6 +16,7 @@ extension HomeActions on HomeController {
     _effect = effect(() {
       networks.value;
       status.value;
+      backendKind.value;
       untracked(() {
         refresh();
         checkServiceVersion();
@@ -83,6 +84,9 @@ extension HomeActions on HomeController {
     }
     if (!_disposed) serviceVersion.value = version;
   }
+
+  /// Marks that Settings should focus the background service section.
+  void requestServiceUpgrade() => active.focusServiceSection.value = true;
 
   /// Releases the effect, the timer and every signal this controller created.
   void dispose() {

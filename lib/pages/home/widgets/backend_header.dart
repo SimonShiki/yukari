@@ -10,7 +10,7 @@ import '../../../widgets/card_surface/card_surface.dart';
 import 'package:yukari_core/models/backend.dart';
 
 /// The backend banner: where networks run, whether it is reachable, its
-/// versions, and — only while it is unreachable — the way to Settings.
+/// versions, and — while unreachable or upgradable — the way to Settings.
 class BackendHeader extends StatelessWidget {
   const BackendHeader({super.key, required this.controller});
 
@@ -23,7 +23,12 @@ class BackendHeader extends StatelessWidget {
         final theme = Theme.of(context);
         final l10n = context.l10n;
         final status = controller.status.value;
-        final colors = _colors(status, theme.colorScheme);
+        final upgradable = controller.serviceUpgradable.value;
+        final colors = _colors(
+          status,
+          theme.colorScheme,
+          upgradable: upgradable,
+        );
         final kind = controller.backendKind.value;
         final easyTier = controller.easyTierVersion.value;
         final service = controller.serviceVersion.value;
@@ -34,6 +39,12 @@ class BackendHeader extends StatelessWidget {
 
         return CardSurface(
           color: colors.container,
+          onTap: upgradable
+              ? () {
+                  controller.requestServiceUpgrade();
+                  context.go('/settings');
+                }
+              : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -50,7 +61,9 @@ class BackendHeader extends StatelessWidget {
                           height: 48,
                           color: colors.accent,
                           child: Icon(
-                            kind == BackendKind.ffi
+                            upgradable
+                                ? Icons.upgrade_rounded
+                                : kind == BackendKind.ffi
                                 ? Icons.apps_rounded
                                 : Icons.dns_rounded,
                             color: colors.onAccent,
@@ -89,6 +102,15 @@ class BackendHeader extends StatelessWidget {
                             color: colors.onContainer,
                           ),
                         ),
+                      if (upgradable)
+                        Text(
+                          l10n.homeServiceUpgradeNotice(
+                            controller.latestServiceVersion,
+                          ),
+                          style: theme.emphasizedTextTheme.bodySmall?.copyWith(
+                            color: colors.onContainer,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -96,7 +118,9 @@ class BackendHeader extends StatelessWidget {
                   TextButton(
                     onPressed: () => context.go('/settings'),
                     child: Text(l10n.navSettings),
-                  ),
+                  )
+                else if (upgradable)
+                  Icon(Icons.chevron_right_rounded, color: colors.onContainer),
               ],
             ),
           ),
@@ -114,8 +138,21 @@ String _badge(AppLocalizations l10n, BackendStatus status) => switch (status) {
 
 ({Color container, Color onContainer, Color accent, Color onAccent}) _colors(
   BackendStatus status,
-  ColorScheme scheme,
-) => switch (status) {
+  ColorScheme scheme, {
+  bool upgradable = false,
+}) => switch (status) {
+  BackendStatus.unavailable => (
+    container: scheme.errorContainer,
+    onContainer: scheme.onErrorContainer,
+    accent: scheme.error,
+    onAccent: scheme.onError,
+  ),
+  BackendStatus.ready || BackendStatus.connecting when upgradable => (
+    container: scheme.tertiaryContainer,
+    onContainer: scheme.onTertiaryContainer,
+    accent: scheme.tertiary,
+    onAccent: scheme.onTertiary,
+  ),
   BackendStatus.ready => (
     container: scheme.primaryContainer,
     onContainer: scheme.onPrimaryContainer,
@@ -127,11 +164,5 @@ String _badge(AppLocalizations l10n, BackendStatus status) => switch (status) {
     onContainer: scheme.onSecondaryContainer,
     accent: scheme.secondary,
     onAccent: scheme.onSecondary,
-  ),
-  BackendStatus.unavailable => (
-    container: scheme.errorContainer,
-    onContainer: scheme.onErrorContainer,
-    accent: scheme.error,
-    onAccent: scheme.onError,
   ),
 };

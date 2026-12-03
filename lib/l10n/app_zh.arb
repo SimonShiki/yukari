@@ -280,6 +280,7 @@
   "homeConnecting": "连接中",
   "homeUnreachable": "无法连接",
   "homeServiceVersion": "服务 v{version}",
+  "homeServiceUpgradeNotice": "服务 v{version} 可用。点击进行更新。",
   "homeTraffic": "流量",
   "homeNoTraffic": "暂无流量",
   "homeNoRunningNetwork": "没有正在运行的网络。",

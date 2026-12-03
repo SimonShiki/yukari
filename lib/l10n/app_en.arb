@@ -455,6 +455,14 @@
       }
     }
   },
+  "homeServiceUpgradeNotice": "New service v{version} available. Tap to update.",
+  "@homeServiceUpgradeNotice": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "homeTraffic": "Traffic",
   "homeNoTraffic": "No traffic",
   "homeNoRunningNetwork": "No network is running.",

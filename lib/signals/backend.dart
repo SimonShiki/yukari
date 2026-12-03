@@ -39,6 +39,9 @@ final Computed<BackendStatus> backendStatus = computed(
   () => _backend.value.status.value,
 );
 
+/// Asks Settings to scroll the background service section into view on arrival.
+final Signal<bool> focusServiceSection = signal(false);
+
 /// Controls the background service, which [BackendKind.service] talks to.
 late final ServiceControl serviceControl;
 

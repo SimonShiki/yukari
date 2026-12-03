@@ -5,6 +5,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../controllers/settings/backend_settings_controller.dart';
 import '../../l10n/l10n.dart';
+import '../../signals/backend.dart' as backend_signals;
 import '../../widgets/form_section/section_list.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/app_proxy_restart_bar.dart';
@@ -25,8 +26,10 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  final GlobalKey _serviceSectionKey = GlobalKey();
   late final BackendSettingsController _controller =
       widget.controller ?? _createController();
+  late final EffectCleanup _focusServiceEffect;
 
   BackendSettingsController _createController() => BackendSettingsController(
     showMessage: (message) => showAppSnackBar(context, message),
@@ -37,11 +40,36 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
+    var initializing = true;
+    _focusServiceEffect = effect(() {
+      if (!backend_signals.focusServiceSection.value) return;
+      if (!initializing) unawaited(_controller.refresh());
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          backend_signals.focusServiceSection.value = false;
+          _scrollToService();
+        })
+        ..ensureVisualUpdate();
+    });
+    initializing = false;
     unawaited(_controller.refresh());
+  }
+
+  void _scrollToService() {
+    if (!mounted) return;
+    final target = _serviceSectionKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: Durations.medium2,
+      curve: Easing.emphasizedDecelerate,
+      alignment: 0.1,
+    );
   }
 
   @override
   void dispose() {
+    _focusServiceEffect();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -53,7 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
         child: SectionList(
           children: [
             BackendModeSection(controller: _controller),
-            ServiceSection(controller: _controller),
+            ServiceSection(key: _serviceSectionKey, controller: _controller),
             NetworksSection(controller: _controller),
             InterfaceSection(controller: _controller),
             BehaviorSection(controller: _controller),

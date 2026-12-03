@@ -16,6 +16,7 @@ import 'package:yukari/controllers/settings/backend_settings_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari/pages/settings/settings_page.dart';
+import 'package:yukari/pages/settings/widgets/service_section.dart';
 import 'package:yukari/pages/settings/widgets/switch_backend_dialog.dart';
 import 'package:yukari/signals/app_proxy.dart';
 import 'package:yukari/signals/backend.dart' as backend_signals;
@@ -650,5 +651,28 @@ void main() {
 
     expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
     expect(savedAppProxyConfig.value.mode, AppProxyMode.deny);
+  });
+
+  testWidgets('scrolls to service section when focusServiceSection is set', (
+    tester,
+  ) async {
+    backend_signals.focusServiceSection.value = true;
+    addTearDown(() => backend_signals.focusServiceSection.value = false);
+
+    await pump(tester, ServiceState.running, version: serviceVersion - 1);
+    await tester.pumpAndSettle();
+
+    expect(backend_signals.focusServiceSection.value, isFalse);
+    expect(find.text('Update available'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Update'), findsOneWidget);
+
+    // Scroll down to the bottom, then request focus again.
+    await tester.ensureVisible(find.text('Page swipe and animation'));
+    await tester.pumpAndSettle();
+    backend_signals.focusServiceSection.value = true;
+    await tester.pumpAndSettle();
+
+    expect(backend_signals.focusServiceSection.value, isFalse);
+    expect(tester.getRect(find.byType(ServiceSection)).top, greaterThanOrEqualTo(0));
   });
 }

@@ -8,6 +8,7 @@ import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/backend/ipc/ipc_client.dart';
 
 import 'package:yukari_core/backend/ipc/ipc_endpoint.dart';
+import 'package:yukari_core/backend/service_version.dart' as service_meta;
 import 'package:yukari_core/models/models.dart';
 
 import '../../signals/backend.dart' as active;
@@ -74,6 +75,19 @@ class HomeController with SignalScope {
   late final Signal<int?> serviceVersion = own<int?>(null);
   late final Computed<bool> showSettings = derive(
     () => status.value == BackendStatus.unavailable,
+  );
+
+  /// The service version bundled with this build of the app.
+  int get latestServiceVersion => service_meta.serviceVersion;
+
+  /// Whether the active service backend runs an older version than this app
+  /// ships, so it can and should be upgraded in Settings.
+  late final Computed<bool> serviceUpgradable = derive(
+    () =>
+        backendKind.value == BackendKind.service &&
+        status.value != BackendStatus.unavailable &&
+        (serviceVersion.value ?? service_meta.serviceVersion) <
+            service_meta.serviceVersion,
   );
   late final Computed<String?> easyTierVersion = derive(() {
     for (final instance in _running.value) {

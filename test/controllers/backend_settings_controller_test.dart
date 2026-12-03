@@ -191,6 +191,7 @@ void main() {
         return 7;
       },
     );
+    addTearDown(controller.dispose);
 
     final refreshing = controller.refresh();
     await entered.future;

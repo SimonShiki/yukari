@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:signals/signals.dart';
 import 'package:yukari/controllers/home/home_controller.dart';
+import 'package:yukari/signals/backend.dart' as backend_signals;
+import 'package:yukari_core/backend/service_version.dart' as service_meta;
+import 'package:yukari_core/models/backend.dart';
 import 'package:yukari_core/models/instance.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/peer.dart';
@@ -336,6 +340,67 @@ void main() {
       expect(home.serviceVersion.peek(), isNull);
     },
   );
+
+  test(
+    'serviceUpgradable is true only in reachable service mode with older version',
+    () async {
+      var version = service_meta.serviceVersion - 1;
+      final ffiHome = controller(
+        backend: FakeBackend(),
+        service: () async => version,
+      );
+      await ffiHome.checkServiceVersion();
+      expect(
+        ffiHome.serviceUpgradable.value,
+        isFalse,
+        reason: 'app mode must not offer a service upgrade',
+      );
+
+      final serviceBackend = _StatusBackend(
+        kind: BackendKind.service,
+        status: BackendStatus.ready,
+      );
+      final serviceHome = controller(
+        backend: serviceBackend,
+        service: () async => version,
+      );
+      await serviceHome.checkServiceVersion();
+      expect(serviceHome.serviceUpgradable.value, isTrue);
+
+      serviceBackend.statusSignal.value = BackendStatus.unavailable;
+      expect(serviceHome.serviceUpgradable.value, isFalse);
+
+      serviceBackend.statusSignal.value = BackendStatus.ready;
+      expect(serviceHome.serviceUpgradable.value, isTrue);
+
+      version = service_meta.serviceVersion;
+      await serviceHome.checkServiceVersion();
+      expect(serviceHome.serviceUpgradable.value, isFalse);
+    },
+  );
+
+  test('requestServiceUpgrade sets focusServiceSection', () {
+    backend_signals.focusServiceSection.value = false;
+    addTearDown(() => backend_signals.focusServiceSection.value = false);
+    final home = controller(backend: FakeBackend());
+
+    home.requestServiceUpgrade();
+
+    expect(backend_signals.focusServiceSection.value, isTrue);
+  });
+}
+
+class _StatusBackend extends FakeBackend {
+  _StatusBackend({required this.kind, required BackendStatus status})
+    : statusSignal = signal(status);
+
+  @override
+  final BackendKind kind;
+
+  final Signal<BackendStatus> statusSignal;
+
+  @override
+  ReadonlySignal<BackendStatus> get status => statusSignal;
 }
 
 /// A backend that answers one queued collection per refresh.
