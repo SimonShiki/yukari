@@ -4,7 +4,7 @@ import solid from '@solidjs/vite-plugin';
 import { defineConfig, loadEnv } from 'vite';
 import { yukariSearchPlugin } from './src/search/searchIndexPlugin.ts';
 import { yukariUpdatesPlugin } from './src/updates/updatesPlugin.ts';
-import { createGuideSidebar } from '~/utils/sidebar.ts';
+import { createGuideSidebar } from './src/utils/sidebar.ts';
 
 const theme = defineTheme({
     componentsPath: import.meta.resolve('./src/solidbase-theme'),
