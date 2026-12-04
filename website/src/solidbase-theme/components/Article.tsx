@@ -45,11 +45,16 @@ export default function Article(props: ParentProps) {
         typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     createEffect(
-        () => normalizePath(location.pathname, base),
-        (nextPath, prevPath) => {
+        () => ({
+            path: normalizePath(location.pathname, base),
+            sidebarPaths: flattenSidebarLinks(sidebar(), base).map(path =>
+                normalizePath(locale.applyPathPrefix(path), base)
+            )
+        }),
+        (next, prev) => {
             const nextDepth = readHistoryDepth();
 
-            if (prevPath === undefined || prevPath === nextPath) {
+            if (!prev || prev.path === next.path) {
                 prevDepth = nextDepth;
                 return;
             }
@@ -65,11 +70,9 @@ export default function Article(props: ParentProps) {
             }
 
             const direction = resolvePageDirection({
-                fromPath: prevPath,
-                toPath: nextPath,
-                sidebarPaths: flattenSidebarLinks(sidebar(), base).map(path =>
-                    normalizePath(locale.applyPathPrefix(path), base)
-                ),
+                fromPath: prev.path,
+                toPath: next.path,
+                sidebarPaths: next.sidebarPaths,
                 fromDepth,
                 toDepth: nextDepth
             });

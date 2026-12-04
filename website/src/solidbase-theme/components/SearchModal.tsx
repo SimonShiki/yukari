@@ -37,7 +37,7 @@ export default function SearchModal(props: SearchModalProps) {
     const navigate = useNavigate();
 
     const [query, setQuery] = createSignal('');
-    const [activeIndex, setActiveIndex] = createSignal(0);
+    const [rawActiveIndex, setActiveIndex] = createSignal(0);
     const [sections, setSections] = createSignal<SearchDocumentSection[]>([]);
     let dialogRef: HTMLDialogElement | undefined;
     let inputRef: HTMLInputElement | undefined;
@@ -79,6 +79,8 @@ export default function SearchModal(props: SearchModalProps) {
         return searchSections(sections(), trimmed, currentLocale());
     });
 
+    const activeIndex = createMemo(() => Math.max(0, Math.min(rawActiveIndex(), hits().length - 1)));
+
     createEffect(
         () => props.open,
         open => {
@@ -114,15 +116,6 @@ export default function SearchModal(props: SearchModalProps) {
                 inputRef?.focus();
                 inputRef?.select();
             });
-        }
-    );
-
-    createEffect(
-        () => hits().length,
-        length => {
-            if (activeIndex() >= length) {
-                setActiveIndex(Math.max(0, length - 1));
-            }
         }
     );
 
