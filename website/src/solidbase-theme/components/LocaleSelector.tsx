@@ -20,6 +20,7 @@ export default function LocaleSelector() {
 
     const handleSelect = (option: ResolvedLocale<DefaultThemeConfig>) => {
         if (!isSelected(option)) {
+            document.cookie = `yukari-locale=${option.code}; Path=/; Max-Age=31536000; SameSite=Lax`;
             locale.setLocale(option);
         }
         setOpen(false);
