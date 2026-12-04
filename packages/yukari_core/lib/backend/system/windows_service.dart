@@ -30,7 +30,7 @@ final class WindowsService extends SystemService {
   /// Where the copy the service runs from lives.
   final String root;
 
-  static String get defaultRoot => p.join(_programFiles, 'Yukari', 'service');
+  static String get defaultRoot => p.join(_programFiles, 'YukariService');
 
   /// Where the running service keeps its endpoint and log, beside the copy
   /// so reinstalling leaves them be.
