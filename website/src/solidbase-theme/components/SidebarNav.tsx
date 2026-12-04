@@ -2,7 +2,7 @@ import { useLocale, type SidebarItem } from '@kobalte/solidbase/client';
 import { type DefaultThemeSidebarItemOptions } from '@kobalte/solidbase/default-theme/sidebar.js';
 import { useLinkState } from '@solidjs/router';
 import { For, Match, Switch } from 'solid-js';
-import { Dynamic } from '@solidjs/web';
+import { dynamic } from '@solidjs/web';
 import IconArrowDownLine from '~icons/ri/arrow-down-s-line';
 import { resolveAppHref } from '../utils/href';
 import Ripple from './Ripple';
@@ -23,6 +23,7 @@ export function SidebarNavList(props: {
     onNavigate?: () => void;
 }) {
     const locale = useLocale();
+    const Heading = dynamic(() => `h${(props.depth ?? 0) + 2}`);
 
     return (
         <For each={props.items}>
@@ -61,7 +62,7 @@ export function SidebarNavList(props: {
                             <li>
                                 <details class={props.classes.section} open={!section().collapsed}>
                                     <summary class={props.classes.sectionTrigger}>
-                                        <Dynamic component={`h${(props.depth ?? 0) + 2}`}>{section().title}</Dynamic>
+                                        <Heading>{section().title}</Heading>
                                         <IconArrowDownLine aria-hidden="true" />
                                     </summary>
 
