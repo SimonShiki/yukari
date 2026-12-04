@@ -28,106 +28,61 @@ export default function MobileNavDrawer(props: MobileNavDrawerProps) {
     const homeHref = () => resolveAppHref(getLocaleLink(locale.currentLocale()));
 
     let dialogRef: HTMLDialogElement | undefined;
-    let scrollerRef: HTMLDivElement | undefined;
     let sheetRef: HTMLElement | undefined;
-    let hasOpened = false;
 
-    const prefersReducedMotion = () =>
-        typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const openDrawer = async () => {
+    const openDrawer = () => {
         const dialog = dialogRef;
-        const scroller = scrollerRef;
-        const sheet = sheetRef;
-        if (!dialog || !scroller || !sheet) {
+        if (!dialog) {
             return;
         }
-        hasOpened = false;
+        dialog.removeAttribute('data-closing');
         if (!dialog.open) {
             dialog.showModal();
         }
-        scroller.style.scrollSnapType = 'none';
-        if (!CSS.supports('scroll-initial-target', 'nearest') || scroller.scrollLeft < sheet.offsetWidth * 0.5) {
-            scroller.scrollTo({ left: sheet.offsetWidth, behavior: 'instant' });
-            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-        }
-        scroller.scrollTo({ left: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     };
 
     const closeDrawer = () => {
-        const scroller = scrollerRef;
-        const sheet = sheetRef;
-        if (!dialogRef?.open || !scroller || !sheet) {
+        const dialog = dialogRef;
+        if (!dialog?.open) {
             props.onOpenChange(false);
             return;
         }
-        scroller.style.scrollSnapType = 'none';
-        scroller.scrollTo({ left: sheet.offsetWidth, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-    };
-
-    onSettled(() => {
-        const dialog = dialogRef;
-        const scroller = scrollerRef;
-        const sheet = sheetRef;
-        if (!dialog || !scroller || !sheet) {
+        if (dialog.hasAttribute('data-closing')) {
             return;
         }
-
-        const cleanups: (() => void)[] = [];
-
-        if (!CSS.supports('animation-timeline: scroll()')) {
-            const onScroll = () => {
-                if (sheet.offsetWidth > 0) {
-                    const ratio = Math.max(0, Math.min(1, 1 - scroller.scrollLeft / sheet.offsetWidth));
-                    dialog.style.setProperty('--drawer-backdrop', String(ratio));
-                }
-            };
-            scroller.addEventListener('scroll', onScroll, { passive: true });
-            cleanups.push(() => scroller.removeEventListener('scroll', onScroll));
-        }
-
-        const onScrollEnd = () => {
-            scroller.style.scrollSnapType = '';
-        };
-        scroller.addEventListener('scrollend', onScrollEnd, { passive: true });
-        cleanups.push(() => scroller.removeEventListener('scrollend', onScrollEnd));
-
-        const visibleThreshold = 1 / Math.max(window.innerWidth, 1);
-        const observer = new IntersectionObserver(
-            entries => {
-                const entry = entries.at(-1);
-                if (!entry) {
-                    return;
-                }
-                if (entry.intersectionRatio >= visibleThreshold) {
-                    hasOpened = true;
-                } else if (hasOpened && dialog.open) {
-                    dialog.close();
-                }
-            },
-            { root: dialog, threshold: [visibleThreshold, 1] }
-        );
-        observer.observe(sheet);
-        cleanups.push(() => {
-            observer.disconnect();
+        dialog.setAttribute('data-closing', '');
+        const animations = dialog.getAnimations({ subtree: true });
+        const finishClose = () => {
+            if (!dialog.hasAttribute('data-closing')) {
+                return;
+            }
+            dialog.removeAttribute('data-closing');
             if (dialog.open) {
                 dialog.close();
             }
-        });
-
-        return () => {
-            for (const cleanup of cleanups) {
-                cleanup();
-            }
         };
+        if (animations.length === 0) {
+            finishClose();
+            return;
+        }
+        void Promise.race([
+            Promise.allSettled(animations.map(a => a.finished)),
+            new Promise<void>(resolve => setTimeout(resolve, 300))
+        ]).then(finishClose);
+    };
+
+    onSettled(() => () => {
+        if (dialogRef?.open) {
+            dialogRef.close();
+        }
     });
 
     createEffect(
         () => props.open,
         isOpen => {
-            if (isOpen && !dialogRef?.open) {
-                void openDrawer();
-            } else if (!isOpen && dialogRef?.open) {
+            if (isOpen) {
+                openDrawer();
+            } else if (dialogRef?.open) {
                 closeDrawer();
             }
         }
@@ -153,51 +108,46 @@ export default function MobileNavDrawer(props: MobileNavDrawerProps) {
                 }
             }}
             onClose={() => {
-                hasOpened = false;
-                if (scrollerRef) {
-                    scrollerRef.style.scrollSnapType = '';
-                }
+                dialogRef?.removeAttribute('data-closing');
                 props.onOpenChange(false);
             }}
         >
-            <div ref={scrollerRef} class={styles.scroller}>
-                <nav ref={sheetRef} class={styles.sheet} aria-label={strings().header.drawerLabel}>
-                    <div class={styles.sheetHeader}>
-                        <a href={homeHref()} class={styles.brandLink} onClick={closeDrawer}>
-                            <img src={yukariLogoUrl} alt="" class={styles.brandLogo} width={24} height={24} />
-                            <span>{config().title}</span>
-                        </a>
-                        <button
-                            type="button"
-                            class={styles.closeButton}
-                            aria-label={strings().header.closeMenuLabel}
-                            autofocus
-                            onClick={closeDrawer}
-                        >
-                            <Ripple />
-                            <IconCloseLine aria-hidden="true" />
-                        </button>
-                    </div>
+            <nav ref={sheetRef} class={styles.sheet} aria-label={strings().header.drawerLabel}>
+                <div class={styles.sheetHeader}>
+                    <a href={homeHref()} class={styles.brandLink} onClick={closeDrawer}>
+                        <img src={yukariLogoUrl} alt="" class={styles.brandLogo} width={24} height={24} />
+                        <span>{config().title}</span>
+                    </a>
+                    <button
+                        type="button"
+                        class={styles.closeButton}
+                        aria-label={strings().header.closeMenuLabel}
+                        autofocus
+                        onClick={closeDrawer}
+                    >
+                        <Ripple />
+                        <IconCloseLine aria-hidden="true" />
+                    </button>
+                </div>
 
-                    <div class={styles.nav}>
-                        <ProjectSelector />
-                        <ul>
-                            <SidebarNavList
-                                items={props.sidebar.items}
-                                prefix={props.sidebar.prefix}
-                                classes={{
-                                    section: styles.section,
-                                    sectionTrigger: styles.sectionTrigger,
-                                    sectionContent: styles.sectionContent,
-                                    link: styles.drawerLink,
-                                    linkActive: styles.drawerLinkActive
-                                }}
-                                onNavigate={closeDrawer}
-                            />
-                        </ul>
-                    </div>
-                </nav>
-            </div>
+                <div class={styles.nav}>
+                    <ProjectSelector />
+                    <ul>
+                        <SidebarNavList
+                            items={props.sidebar.items}
+                            prefix={props.sidebar.prefix}
+                            classes={{
+                                section: styles.section,
+                                sectionTrigger: styles.sectionTrigger,
+                                sectionContent: styles.sectionContent,
+                                link: styles.drawerLink,
+                                linkActive: styles.drawerLinkActive
+                            }}
+                            onNavigate={closeDrawer}
+                        />
+                    </ul>
+                </div>
+            </nav>
         </dialog>
     );
 }

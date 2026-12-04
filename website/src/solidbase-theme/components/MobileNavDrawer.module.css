@@ -1,6 +1,5 @@
 .drawer {
-    --drawer-width: min(22.5rem, 84dvw, 100dvw - 56px);
-    --drawer-backdrop: 0;
+    --drawer-duration: var(--md-sys-motion-duration-short);
 
     inset: 0;
     width: auto;
@@ -11,70 +10,71 @@
     padding: 0;
     background: transparent;
     border: 0;
-    overflow: visible;
+    overflow: hidden;
+    overscroll-behavior: contain;
 }
 
 .drawer::backdrop {
-    background: var(--md-sys-color-scrim);
-    opacity: calc(var(--drawer-backdrop) * 0.38);
-}
-
-.scroller {
-    position: relative;
-    display: grid;
-    grid-template-columns: var(--drawer-width) 100%;
-    overflow-x: scroll;
-    overscroll-behavior: none;
-    scrollbar-width: none;
-    scroll-snap-type: x mandatory;
-}
-
-.scroller::after {
-    content: '';
-    scroll-snap-align: end;
-    scroll-initial-target: nearest;
-}
-
-@supports (animation-timeline: scroll()) {
-    .drawer {
-        timeline-scope: --drawer-fade;
-        animation: fadeDrawerBackdrop linear both;
-        animation-timeline: --drawer-fade;
-    }
-
-    .scroller {
-        scroll-timeline: --drawer-fade x;
-    }
-
-    @property --drawer-backdrop {
-        syntax: '<number>';
-        inherits: true;
-        initial-value: 0;
-    }
-
-    @keyframes fadeDrawerBackdrop {
-        0% {
-            --drawer-backdrop: 1;
-        }
-        100% {
-            --drawer-backdrop: 0;
-        }
-    }
+    background: color-mix(in oklab, var(--md-sys-color-scrim) 38%, transparent);
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: var(--drawer-duration);
+    transition-timing-function: var(--md-sys-motion-easing-standard);
+    transition-behavior: allow-discrete;
 }
 
 .sheet {
     display: grid;
     grid-template-rows: auto 1fr;
+    width: min(22.5rem, 84dvw, 100dvw - 56px);
     height: 100svh;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    scroll-snap-align: start;
     scrollbar-width: none;
     background: var(--md-sys-color-surface-container-low);
     color: var(--md-sys-color-on-surface);
     border-radius: 0 var(--md-sys-shape-corner-lg) var(--md-sys-shape-corner-lg) 0;
     box-shadow: var(--md-sys-elevation-1);
     padding: 0.75rem;
+    opacity: 0;
+    transition-property: opacity, transform;
+    transition-duration: var(--drawer-duration);
+    transition-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: translateX(-100%);
+    }
+}
+
+.drawer[open]:where(:not([data-closing]))::backdrop {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+.drawer[open]:where(:not([data-closing])) .sheet {
+    opacity: 1;
+    transition-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+
+    @starting-style {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        transform: translateX(0);
+
+        @starting-style {
+            transform: translateX(-100%);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drawer {
+        --drawer-duration: 80ms;
+    }
 }
 
 .sheetHeader {
