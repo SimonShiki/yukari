@@ -8,6 +8,8 @@ export interface ThemeStrings {
         closeNavLabel: string;
         mobileNavLabel: string;
         openMenuLabel: string;
+        closeMenuLabel: string;
+        drawerLabel: string;
         menu: string;
     };
     themeSelector: {
@@ -80,6 +82,8 @@ const EN_STRINGS: ThemeStrings = {
         closeNavLabel: 'Close navigation',
         mobileNavLabel: 'Mobile navigation',
         openMenuLabel: 'Open documentation menu',
+        closeMenuLabel: 'Close documentation menu',
+        drawerLabel: 'Documentation navigation',
         menu: 'Menu'
     },
     themeSelector: {
@@ -152,6 +156,8 @@ const ZH_STRINGS: ThemeStrings = {
         closeNavLabel: '关闭导航栏',
         mobileNavLabel: '移动端导航',
         openMenuLabel: '打开文档目录',
+        closeMenuLabel: '关闭文档目录',
+        drawerLabel: '文档导航',
         menu: '菜单'
     },
     themeSelector: {

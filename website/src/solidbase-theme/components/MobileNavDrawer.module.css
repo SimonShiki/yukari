@@ -1,0 +1,282 @@
+.drawer {
+    --drawer-width: min(22.5rem, 84dvw, 100dvw - 56px);
+    --drawer-backdrop: 0;
+
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+}
+
+.drawer::backdrop {
+    background: var(--md-sys-color-scrim);
+    opacity: calc(var(--drawer-backdrop) * 0.38);
+}
+
+.scroller {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--drawer-width) 100%;
+    overflow-x: scroll;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+}
+
+.scroller::after {
+    content: '';
+    scroll-snap-align: end;
+    scroll-initial-target: nearest;
+}
+
+@supports (animation-timeline: scroll()) {
+    .drawer {
+        timeline-scope: --drawer-fade;
+        animation: fadeDrawerBackdrop linear both;
+        animation-timeline: --drawer-fade;
+    }
+
+    .scroller {
+        scroll-timeline: --drawer-fade x;
+    }
+
+    @property --drawer-backdrop {
+        syntax: '<number>';
+        inherits: true;
+        initial-value: 0;
+    }
+
+    @keyframes fadeDrawerBackdrop {
+        0% {
+            --drawer-backdrop: 1;
+        }
+        100% {
+            --drawer-backdrop: 0;
+        }
+    }
+}
+
+.sheet {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100svh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-snap-align: start;
+    scrollbar-width: none;
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    border-radius: 0 var(--md-sys-shape-corner-lg) var(--md-sys-shape-corner-lg) 0;
+    box-shadow: var(--md-sys-elevation-1);
+    padding: 0.75rem;
+}
+
+.sheetHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+    padding: 0.25rem 0.25rem 0.5rem 0.75rem;
+}
+
+.brandLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    text-decoration: none;
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--sb-font-headings);
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border-radius: var(--md-sys-shape-corner-sm);
+    padding: 0.25rem 0.5rem;
+    margin-left: -0.5rem;
+}
+
+.brandLogo {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.closeButton {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+        color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.closeButton:hover,
+.closeButton:focus-visible {
+    color: var(--md-sys-color-on-surface);
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.closeButton svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    position: relative;
+    z-index: 1;
+}
+
+.nav {
+    width: 100%;
+    padding-bottom: 1rem;
+}
+
+.nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.nav > ul > li + li:has(> .section) {
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+}
+
+.section {
+    interpolate-size: allow-keywords;
+}
+
+.sectionTrigger {
+    list-style: none;
+    background: transparent;
+    border: none;
+    width: 100%;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+    transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.sectionTrigger::-webkit-details-marker {
+    display: none;
+}
+
+.sectionTrigger:hover,
+.sectionTrigger:focus-visible {
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.sectionTrigger h2,
+.sectionTrigger h3,
+.sectionTrigger h4,
+.sectionTrigger h5,
+.sectionTrigger h6 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    letter-spacing: 0.01em;
+}
+
+.sectionTrigger svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.section[open] > .sectionTrigger svg {
+    transform: rotateX(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .section::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: hidden;
+        transition:
+            block-size var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-emphasized),
+            opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+            content-visibility var(--md-sys-motion-duration-medium) allow-discrete;
+    }
+
+    .section[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+    }
+}
+
+.sectionContent {
+    padding-top: 0.125rem;
+}
+
+.drawerLink {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    text-decoration: none;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    transition:
+        color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.drawerLink:hover,
+.drawerLink:focus-visible {
+    color: var(--md-sys-color-on-surface);
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.drawerLinkActive {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-weight: 600;
+}
+
+.drawerLinkActive:hover,
+.drawerLinkActive:focus-visible {
+    background: color-mix(
+        in oklab,
+        var(--md-sys-color-secondary-container) 92%,
+        var(--md-sys-color-on-secondary-container)
+    );
+    color: var(--md-sys-color-on-secondary-container);
+}
+
+.drawerLinkText {
+    position: relative;
+    z-index: 1;
+}

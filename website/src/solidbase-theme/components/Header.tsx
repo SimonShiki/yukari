@@ -24,7 +24,7 @@ function resolveAppHref(path: string): string {
 
 export default function Header() {
     const { ThemeSelector, LocaleSelector } = useDefaultThemeComponents();
-    const { frontmatter, setSidebarOpen, navOpen, setNavOpen } = useDefaultThemeState();
+    const { frontmatter, sidebarOpen, setSidebarOpen, navOpen, setNavOpen } = useDefaultThemeState();
     const config = useRouteConfig();
     const locale = useLocale();
     const strings = useThemeStrings();
@@ -213,6 +213,8 @@ export default function Header() {
                         type="button"
                         class={styles.mobileBarButton}
                         aria-label={strings().header.openMenuLabel}
+                        aria-expanded={sidebarOpen() ? 'true' : 'false'}
+                        aria-controls="mobile-nav-drawer"
                         onClick={() => setSidebarOpen(prev => !prev)}
                     >
                         <Ripple />
