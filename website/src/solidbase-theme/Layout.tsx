@@ -116,7 +116,6 @@ function LayoutShell(props: ParentProps) {
                                                     prefix={active().prefix}
                                                     classes={{
                                                         sectionTrigger: defaultLayoutStyles['section-trigger'],
-                                                        sectionContent: defaultLayoutStyles['section-content'],
                                                         link: defaultLayoutStyles['sidenav-link'],
                                                         linkActive: defaultLayoutStyles.active
                                                     }}

@@ -79,13 +79,60 @@ article :not(pre) > code {
 }
 
 @media screen and (max-width: 1100px) {
-    aside[data-desktop-sidenav] {
+    aside[data-desktop-sidenav],
+    aside[data-desktop-toc] {
         display: none;
     }
 }
 
-aside[data-desktop-sidenav] details[open] > summary svg {
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details {
+    interpolate-size: allow-keywords;
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details > summary {
+    list-style: none;
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details > summary::-webkit-details-marker {
+    display: none;
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details > summary svg {
+    transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details[open] > summary svg {
     transform: rotateX(180deg);
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+}
+
+:is(aside[data-desktop-sidenav], #mobile-nav-drawer) details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :is(aside[data-desktop-sidenav], #mobile-nav-drawer) details::details-content {
+        transition:
+            block-size var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-emphasized),
+            opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+            content-visibility var(--md-sys-motion-duration-medium) allow-discrete;
+    }
+}
+
+aside[data-desktop-sidenav] nav a {
+    position: relative;
+    overflow: hidden;
+}
+
+:is(aside[data-desktop-sidenav] nav a, #mobile-nav-drawer ul a) > span:last-child {
+    position: relative;
+    z-index: 1;
 }
 
 /* Sidebar active link tonal pill */

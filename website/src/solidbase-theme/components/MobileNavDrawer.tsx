@@ -5,9 +5,10 @@ import { useRouteConfig } from '@kobalte/solidbase/default-theme/utils.js';
 import { createEffect, onSettled } from 'solid-js';
 import IconCloseLine from '~icons/ri/close-line';
 import yukariLogoUrl from '../../assets/yukari-logo.svg';
+import { resolveAppHref } from '../utils/href';
 import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
-import { resolveAppHref, SidebarNavList } from './SidebarNav';
+import { SidebarNavList } from './SidebarNav';
 import styles from './MobileNavDrawer.module.css';
 
 interface MobileNavDrawerProps {
@@ -101,10 +102,7 @@ export default function MobileNavDrawer(props: MobileNavDrawerProps) {
                 if (entry.intersectionRatio >= visibleThreshold) {
                     hasOpened = true;
                 } else if (hasOpened && dialog.open) {
-                    hasOpened = false;
-                    scroller.style.scrollSnapType = '';
                     dialog.close();
-                    props.onOpenChange(false);
                 }
             },
             { root: dialog, threshold: [visibleThreshold, 1] }
@@ -156,6 +154,9 @@ export default function MobileNavDrawer(props: MobileNavDrawerProps) {
             }}
             onClose={() => {
                 hasOpened = false;
+                if (scrollerRef) {
+                    scrollerRef.style.scrollSnapType = '';
+                }
                 props.onOpenChange(false);
             }}
         >
@@ -189,10 +190,8 @@ export default function MobileNavDrawer(props: MobileNavDrawerProps) {
                                     sectionTrigger: styles.sectionTrigger,
                                     sectionContent: styles.sectionContent,
                                     link: styles.drawerLink,
-                                    linkActive: styles.drawerLinkActive,
-                                    linkText: styles.drawerLinkText
+                                    linkActive: styles.drawerLinkActive
                                 }}
-                                ripple
                                 onNavigate={closeDrawer}
                             />
                         </ul>

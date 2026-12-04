@@ -9,18 +9,11 @@ import IconMenuLeftLine from '~icons/ri/menu-2-line';
 import IconMenuFill from '~icons/ri/menu-fill';
 import IconSearchLine from '~icons/ri/search-line';
 import yukariLogoUrl from '../../assets/yukari-logo.svg';
+import { resolveAppHref } from '../utils/href';
 import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
 import SearchModal from './SearchModal';
 import styles from './Header.module.css';
-
-function resolveAppHref(path: string): string {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-        return path;
-    }
-    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    return path.startsWith('/') ? `${base}${path}` : path;
-}
 
 export default function Header() {
     const { ThemeSelector, LocaleSelector } = useDefaultThemeComponents();

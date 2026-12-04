@@ -161,12 +161,7 @@
     padding-top: 0.5rem;
 }
 
-.section {
-    interpolate-size: allow-keywords;
-}
-
 .sectionTrigger {
-    list-style: none;
     background: transparent;
     border: none;
     width: 100%;
@@ -179,10 +174,6 @@
     color: var(--md-sys-color-on-surface-variant);
     cursor: pointer;
     transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
-}
-
-.sectionTrigger::-webkit-details-marker {
-    display: none;
 }
 
 .sectionTrigger:hover,
@@ -206,28 +197,6 @@
     width: 1.125rem;
     height: 1.125rem;
     flex-shrink: 0;
-    transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
-}
-
-.section[open] > .sectionTrigger svg {
-    transform: rotateX(180deg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .section::details-content {
-        block-size: 0;
-        opacity: 0;
-        overflow: hidden;
-        transition:
-            block-size var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-emphasized),
-            opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
-            content-visibility var(--md-sys-motion-duration-medium) allow-discrete;
-    }
-
-    .section[open]::details-content {
-        block-size: auto;
-        opacity: 1;
-    }
 }
 
 .sectionContent {
@@ -274,9 +243,4 @@
         var(--md-sys-color-on-secondary-container)
     );
     color: var(--md-sys-color-on-secondary-container);
-}
-
-.drawerLinkText {
-    position: relative;
-    z-index: 1;
 }

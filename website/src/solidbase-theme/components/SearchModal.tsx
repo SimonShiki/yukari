@@ -9,6 +9,7 @@ import IconHashtag from '~icons/ri/hashtag';
 import IconSearchLine from '~icons/ri/search-line';
 import { searchSections, type SearchHit, type TextSegment } from '../../search/queryIndex';
 import type { SearchDocumentSection } from '../../search/types';
+import { resolveAppHref } from '../utils/href';
 import { useThemeStrings } from '../utils/i18n';
 import Ripple from './Ripple';
 import styles from './SearchModal.module.css';
@@ -16,11 +17,6 @@ import styles from './SearchModal.module.css';
 interface SearchModalProps {
     open: boolean;
     onClose: () => void;
-}
-
-function resolveAppHref(path: string): string {
-    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    return path.startsWith('/') ? `${base}${path}` : path;
 }
 
 function HighlightedText(props: { segments: TextSegment[] }) {

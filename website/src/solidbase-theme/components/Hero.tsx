@@ -11,6 +11,7 @@ import {
     type DetectedPlatform,
     type LinuxPackageFormat
 } from '../utils/download';
+import { resolveAppHref } from '../utils/href';
 import { useThemeStrings } from '../utils/i18n';
 import AppShowcase from './AppShowcase';
 import BoundaryHeadline from './BoundaryHeadline';
@@ -46,9 +47,7 @@ function resolveHeroHref(link: string, applyPathPrefix: (path: string) => string
     if (link === '#' || link.startsWith('http://') || link.startsWith('https://')) {
         return link;
     }
-    const prefixed = applyPathPrefix(link);
-    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    return prefixed.startsWith('/') ? `${base}${prefixed}` : prefixed;
+    return resolveAppHref(applyPathPrefix(link));
 }
 
 function formatPlatformMeta(platform: DetectedPlatform): string | null {

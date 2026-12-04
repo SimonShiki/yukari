@@ -5,6 +5,7 @@ import { mobileLayout } from '@kobalte/solidbase/default-theme/globals.js';
 import { useSolidBaseContext, useThemeText } from '@kobalte/solidbase/default-theme/utils.js';
 import { useLocation } from '@solidjs/router';
 import { createEffect, onCleanup, Show, type ParentProps } from 'solid-js';
+import { resolveAppHref } from '../utils/href';
 import { useThemeStrings } from '../utils/i18n';
 import {
     flattenSidebarLinks,
@@ -23,14 +24,6 @@ function readHistoryDepth(): number | null {
     }
     const state = window.history.state as { _depth?: unknown } | null;
     return typeof state?._depth === 'number' && Number.isFinite(state._depth) ? state._depth : null;
-}
-
-function resolveAppHref(path: string, base: string): string {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-        return path;
-    }
-    const cleanBase = base.replace(/\/$/, '');
-    return path.startsWith('/') ? `${cleanBase}${path}` : path;
 }
 
 export default function Article(props: ParentProps) {
@@ -110,31 +103,17 @@ export default function Article(props: ParentProps) {
     const customLink = (r: unknown) =>
         typeof r === 'object' && r !== null && 'link' in r && typeof r.link === 'string' ? r.link : undefined;
 
-    const prevEntry = () => {
-        const fm = frontmatter()?.prev;
+    const resolveAdjacentEntry = (fm: unknown, fallback?: { link: string; title: string }) => {
         if (fm === false) {
             return undefined;
         }
-        const link = customLink(fm) ?? prevNext().prev?.link;
-        const title = customTitle(fm) ?? prevNext().prev?.title;
-        if (!link || !title) {
-            return undefined;
-        }
-        return { title, href: resolveAppHref(locale.applyPathPrefix(link), base) };
+        const link = customLink(fm) ?? fallback?.link;
+        const title = customTitle(fm) ?? fallback?.title;
+        return link && title ? { title, href: resolveAppHref(locale.applyPathPrefix(link)) } : undefined;
     };
 
-    const nextEntry = () => {
-        const fm = frontmatter()?.next;
-        if (fm === false) {
-            return undefined;
-        }
-        const link = customLink(fm) ?? prevNext().next?.link;
-        const title = customTitle(fm) ?? prevNext().next?.title;
-        if (!link || !title) {
-            return undefined;
-        }
-        return { title, href: resolveAppHref(locale.applyPathPrefix(link), base) };
-    };
+    const prevEntry = () => resolveAdjacentEntry(frontmatter()?.prev, prevNext().prev);
+    const nextEntry = () => resolveAdjacentEntry(frontmatter()?.next, prevNext().next);
 
     return (
         <div ref={hostEl} class={styles.host}>
@@ -188,7 +167,7 @@ export default function Article(props: ParentProps) {
                 </div>
 
                 <Show when={!mobileLayout() && (frontmatter()?.toc ?? frontmatter()?.layout !== 'home')}>
-                    <aside class={defaultStyles.aside}>
+                    <aside class={defaultStyles.aside} data-desktop-toc="">
                         <TableOfContents />
                     </aside>
                 </Show>

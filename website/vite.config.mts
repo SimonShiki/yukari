@@ -13,10 +13,9 @@ const theme = defineTheme({
 
 const solidBase = createSolidBase(theme);
 
-
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', 'SITE_URL');
-    const siteUrl = env.SITE_URL?.trim() || '/';
+    const siteUrl = env.SITE_URL?.trim();
 
     return {
         plugins: [
