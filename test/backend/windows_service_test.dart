@@ -19,9 +19,7 @@ void main() {
   Future<void> bundleApp({
     String library = 'windows-x64-easytier_ffi.dll',
   }) async {
-    final serviceDir = await Directory(
-      p.join(app.path, 'service'),
-    ).create();
+    final serviceDir = await Directory(p.join(app.path, 'service')).create();
     final bin = await Directory(p.join(serviceDir.path, 'bin')).create();
     await File(p.join(bin.path, 'yukari_service.exe')).writeAsString('service');
     final lib = await Directory(p.join(serviceDir.path, 'lib')).create();
@@ -44,10 +42,7 @@ void main() {
     final programFiles =
         Platform.environment['ProgramFiles'] ?? r'C:\Program Files';
 
-    expect(
-      WindowsService.defaultRoot,
-      p.join(programFiles, 'Yukari', 'service'),
-    );
+    expect(WindowsService.defaultRoot, p.join(programFiles, 'YukariService'));
   });
 
   test('runs the service from a copy of the app bundle', () async {
