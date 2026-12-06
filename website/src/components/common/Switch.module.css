@@ -1,0 +1,136 @@
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: var(--md-switch-padding-y, 0.875rem) var(--md-switch-padding-x, 1rem);
+    background: var(--md-switch-surface, transparent);
+    border-radius: var(--md-switch-radius, 0px);
+    min-height: 3.5rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.row:hover:not(.rowDisabled) {
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 4%, transparent);
+}
+
+.rowDisabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+}
+
+.leading {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.leadingCentered {
+    align-items: center;
+}
+
+.leadingCentered .icon {
+    margin-top: 0;
+}
+
+.icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--md-sys-color-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: block;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    min-width: 0;
+}
+
+.title {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--md-sys-color-on-surface);
+}
+
+.subtitle {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.switchInput {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 3.25rem;
+    height: 2rem;
+    margin: 0;
+    border-radius: var(--md-sys-shape-corner-full);
+    border: 2px solid var(--md-sys-color-outline);
+    background: var(--md-sys-color-surface-container-highest);
+    cursor: pointer;
+    transition:
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.switchInput::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0.375rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-outline);
+    transform: translateY(-50%);
+    transition:
+        transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-emphasized),
+        width var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        height var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.switchInput:checked {
+    background: var(--md-sys-color-primary);
+    border-color: var(--md-sys-color-primary);
+}
+
+.switchInput:checked::before {
+    width: 1.5rem;
+    height: 1.5rem;
+    left: 0.125rem;
+    background: var(--md-sys-color-on-primary);
+    transform: translate(1.25rem, -50%);
+}
+
+.switchInput:disabled {
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .switchInput:not(:disabled):active::before {
+        width: 1.625rem;
+    }
+
+    .switchInput:checked:not(:disabled):active::before {
+        width: 1.625rem;
+        transform: translate(1.125rem, -50%);
+    }
+}

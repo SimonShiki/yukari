@@ -1,0 +1,42 @@
+.snackbarHost {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%);
+    z-index: 90;
+    pointer-events: none;
+    max-width: min(32rem, calc(100dvw - 2rem));
+}
+
+.snackbar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.125rem;
+    border-radius: var(--md-sys-shape-corner-md);
+    background: var(--md-sys-color-inverse-surface);
+    color: var(--md-sys-color-inverse-on-surface);
+    box-shadow: var(--md-sys-elevation-3);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .snackbar {
+        animation: snackbarEnter 200ms var(--md-sys-motion-easing-emphasized);
+    }
+}
+
+@keyframes snackbarEnter {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

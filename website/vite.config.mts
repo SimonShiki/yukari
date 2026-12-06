@@ -48,6 +48,10 @@ export default defineConfig(({ mode }) => {
                         {
                             text: 'Guide',
                             link: '/guide'
+                        },
+                        {
+                            text: 'Config Editor',
+                            link: '/editor'
                         }
                     ],
                     sidebar: {
@@ -69,6 +73,10 @@ export default defineConfig(({ mode }) => {
                                 {
                                     text: '指南',
                                     link: '/guide'
+                                },
+                                {
+                                    text: '配置编辑器',
+                                    link: '/editor'
                                 }
                             ],
                             sidebar: {

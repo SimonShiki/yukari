@@ -1,0 +1,136 @@
+.editorRoot {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 0.5rem 0 2.5rem;
+}
+
+:global(article:has(.editorRoot)) > div {
+    max-width: min(calc(100dvw - 2.5rem), 80rem);
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
+.titleGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    max-width: 48rem;
+}
+
+.title {
+    margin: 0;
+    font-family: var(--sb-font-headings);
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--md-sys-color-on-surface);
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 0.96875rem;
+    line-height: 1.55;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(22rem, 0.95fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.formColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.previewColumn {
+    position: sticky;
+    top: calc(var(--sb-header-height) + 1rem);
+    min-width: 0;
+}
+
+.sectionStack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.mobileOnlyTab {
+    display: none;
+}
+
+.mobilePreviewPanel {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .formColumn [role='tabpanel']:not([hidden]) {
+        animation: panelFadeIn 160ms var(--md-sys-motion-easing-emphasized);
+    }
+
+    :global([data-spotlight='true']) {
+        border-radius: var(--md-sys-shape-corner-md);
+        animation: fieldSpotlight 1.3s var(--md-sys-motion-easing-standard);
+    }
+}
+
+@keyframes panelFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes fieldSpotlight {
+    0% {
+        box-shadow: 0 0 0 2px var(--md-sys-color-primary);
+        background-color: color-mix(in oklab, var(--md-sys-color-primary-container) 45%, transparent);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 transparent;
+        background-color: transparent;
+    }
+}
+
+@media screen and (max-width: 1100px) {
+    .workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .previewColumn {
+        display: none;
+    }
+
+    .mobileOnlyTab {
+        display: inline-flex;
+    }
+
+    .mobilePreviewPanel {
+        display: block;
+    }
+}

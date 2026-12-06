@@ -1,0 +1,190 @@
+.field {
+    display: block;
+}
+
+.trigger {
+    width: 100%;
+    appearance: none;
+    border: none;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: var(--md-select-padding-y, 0.875rem) var(--md-select-padding-x, 1rem);
+    background: var(--md-select-surface, transparent);
+    border-radius: var(--md-select-radius, 0px);
+    transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.trigger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 5%, var(--md-select-surface, transparent));
+}
+
+.trigger:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -2px;
+}
+
+.trigger:disabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+}
+
+.leading {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.leadingIcon {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--md-sys-color-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.leadingIcon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: block;
+}
+
+.labelGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+}
+
+.label {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--md-sys-color-on-surface);
+}
+
+.helper {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.valueText {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--md-sys-color-primary);
+    flex-shrink: 0;
+    text-align: right;
+}
+
+.menu {
+    position: fixed;
+    margin: 0;
+    inset: auto;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: max-content;
+    min-width: 7rem;
+    max-width: min(17.5rem, calc(100dvw - 1rem));
+    max-height: min(19rem, calc(100dvh - 1rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem;
+    border-radius: 1rem;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 60%, transparent);
+    box-shadow: var(--md-sys-elevation-3);
+}
+
+.menu:popover-open {
+    display: flex;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .menu {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.97);
+        transform-origin: top left;
+        transition:
+            opacity 160ms var(--md-sys-motion-easing-emphasized),
+            transform 180ms var(--md-sys-motion-easing-emphasized),
+            overlay 180ms allow-discrete,
+            display 180ms allow-discrete;
+    }
+
+    .menu:popover-open {
+        opacity: 1;
+        transform: none;
+    }
+
+    @starting-style {
+        .menu:popover-open {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.97);
+        }
+    }
+}
+
+.option {
+    appearance: none;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.25rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    transition:
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.option:hover:not(.optionSelected) {
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 7%, transparent);
+}
+
+.option:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -2px;
+}
+
+.optionSelected {
+    border-radius: 0.75rem;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-weight: 600;
+}
+
+.checkmark {
+    width: 1.125rem;
+    height: 1.125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.checkmark svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    display: block;
+}

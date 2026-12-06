@@ -1,0 +1,119 @@
+.card {
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--md-sys-elevation-1);
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--md-sys-color-surface-container);
+}
+
+.titleGroup {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.titleIcon {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    display: block;
+    color: var(--md-sys-color-primary);
+}
+
+.title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+}
+
+.statusRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--md-sys-color-surface-container-lowest);
+}
+
+.errorList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    background: color-mix(in oklab, var(--md-sys-color-error-container) 45%, var(--md-sys-color-surface));
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+.errorItem {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0.375rem 0.5rem;
+    border-radius: var(--md-sys-shape-corner-sm);
+    text-align: left;
+    font: inherit;
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-error-container);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.errorItem:hover {
+    background: color-mix(in oklab, var(--md-sys-color-error) 12%, transparent);
+}
+
+.errorField {
+    font-weight: 600;
+}
+
+.codeScroll {
+    margin: 0;
+    padding: 1rem;
+    overflow: auto;
+    max-height: min(65dvh, 42rem);
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    tab-size: 4;
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.625rem 1rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--md-sys-color-surface-container);
+    font-size: 0.78125rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

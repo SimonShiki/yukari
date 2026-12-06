@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { extractSectionsFromMdx } from './extractSections.ts';
-import type { SearchDocumentSection } from './types';
+import type { SearchDocumentSection } from './types.ts';
 
 const VIRTUAL_MODULE_ID = 'virtual:yukari/search-index';
 const RESOLVED_VIRTUAL_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`;

@@ -1,0 +1,54 @@
+.dropZone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 2px dashed var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-md);
+    background: var(--md-sys-color-surface-container);
+    transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.dropZoneActive {
+    border-color: var(--md-sys-color-primary);
+    background: color-mix(in oklab, var(--md-sys-color-secondary-container) 45%, var(--md-sys-color-surface));
+}
+
+.hiddenFile {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.dropHint {
+    font-size: 0.84375rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.fieldWrap {
+    --md-field-padding-x: 0px;
+    --md-field-padding-y: 0px;
+}
+
+.errorBanner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: var(--md-sys-shape-corner-sm);
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    font-size: 0.84375rem;
+    line-height: 1.45;
+}
+
+.errorBanner svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}

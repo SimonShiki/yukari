@@ -1,0 +1,196 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    padding: var(--md-field-padding-y, 0.875rem) var(--md-field-padding-x, 1rem);
+}
+
+.controlWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-top: 0.375rem;
+    border-radius: 0.375rem;
+    background: transparent;
+}
+
+.floatingLabel {
+    position: absolute;
+    top: 0;
+    left: 0.75rem;
+    transform: translateY(-50%);
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--md-sys-color-on-surface-variant);
+    pointer-events: none;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1875rem;
+    white-space: nowrap;
+    max-width: calc(100% - 1.5rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.controlWrap:focus-within .floatingLabel {
+    color: var(--md-sys-color-primary);
+}
+
+.controlWrapInvalid .floatingLabel {
+    color: var(--md-sys-color-error);
+}
+
+.requiredMark {
+    color: var(--md-sys-color-error);
+}
+
+.notchedOutline {
+    position: absolute;
+    inset: -0.375rem 0 0 0;
+    margin: 0;
+    padding: 0 0.5rem;
+    pointer-events: none;
+    border-radius: inherit;
+    border: 1px solid var(--md-sys-color-outline);
+    box-sizing: border-box;
+    transition: border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.controlWrap:hover:not(.controlWrapDisabled):not(:focus-within) .notchedOutline {
+    border-color: var(--md-sys-color-on-surface);
+}
+
+.controlWrap:focus-within .notchedOutline {
+    border-width: 2px;
+    border-color: var(--md-sys-color-primary);
+}
+
+.controlWrapInvalid .notchedOutline {
+    border-color: var(--md-sys-color-error);
+}
+
+.controlWrapInvalid:focus-within .notchedOutline {
+    border-width: 2px;
+    border-color: var(--md-sys-color-error);
+}
+
+.controlWrapDisabled {
+    opacity: 0.56;
+}
+
+.controlWrapDisabled .notchedOutline {
+    border-color: var(--md-sys-color-outline-variant);
+}
+
+.notch {
+    float: unset;
+    width: auto;
+    height: 0.75rem;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    visibility: hidden;
+    white-space: nowrap;
+    max-width: calc(100% - 1rem);
+    overflow: hidden;
+}
+
+.input,
+.textarea {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    font: inherit;
+    font-size: max(1rem, 1em);
+    line-height: 1.5;
+    padding: 0.75rem 0.875rem;
+    min-height: 3.25rem;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+    outline: none;
+}
+
+.textarea {
+    resize: vertical;
+    min-height: 5.5rem;
+}
+
+.monospace {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9375rem;
+}
+
+.masked {
+    -webkit-text-security: disc;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+    color: var(--md-sys-color-on-surface-variant);
+    opacity: 0.72;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding-inline-end: 0.375rem;
+    flex-shrink: 0;
+}
+
+.helper {
+    margin-top: 0.25rem;
+    padding-inline: 0.875rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.error {
+    margin-top: 0.25rem;
+    padding-inline: 0.875rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--md-sys-color-error);
+    font-weight: 500;
+}
+
+.errorIcon {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    flex-shrink: 0;
+    margin-top: 0.0625rem;
+    display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .error {
+        animation: fieldErrorEnter 160ms var(--md-sys-motion-easing-emphasized);
+    }
+}
+
+@keyframes fieldErrorEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-2px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

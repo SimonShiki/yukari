@@ -1,4 +1,4 @@
-import type { ChannelRelease, UpdateAsset } from '../../updates/types.ts';
+import type { ChannelRelease, UpdateAsset } from '../../updates/types';
 
 export const GITHUB_RELEASES_URL = 'https://github.com/SimonShiki/yukari/releases';
 export const GITHUB_LATEST_RELEASE_URL = 'https://github.com/SimonShiki/yukari/releases/latest';

@@ -1,0 +1,168 @@
+.container {
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-lg);
+    padding: 1.125rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.topRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+}
+
+.headingGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+}
+
+.heading {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+}
+
+.description {
+    margin: 0;
+    font-size: 0.84375rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.preserveToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.84375rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--md-sys-shape-corner-sm);
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.preserveToggle input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.presetGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+    gap: 0.75rem;
+}
+
+.presetCard {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    text-align: left;
+    font: inherit;
+    user-select: none;
+    padding: 0.875rem 1rem;
+    border-radius: var(--md-sys-shape-corner-md);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition:
+        border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.presetCard:hover,
+.presetCard:focus-visible {
+    border-color: var(--md-sys-color-primary);
+    box-shadow: var(--md-sys-elevation-1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .presetCard {
+        transition:
+            border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+            background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+            box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+            transform 150ms var(--md-sys-motion-easing-emphasized);
+    }
+
+    .presetCard:hover {
+        transform: translateY(-1px);
+    }
+
+    .presetCard:active {
+        transform: scale(0.99);
+    }
+}
+
+.presetCardActive {
+    border-color: var(--md-sys-color-primary);
+    background: color-mix(in oklab, var(--md-sys-color-secondary-container) 55%, var(--md-sys-color-surface));
+}
+
+.presetInner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 100%;
+}
+
+.presetHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--md-sys-color-primary);
+}
+
+.presetHeader svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+}
+
+.presetSummary {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--md-sys-color-on-surface-variant);
+    flex: 1;
+}
+
+.presetBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.optimizersRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.optimizersLabel {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface-variant);
+    margin-inline-end: 0.25rem;
+}

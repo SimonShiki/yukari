@@ -1,0 +1,91 @@
+.tablist {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tablist::-webkit-scrollbar {
+    display: none;
+}
+
+.tab {
+    position: relative;
+    overflow: hidden;
+    flex: none;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    min-height: 3rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--md-sys-shape-corner-sm) var(--md-sys-shape-corner-sm) 0 0;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition:
+        color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+        background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.tab:hover {
+    background: color-mix(in oklab, var(--md-sys-color-on-surface) 5%, transparent);
+    color: var(--md-sys-color-on-surface);
+}
+
+.tab[aria-selected='true'] {
+    color: var(--md-sys-color-primary);
+    font-weight: 600;
+}
+
+.tab::after {
+    content: '';
+    position: absolute;
+    inset: auto 0.75rem 0;
+    border-block-end: 3px solid var(--md-sys-color-primary);
+    border-radius: 3px 3px 0 0;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: center;
+}
+
+.tab[aria-selected='true']::after {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tab::after {
+        transition:
+            transform 180ms var(--md-sys-motion-easing-emphasized),
+            opacity 140ms var(--md-sys-motion-easing-standard);
+    }
+}
+
+.tabContent {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
