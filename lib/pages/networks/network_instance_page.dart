@@ -18,6 +18,7 @@ class NetworkInstancePage extends StatefulWidget {
     this.initialTab,
     this.tab,
     this.controller,
+    this.onEdit,
   });
 
   /// Key of the network in the saved network collection.
@@ -31,6 +32,9 @@ class NetworkInstancePage extends StatefulWidget {
   final Signal<InstanceTab>? tab;
 
   final NetworkInstanceController? controller;
+
+  /// Optional edit callback when embedded in the wide detail pane.
+  final VoidCallback? onEdit;
 
   @override
   State<NetworkInstancePage> createState() => _NetworkInstancePageState();
@@ -95,6 +99,16 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         : _instance(context),
   );
 
+  void _edit() {
+    if (widget.onEdit case final onEdit?) {
+      onEdit();
+      return;
+    }
+    GoRouter.maybeOf(
+      context,
+    )?.pushNamed('network-edit', pathParameters: {'id': widget.id});
+  }
+
   Widget _instance(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
@@ -102,6 +116,14 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         title: SignalBuilder(
           builder: (context) => Text(_controller.name.value),
         ),
+        actions: [
+          if (widget.onEdit != null || GoRouter.maybeOf(context) != null)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: l10n.commonEdit,
+              onPressed: _edit,
+            ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           tabs: [

@@ -514,6 +514,33 @@ void main() {
         .position;
     expect(position.pixels, position.minScrollExtent);
   });
+
+  testWidgets('app bar edit button invokes onEdit callback when provided', (
+    tester,
+  ) async {
+    await tester.runAsync(seedNetworks);
+    var edited = 0;
+    final controller = NetworkInstanceController(
+      id: 'n1',
+      backend: FakeBackend(collected: () => {'n1': _instance}),
+    );
+    addTearDown(controller.dispose);
+    await pumpApp(
+      tester,
+      NetworkInstancePage(
+        id: 'n1',
+        controller: controller,
+        onEdit: () => edited++,
+      ),
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(strings.commonEdit));
+    await tester.pumpAndSettle();
+
+    expect(edited, 1);
+  });
 }
 
 /// The EasyTier information of one running instance with one peer.

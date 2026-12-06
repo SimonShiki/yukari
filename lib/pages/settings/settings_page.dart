@@ -7,6 +7,7 @@ import '../../controllers/settings/backend_settings_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../signals/backend.dart' as backend_signals;
 import '../../widgets/form_section/section_list.dart';
+import '../../widgets/restart_bar/restart_bar.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/app_proxy_restart_bar.dart';
 import 'widgets/backend_mode_section.dart';
@@ -85,11 +86,7 @@ class _SettingsPageState extends State<SettingsPage> {
             NetworksSection(controller: _controller),
             InterfaceSection(controller: _controller),
             BehaviorSection(controller: _controller),
-            SignalBuilder(
-              builder: (context) => _controller.showAppProxyRestartBar
-                  ? const SizedBox(height: 80)
-                  : const SizedBox.shrink(),
-            ),
+            RestartBarSpacer(visible: () => _controller.showAppProxyRestartBar),
           ],
         ),
       ),

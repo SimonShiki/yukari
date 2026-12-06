@@ -1,3 +1,5 @@
+import '../utils/deep_equals.dart';
+
 /// Which Android apps are routed through Yukari's tunnel.
 enum AppProxyMode { all, allow, deny }
 
@@ -77,8 +79,8 @@ final class AppProxyConfig {
   bool operator ==(Object other) =>
       other is AppProxyConfig &&
       other.mode == mode &&
-      _listEquals(other.allowPackages, allowPackages) &&
-      _listEquals(other.denyPackages, denyPackages);
+      deepEquals(other.allowPackages, allowPackages) &&
+      deepEquals(other.denyPackages, denyPackages);
 
   @override
   int get hashCode => Object.hash(
@@ -86,15 +88,6 @@ final class AppProxyConfig {
     Object.hashAll(allowPackages),
     Object.hashAll(denyPackages),
   );
-}
-
-bool _listEquals(List<String> a, List<String> b) {
-  if (identical(a, b)) return true;
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 List<String> _normalizePackages(Iterable<String> packages) {

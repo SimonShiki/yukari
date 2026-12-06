@@ -3,6 +3,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'network_flags.dart';
 import 'network_components.dart';
 import 'node.dart';
+import '../utils/deep_equals.dart';
 import '../utils/dns_name.dart';
 
 part 'network.g.dart';
@@ -79,6 +80,17 @@ final class Network {
     ..acl = acl == null ? null : _copyMap(acl!)
     ..additionalFlags = _copyMap(additionalFlags)
     ..additionalConfiguration = _copyMap(additionalConfiguration);
+
+  /// Whether this network has the same configuration as [other], ignoring
+  /// timestamps (`createdAt` and `updatedAt`).
+  bool sameConfigAs(Network other) => deepEquals(
+    toJson()
+      ..remove('createdAt')
+      ..remove('updatedAt'),
+    other.toJson()
+      ..remove('createdAt')
+      ..remove('updatedAt'),
+  );
 
   String? hostname;
   String networkName;

@@ -3,6 +3,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../widgets/form_section/section_list.dart';
+import '../../../widgets/restart_bar/restart_bar.dart';
 import 'editor_identity_section.dart';
 import 'editor_ip_section.dart';
 import 'editor_peers_section.dart';
@@ -41,6 +42,7 @@ class EditorBasicTab extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
         EditorPeersSection(controller: controller),
+        RestartBarSpacer(visible: () => controller.showRestartBar.value),
       ],
     ),
   );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
@@ -47,20 +49,32 @@ class _NetworksPageState extends State<NetworksPage>
         isWide: () => _wide,
         invalidInput: _paneInvalid,
         confirmDiscardDialog: () => confirmDiscardChanges(context),
+        pendingChanges: _panePending,
+        confirmDiscardPendingDialog: () => confirmDiscardPendingChanges(context),
       );
 
   /// The window class the last layout ran with, for the controller's actions.
   bool _wide = false;
 
-  bool _paneInvalid() =>
-      hasInvalidInput(paneGuardKey(_controller.selectedId.value ?? ''));
+  Key get _paneGuardKey => paneGuardKey(_controller.selectedId.value ?? '');
+
+  bool _paneInvalid() => hasInvalidInput(_paneGuardKey);
+
+  bool _panePending() => hasPendingChanges(_paneGuardKey);
+
+  void _discardPane() => discardExitGuard(_paneGuardKey);
 
   @override
   void initState() {
     super.initState();
     startForegroundTracking();
     _controller.start();
-    registerExitGuard(networksGuardKey, _paneInvalid);
+    registerExitGuard(
+      networksGuardKey,
+      _paneInvalid,
+      hasPendingChanges: _panePending,
+      onDiscard: _discardPane,
+    );
   }
 
   /// The 10s refresh only runs while the list is visible in the foreground.
@@ -155,9 +169,15 @@ class _NetworksPageState extends State<NetworksPage>
                     builder: (context) {
                       final id = _controller.selectedId.value;
                       if (id == null) return const SizedBox.shrink();
+                      final running = _controller.selectionRunning.value;
+                      final showEditor =
+                          !running || _controller.editingRunningId.value == id;
                       return _detailPane(
                         id,
-                        running: _controller.selectionRunning.value,
+                        showEditor: showEditor,
+                        onCloseEditor: running && showEditor
+                            ? () => unawaited(_controller.closeRunningEditor())
+                            : null,
                       );
                     },
                   ),
@@ -182,7 +202,11 @@ class _NetworksPageState extends State<NetworksPage>
     ],
   );
 
-  Widget _detailPane(String id, {required bool running}) => Expanded(
+  Widget _detailPane(
+    String id, {
+    required bool showEditor,
+    VoidCallback? onCloseEditor,
+  }) => Expanded(
     flex: 2,
     child: Container(
       decoration: BoxDecoration(
@@ -190,16 +214,18 @@ class _NetworksPageState extends State<NetworksPage>
           left: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
       ),
-      child: running
-          ? NetworkInstancePage(
-              key: ValueKey('instance-$id'),
-              id: id,
-              tab: _controller.instanceTab,
-            )
-          : NetworkEditorPage(
+      child: showEditor
+          ? NetworkEditorPage(
               key: ValueKey('editor-$id'),
               id: id,
               guardKey: paneGuardKey(id),
+              onClose: onCloseEditor,
+            )
+          : NetworkInstancePage(
+              key: ValueKey('instance-$id'),
+              id: id,
+              tab: _controller.instanceTab,
+              onEdit: () => unawaited(_controller.edit(id)),
             ),
     ),
   );

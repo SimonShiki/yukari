@@ -40,6 +40,9 @@ class PickedConfig {
   final String content;
 }
 
+bool _never() => false;
+Future<bool> _alwaysAllow() async => true;
+
 /// Controller of the networks list, and of the editor it shows beside it on
 /// wide windows.
 ///
@@ -57,13 +60,19 @@ class NetworkPageController with SignalScope {
     this.backend,
     this.refreshInterval = const Duration(seconds: 10),
     this.pushRoute,
-    this.isWide,
-    this.invalidInput,
-    this.confirmDiscardDialog,
+    bool Function()? isWide,
+    bool Function()? invalidInput,
+    Future<bool> Function()? confirmDiscardDialog,
+    bool Function()? pendingChanges,
+    Future<bool> Function()? confirmDiscardPendingDialog,
     this.pickConfig,
     this.saveExportFile,
     this.validateConfig,
-  });
+  }) : isWide = isWide ?? _never,
+       invalidInput = invalidInput ?? _never,
+       confirmDiscardDialog = confirmDiscardDialog ?? _alwaysAllow,
+       pendingChanges = pendingChanges ?? _never,
+       confirmDiscardPendingDialog = confirmDiscardPendingDialog ?? _alwaysAllow;
 
   final NetworkNavigator navigate;
   final void Function(String message) showMessage;
@@ -79,7 +88,7 @@ class NetworkPageController with SignalScope {
 
   /// Whether the list is showing beside a detail pane, so its rows act on the
   /// pane instead of navigating. The page injects this from its layout.
-  final bool Function()? isWide;
+  final bool Function() isWide;
 
   /// A backend to use instead of the app's active one, for tests.
   final NetworkBackend? backend;
@@ -87,11 +96,19 @@ class NetworkPageController with SignalScope {
 
   /// Whether the editor the list would leave holds invalid input. The page
   /// looks the editor's live form up.
-  final bool Function()? invalidInput;
+  final bool Function() invalidInput;
 
   /// Asks the user before invalid input is discarded; the page shows the
-  /// dialog. Null means every change is allowed.
-  final Future<bool> Function()? confirmDiscardDialog;
+  /// dialog. Defaults to allowing every change.
+  final Future<bool> Function() confirmDiscardDialog;
+
+  /// Whether the editor the list would leave holds unapplied changes for a
+  /// running network.
+  final bool Function() pendingChanges;
+
+  /// Asks the user before unapplied changes to a running network are
+  /// discarded; the page shows the dialog. Defaults to allowing every change.
+  final Future<bool> Function() confirmDiscardPendingDialog;
 
   /// Picks a config file to import, for tests. Null uses the file picker.
   final Future<PickedConfig?> Function()? pickConfig;
@@ -130,6 +147,10 @@ class NetworkPageController with SignalScope {
 
   /// The tab the detail pane's instance page shows.
   late final Signal<InstanceTab> instanceTab = own(InstanceTab.peers);
+
+  /// The running network id currently shown in edit mode in the wide detail
+  /// pane, or null when showing the instance page.
+  late final Signal<String?> editingRunningId = own(null);
 
   /// Whether the selected network is running, which is what the detail pane
   /// decides between the instance page and the editor.
@@ -181,9 +202,19 @@ class NetworkPageController with SignalScope {
   /// Whether the list is visible in the foreground, so its timer runs.
   bool get active => _active;
 
+  /// Whether [id] is being deleted, started, or stopped.
+  bool isBusy(String id) {
+    final transition = transitions.value[id];
+    return deleting.value.contains(id) ||
+        transition == NetworkTransition.starting ||
+        transition == NetworkTransition.stopping;
+  }
+
   /// Asks before discarding invalid input, when the page supplied a dialog.
-  Future<bool> confirmDiscard() async =>
-      await confirmDiscardDialog?.call() ?? true;
+  Future<bool> confirmDiscard() => confirmDiscardDialog();
+
+  /// Asks before discarding unapplied changes, when the page supplied a dialog.
+  Future<bool> confirmDiscardPending() => confirmDiscardPendingDialog();
 
   void dispose() {
     _disposed = true;

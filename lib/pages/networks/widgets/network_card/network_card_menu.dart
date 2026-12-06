@@ -34,7 +34,7 @@ class NetworkCardMenu extends StatelessWidget {
       M3EMenuAction(
         icon: Icons.edit_outlined,
         label: context.l10n.commonEdit,
-        onPressed: running || busy ? null : onEdit,
+        onPressed: busy ? null : onEdit,
       ),
       M3EMenuAction(
         icon: Icons.qr_code_2_rounded,

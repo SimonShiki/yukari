@@ -12,18 +12,21 @@ import 'package:yukari/widgets/selection/selection_chrome.dart';
 
 void main() {
   var deleted = 0;
+  var edited = 0;
   var exported = 0;
   var shared = 0;
 
   Future<void> pumpList(
     WidgetTester tester, {
     bool running = false,
+    bool busy = false,
     bool selecting = false,
     Set<int> selectedIndices = const {},
     ValueChanged<Set<int>>? onSelectionChanged,
     List<String> names = const ['Home'],
   }) async {
     deleted = 0;
+    edited = 0;
     exported = 0;
     shared = 0;
     await tester.pumpWidget(
@@ -40,8 +43,9 @@ void main() {
                       ? InstanceStatus.running
                       : InstanceStatus.stopped,
                   running: running,
+                  busy: busy,
                   onOpen: () {},
-                  onEdit: () {},
+                  onEdit: () => edited++,
                   onShare: () => shared++,
                   onExport: () => exported++,
                   onLog: () {},
@@ -108,6 +112,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(exported, 1);
+  });
+
+  testWidgets('the menu edits a running network unless busy', (tester) async {
+    await pumpList(tester, running: true);
+    await tester.tap(find.byTooltip('More options for Home'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(edited, 1);
+
+    await pumpList(tester, running: true, busy: true);
+    await tester.tap(find.byTooltip('More options for Home'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(edited, 0);
   });
 
   testWidgets('the menu shares over QR, above Export', (tester) async {

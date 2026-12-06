@@ -32,6 +32,8 @@ void main() {
     List<Network>? warnings,
     bool Function()? invalidInput,
     Future<bool> Function()? confirmDiscardDialog,
+    bool Function()? pendingChanges,
+    Future<bool> Function()? confirmDiscardPendingDialog,
     Future<PickedConfig?> Function()? pickConfig,
     Future<bool> Function(String, String)? saveExportFile,
     void Function(String)? validateConfig,
@@ -46,6 +48,8 @@ void main() {
     backend: backend,
     invalidInput: invalidInput,
     confirmDiscardDialog: confirmDiscardDialog,
+    pendingChanges: pendingChanges,
+    confirmDiscardPendingDialog: confirmDiscardPendingDialog,
     pickConfig: pickConfig,
     saveExportFile: saveExportFile,
     validateConfig: validateConfig,
@@ -732,10 +736,82 @@ void main() {
     navigated.clear();
     await controller.toggle('n1', true);
     await controller.refresh();
-    controller.edit('n1');
-    controller.log('n1');
+    await controller.edit('n1');
+    await controller.log('n1');
     controller.openDetail('n1');
-    expect(navigated, ['network-logs:n1', 'network-instance:n1']);
+    expect(navigated, [
+      'network-edit:n1',
+      'network-logs:n1',
+      'network-instance:n1',
+    ]);
+  });
+
+  test('edit is blocked while starting, stopping, or deleting', () async {
+    await seedNetworks();
+    final navigated = <String>[];
+    final controller = build(
+      backend: FakeBackend(),
+      messages: <String>[],
+      navigated: navigated,
+    );
+    controller.start();
+    addTearDown(controller.dispose);
+    await controller.refresh();
+
+    controller.transitions.value = {'n1': NetworkTransition.starting};
+    await controller.edit('n1');
+    controller.transitions.value = {'n1': NetworkTransition.stopping};
+    await controller.edit('n1');
+    controller.transitions.value = {};
+    controller.deleting.value = {'n1'};
+    await controller.edit('n1');
+
+    expect(navigated, isEmpty);
+  });
+
+  test('wide pane edits running network and guards leaving pending changes', () async {
+    await seedNetworks();
+    var hasPending = false;
+    var asked = 0;
+    var allowDiscard = false;
+    final controller = build(
+      backend: FakeBackend(
+        collected: () => {
+          'n1': {'running': true},
+        },
+      ),
+      messages: <String>[],
+      isWide: () => true,
+      pendingChanges: () => hasPending,
+      confirmDiscardPendingDialog: () async {
+        asked++;
+        return allowDiscard;
+      },
+    );
+    controller.start();
+    addTearDown(controller.dispose);
+    await controller.refresh();
+
+    await controller.edit('n1');
+    expect(controller.selectedId.value, 'n1');
+    expect(controller.editingRunningId.value, 'n1');
+
+    hasPending = true;
+    expect(await controller.closeRunningEditor(), isFalse);
+    expect(asked, 1);
+    expect(controller.editingRunningId.value, 'n1');
+
+    expect(await controller.select('n2'), isFalse);
+    expect(asked, 2);
+    expect(controller.selectedId.value, 'n1');
+
+    await controller.log('n1');
+    expect(asked, 3);
+    expect(controller.editingRunningId.value, 'n1');
+
+    allowDiscard = true;
+    expect(await controller.closeRunningEditor(), isTrue);
+    expect(controller.editingRunningId.value, isNull);
   });
 
   test('imports a picked config', () async {

@@ -279,6 +279,11 @@
   "@networkDiscard": {
     "description": "Dialog button label to discard unsaved changes in the network editor"
   },
+  "networkRestartNotice": "Restart this network to apply changes",
+  "networkRestartRequired": "Restart to apply",
+  "networkSaveAndRestart": "Save and Restart",
+  "networkDiscardPendingTitle": "Discard unapplied changes?",
+  "networkDiscardPendingDescription": "Changes have not been applied to the running network yet. Leaving will discard them.",
   "networkCreate": "Create Network",
   "networkCreateHeading": "Create a new network",
   "networkCreateDescription": "You'll be able to configure all settings after creation",

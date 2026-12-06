@@ -24,6 +24,7 @@ import '../../utils/optimistic_store.dart';
 import '../../utils/validator.dart';
 import 'network_instance_controller.dart';
 import 'network_page_controller.dart';
+import 'network_tun_access.dart';
 
 export 'network_creator_controller.dart';
 
@@ -76,18 +77,34 @@ extension NetworkPageActions on NetworkPageController {
     id,
   );
 
-  /// Opens the editor of [id], unless it is running or starting.
+  Future<bool> _canLeaveEditor() async {
+    if (invalidInput() && !await confirmDiscard()) return false;
+    if (pendingChanges() && !await confirmDiscardPending()) return false;
+    return !isDisposed;
+  }
+
+  /// Opens the editor of [id], unless it is in the middle of a transition or
+  /// deletion.
   ///
-  /// On wide windows the detail pane is the editor, so it only selects; narrow
+  /// On wide windows the detail pane switches to the editor in place; narrow
   /// windows navigate to the route.
   Future<void> edit(String id) async {
-    if (instances.value.containsKey(id)) return;
-    if (transitions.value[id] == NetworkTransition.starting) return;
+    if (isBusy(id)) return;
     if (_paneIsOpen) {
-      await select(id);
+      if (!await select(id) || isDisposed) return;
+      editingRunningId.value = instances.value.containsKey(id) ? id : null;
       return;
     }
     navigate('network-edit', id);
+  }
+
+  /// Closes the wide detail pane's running-network editor back to its instance
+  /// view, asking first when leaving would discard invalid or unapplied edits.
+  Future<bool> closeRunningEditor() async {
+    if (editingRunningId.peek() == null) return true;
+    if (!await _canLeaveEditor()) return false;
+    editingRunningId.value = null;
+    return true;
   }
 
   /// Opens the log view of [id], which only exists while it runs.
@@ -99,7 +116,11 @@ extension NetworkPageActions on NetworkPageController {
     if (_paneIsOpen) {
       // The selection dialog can outlive the page; a disposed controller
       // writes nothing.
-      if (await select(id) && !isDisposed) {
+      final settled =
+          selectedId.peek() == id && editingRunningId.peek() == id
+          ? await closeRunningEditor()
+          : await select(id);
+      if (settled && !isDisposed) {
         instanceTab.value = InstanceTab.logs;
       }
       return;
@@ -107,8 +128,8 @@ extension NetworkPageActions on NetworkPageController {
     navigate('network-logs', id);
   }
 
-  /// Selects [id], asking first when the editor being left holds invalid
-  /// input. Exactly one prompt per selection change.
+  /// Selects [id], asking first when the editor being left holds invalid or
+  /// unapplied input. Exactly one prompt per selection change.
   ///
   /// The wide detail pane always shows a network, so clearing the selection is
   /// a no-op there: a rebuilt list that re-emits "nothing selected" must not
@@ -116,18 +137,17 @@ extension NetworkPageActions on NetworkPageController {
   Future<bool> select(String? id) async {
     if (id == null && _paneIsOpen) return true;
     if (id == selectedId.value) return true;
-    if ((invalidInput?.call() ?? false) && !await confirmDiscard()) {
-      return false;
-    }
+    if (!await _canLeaveEditor()) return false;
     // The dialog can outlive the page, so the answer is only applied while
     // there is still a selection signal to hold it.
     if (isDisposed) return false;
+    editingRunningId.value = null;
     selectedId.value = id;
     return true;
   }
 
   /// Whether the list is beside its detail pane.
-  bool get _paneIsOpen => isWide?.call() ?? false;
+  bool get _paneIsOpen => isWide();
 
   /// Moves the network at [oldIndex] to [newIndex].
   Future<void> reorder(int oldIndex, int newIndex) async {
@@ -145,14 +165,11 @@ extension NetworkPageActions on NetworkPageController {
   Future<void> toggle(String id, bool start) async {
     if (isDisposed || !await saved.flushNetworkEdits(id)) return;
     final network = saved.networks.peek()[id];
-    final transition = transitions.value[id];
     if (network == null ||
         isDisposed ||
-        deleting.value.contains(id) ||
+        isBusy(id) ||
         !loaded.value ||
         refreshError.value != null ||
-        transition == NetworkTransition.starting ||
-        transition == NetworkTransition.stopping ||
         instances.value.containsKey(id) == start) {
       return;
     }
@@ -166,14 +183,12 @@ extension NetworkPageActions on NetworkPageController {
   }
 
   Future<void> _start(String id, Network network) async {
-    switch (await activeBackend.tunAccess(network)) {
-      case TunAccess.denied:
-        return;
-      case TunAccess.elevationRequired:
-        await showTunPermissionWarning(network);
-        return;
-      case TunAccess.granted:
-        break;
+    if (!await ensureTunAccess(
+      activeBackend,
+      network,
+      onElevationRequired: showTunPermissionWarning,
+    )) {
+      return;
     }
     if (isDisposed) return;
     transitions.value = {...transitions.value, id: NetworkTransition.starting};
@@ -195,6 +210,9 @@ extension NetworkPageActions on NetworkPageController {
   }
 
   Future<void> _stop(String id, Network network) async {
+    if (!isDisposed && editingRunningId.peek() == id) {
+      editingRunningId.value = null;
+    }
     transitions.value = {...transitions.value, id: NetworkTransition.stopping};
     try {
       await activeBackend.stop([id]);

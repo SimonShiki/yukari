@@ -1077,6 +1077,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.draggingConfig.value, isFalse);
   });
+
+  testWidgets(
+    'wide pane enters running editor from instance page and guards pending changes on back',
+    (tester) async {
+      await tester.runAsync(seedNetworks);
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late NetworkPageController controller;
+      controller = NetworkPageController(
+        navigate: (route, id) => navigated.add(id == null ? route : '$route:$id'),
+        showMessage: messages.add,
+        confirmDelete: (_) async => true,
+        showTunPermissionWarning: (_) async {},
+        backend: FakeBackend(
+          collected: () => {
+            'n1': {'running': true},
+          },
+        ),
+        isWide: () => true,
+        pendingChanges: () =>
+            hasPendingChanges(paneGuardKey(controller.selectedId.value ?? '')),
+        confirmDiscardPendingDialog: () => confirmDiscardPendingChanges(
+          tester.element(find.byType(NetworksPage)),
+        ),
+      );
+      addTearDown(controller.dispose);
+      controller.start();
+      await pumpApp(tester, NetworksPage(controller: controller), settle: false);
+      await tester.runAsync(controller.refresh);
+      await pumpWide(tester);
+
+      expect(find.byType(NetworkInstancePage), findsOneWidget);
+      expect(find.byType(NetworkEditorPage), findsNothing);
+
+      // Tap Edit on the NetworkInstancePage app bar.
+      await tester.tap(find.byTooltip(strings.commonEdit));
+      await pumpWide(tester);
+
+      expect(find.byType(NetworkEditorPage), findsOneWidget);
+      expect(find.byType(NetworkInstancePage), findsNothing);
+
+      // Edit a field so pending changes exist.
+      await tester.enterText(
+        find.widgetWithText(TextFormField, strings.networkHostname),
+        'edited-host',
+      );
+      await pumpWide(tester);
+      expect(find.text(strings.networkSaveAndRestart), findsOneWidget);
+
+      // Tapping Back asks to discard unapplied changes.
+      await tester.tap(find.byType(BackButton));
+      await pumpWide(tester);
+
+      expect(find.text(strings.networkDiscardPendingTitle), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(strings.networkDiscard),
+        ),
+      );
+      await pumpWide(tester);
+
+      expect(find.byType(NetworkInstancePage), findsOneWidget);
+      expect(find.byType(NetworkEditorPage), findsNothing);
+    },
+  );
 }
 
 /// A backend that can elevate, as Windows can.

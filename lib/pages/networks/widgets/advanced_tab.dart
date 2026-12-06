@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/form_section/section_list.dart';
+import '../../../widgets/restart_bar/restart_bar.dart';
 import 'advanced_access_section.dart';
 import 'advanced_dns_zones_section.dart';
 import 'advanced_flags_section.dart';
@@ -65,6 +66,7 @@ class EditorAdvancedTab extends StatelessWidget {
           AdvancedPublicIpv6Section(controller: controller),
           AdvancedVpnPortalSection(controller: controller),
           AdvancedTuningSection(controller: controller),
+          RestartBarSpacer(visible: () => controller.showRestartBar.value),
         ],
       ),
     );

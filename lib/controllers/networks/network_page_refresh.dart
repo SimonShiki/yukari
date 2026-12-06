@@ -10,8 +10,11 @@ extension NetworkPageRefresh on NetworkPageController {
         final selected = selectedId.peek();
         if (networks.isEmpty) {
           if (selected != null) selectedId.value = null;
+          if (editingRunningId.peek() != null) editingRunningId.value = null;
         } else if (selected == null || !networks.containsKey(selected)) {
-          selectedId.value = networks.keys.first;
+          final next = networks.keys.first;
+          selectedId.value = next;
+          if (editingRunningId.peek() != next) editingRunningId.value = null;
         }
       }),
     );
@@ -94,10 +97,7 @@ extension NetworkPageRefresh on NetworkPageController {
     final transition = transitions.value[id];
     final instance = instances.value[id];
     final running = instance != null;
-    final busy =
-        deleting.value.contains(id) ||
-        transition == NetworkTransition.starting ||
-        transition == NetworkTransition.stopping;
+    final busy = isBusy(id);
     final status = switch (transition) {
       NetworkTransition.starting => InstanceStatus.starting,
       NetworkTransition.stopping => InstanceStatus.stopping,

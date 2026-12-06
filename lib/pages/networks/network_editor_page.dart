@@ -3,6 +3,9 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../controllers/networks/network_editor_controller.dart';
 import '../../l10n/l10n.dart';
+import '../../signals/backend.dart' as backends;
+import '../../widgets/restart_bar/restart_bar.dart';
+import 'network_page_dialogs.dart';
 import 'widgets/missing_network_state.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'editor_exit_guard.dart';
@@ -20,6 +23,7 @@ class NetworkEditorPage extends StatefulWidget {
     required this.id,
     this.controller,
     this.guardKey,
+    this.onClose,
   });
 
   /// Key of the network in the saved network collection.
@@ -30,6 +34,9 @@ class NetworkEditorPage extends StatefulWidget {
   /// The key this page registers its exit guard under. Defaults to the route's
   /// own key; the list page passes its detail pane's key.
   final Key? guardKey;
+
+  /// Optional close callback shown as a back button when embedded in a pane.
+  final VoidCallback? onClose;
 
   @override
   State<NetworkEditorPage> createState() => _NetworkEditorPageState();
@@ -42,11 +49,25 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       NetworkEditorController(
         id: widget.id,
         showMessage: (message) => showAppSnackBar(context, message),
+        showTunPermissionWarning: (network) => showTunPermissionWarningDialog(
+          context,
+          network,
+          backends.backend.peek(),
+          serviceSupported: backends.serviceControl.supported,
+        ),
       );
   late final TabController _tabs = TabController(length: 2, vsync: this);
-  final _basicForm = GlobalKey<FormState>();
-  final _advancedForm = GlobalKey<FormState>();
+  int _formRevision = 0;
+  GlobalKey<FormState> _basicForm = GlobalKey<FormState>();
+  GlobalKey<FormState> _advancedForm = GlobalKey<FormState>();
   late final Key _guardKey = widget.guardKey ?? editorGuardKey(widget.id);
+
+  void _syncFormRevision(int revision) {
+    if (_formRevision == revision) return;
+    _formRevision = revision;
+    _basicForm = GlobalKey<FormState>();
+    _advancedForm = GlobalKey<FormState>();
+  }
 
   /// Whether each tab's form is valid, as of the latest re-reading. A tab
   /// nobody opened counts as valid, exactly like [hasInvalidInput].
@@ -60,11 +81,15 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
   /// Whether a re-reading is already scheduled for the end of this frame.
   bool _revalidateScheduled = false;
 
+  ({bool basic, bool advanced}) _validateForms() => (
+    basic: _basicForm.currentState?.validate() ?? true,
+    advanced: _advancedForm.currentState?.validate() ?? true,
+  );
+
   /// Both tabs count, and a tab nobody opened has no invalid input to find.
   bool get hasInvalidInput {
-    final basic = _basicForm.currentState?.validate() ?? true;
-    final advanced = _advancedForm.currentState?.validate() ?? true;
-    return !(basic && advanced);
+    final valid = _validateForms();
+    return !(valid.basic && valid.advanced);
   }
 
   /// Re-reads both forms, deferred to the end of the frame.
@@ -82,8 +107,9 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _revalidateScheduled = false;
       if (!mounted) return;
-      _basicValid.value = _basicForm.currentState?.validate() ?? true;
-      _advancedValid.value = _advancedForm.currentState?.validate() ?? true;
+      final valid = _validateForms();
+      _basicValid.value = valid.basic;
+      _advancedValid.value = valid.advanced;
     });
   }
 
@@ -91,11 +117,17 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    registerExitGuard(_guardKey, () => hasInvalidInput);
+    registerExitGuard(
+      _guardKey,
+      () => hasInvalidInput,
+      hasPendingChanges: () => _controller.hasPendingChanges.peek(),
+      onDiscard: _controller.discard,
+    );
     _stopValidityEffect = effect(() {
       // A flag, a generated key or any other model change can flip a form's
       // validity without touching a field's value.
       _controller.working.value;
+      _controller.resetRevision.value;
       _revalidate();
     });
   }
@@ -132,10 +164,38 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
         : _editor(context),
   );
 
+  Future<void> _saveAndRestart() async {
+    final valid = _validateForms();
+    _basicValid.value = valid.basic;
+    _advancedValid.value = valid.advanced;
+    if (!valid.basic) {
+      _tabs.animateTo(0);
+      return;
+    }
+    if (!valid.advanced) {
+      _tabs.animateTo(1);
+      return;
+    }
+    await _controller.saveAndRestart();
+  }
+
+  Widget _keepAliveTab(Widget Function(Key key) build) => _KeepAlive(
+    child: SignalBuilder(
+      builder: (context) {
+        final rev = _controller.resetRevision.value;
+        _syncFormRevision(rev);
+        return build(ValueKey(rev));
+      },
+    ),
+  );
+
   Widget _editor(BuildContext context) {
     final l10n = context.l10n;
     final page = Scaffold(
       appBar: AppBar(
+        leading: widget.onClose != null
+            ? BackButton(onPressed: widget.onClose)
+            : null,
         title: SignalBuilder(
           builder: (context) =>
               Text(l10n.networkEditNamed(_controller.name.value)),
@@ -151,21 +211,35 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       body: TabBarView(
         controller: _tabs,
         children: [
-          _KeepAlive(
-            child: EditorBasicTab(
+          _keepAliveTab(
+            (key) => EditorBasicTab(
+              key: key,
               controller: _controller,
               formKey: _basicForm,
               onChanged: _revalidate,
             ),
           ),
-          _KeepAlive(
-            child: EditorAdvancedTab(
+          _keepAliveTab(
+            (key) => EditorAdvancedTab(
+              key: key,
               controller: _controller,
               formKey: _advancedForm,
               onChanged: _revalidate,
             ),
           ),
         ],
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: RestartBar(
+        toolbarKey: const ValueKey('network-editor-restart-toolbar'),
+        visible: () => _controller.showRestartBar.value,
+        applying: () => _controller.applying.value,
+        noticeTooltip: l10n.networkRestartNotice,
+        label: l10n.networkRestartRequired,
+        discardLabel: l10n.networkDiscard,
+        applyLabel: l10n.networkSaveAndRestart,
+        onDiscard: _controller.discard,
+        onApply: _saveAndRestart,
       ),
     );
     // Only the page that owns the route guards its pop; the list's pane passes
@@ -174,6 +248,8 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
     return EditorPopGuard(
       basicValid: _basicValid,
       advancedValid: _advancedValid,
+      hasPendingChanges: _controller.hasPendingChanges,
+      applying: _controller.applying,
       guardKey: _guardKey,
       child: page,
     );

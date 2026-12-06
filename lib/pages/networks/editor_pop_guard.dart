@@ -14,6 +14,8 @@ class EditorPopGuard extends StatelessWidget {
     super.key,
     required this.basicValid,
     required this.advancedValid,
+    required this.hasPendingChanges,
+    required this.applying,
     required this.guardKey,
     required this.child,
   });
@@ -22,15 +24,24 @@ class EditorPopGuard extends StatelessWidget {
   final Signal<bool> basicValid;
   final Signal<bool> advancedValid;
 
+  /// Whether the running network has unapplied changes, or is restarting.
+  final ReadonlySignal<bool> hasPendingChanges;
+  final ReadonlySignal<bool> applying;
+
   /// The key the editor registered its exit guard under.
   final Key guardKey;
 
   final Widget child;
 
-  bool get _canLeave => basicValid.value && advancedValid.value;
+  bool get _canLeave =>
+      basicValid.value &&
+      advancedValid.value &&
+      !hasPendingChanges.value &&
+      !applying.value;
 
-  /// Asks about an editor that holds invalid input, then leaves it.
+  /// Asks about an editor that holds invalid or unapplied input, then leaves it.
   Future<void> _leave(BuildContext context) async {
+    if (applying.value) return;
     if (!await confirmLeavingPage(context, guardKey)) return;
     if (!context.mounted) return;
     Navigator.of(context).pop();

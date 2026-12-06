@@ -6,16 +6,23 @@ import 'package:uuid/uuid.dart';
 
 import '../../constants/builtin_bookmarks.dart';
 
+import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/backend/privilege.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/dns_name.dart';
 
 import '../../signals/backend.dart' as backends;
 import '../../signals/bookmarks.dart' as saved;
+import '../../signals/instance_logs.dart';
+import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as stored;
 import '../../utils/crypto_utils.dart';
 import '../../utils/line_formats.dart';
+
+import 'network_tun_access.dart';
+
+part 'editor_apply.dart';
 
 part 'editor_signals.dart';
 
@@ -37,8 +44,13 @@ class NetworkEditorController {
     required this.id,
     required this.showMessage,
     ReadonlySignal<BackendKind>? backendKind,
+    ReadonlySignal<NetworkBackend>? backend,
+    ReadonlySignal<Map<String, Instance>>? runningInstances,
+    this.showTunPermissionWarning,
     List<Bookmark>? sharedBookmarks,
   }) : backendKind = backendKind ?? backends.backendKind,
+       _backend = backend ?? backends.backend,
+       _runningInstances = runningInstances ?? running.instances,
        sharedBookmarks = sharedBookmarks ?? builtinBookmarks {
     working.value = stored.latestNetwork(id)?.copy();
     // Started eagerly, so every bound primitive follows the working copy.
@@ -58,6 +70,18 @@ class NetworkEditorController {
         if (entry.value.signal.peek() != next) entry.value.signal.value = next;
       }
     });
+    var wasRunning = isRunning.peek();
+    _stopRunningEffect = effect(() {
+      final nowRunning = isRunning.value;
+      if (wasRunning && !nowRunning && !applying.peek()) {
+        final draft = working.peek();
+        final current = stored.networks.peek()[id];
+        if (draft != null && current != null && !draft.sameConfigAs(current)) {
+          _scheduleSave(draft);
+        }
+      }
+      wasRunning = nowRunning;
+    });
   }
 
   /// Key of the network in the saved network collection.
@@ -65,6 +89,12 @@ class NetworkEditorController {
 
   /// Reports a failed save; the edit on screen stays.
   final void Function(String message) showMessage;
+
+  /// Explains missing TUN privileges before restarting a running network.
+  final Future<void> Function(Network network)? showTunPermissionWarning;
+
+  final ReadonlySignal<NetworkBackend> _backend;
+  final ReadonlySignal<Map<String, Instance>> _runningInstances;
 
   /// A deep, independent copy of the saved network, or null for an unknown id.
   final Signal<Network?> working = signal(null);
@@ -83,6 +113,31 @@ class NetworkEditorController {
 
   /// The active backend's kind, so backend-aware editor sections can update.
   final ReadonlySignal<BackendKind> backendKind;
+
+  /// Whether a save-and-restart operation is currently in flight.
+  final Signal<bool> applying = signal(false);
+
+  /// Bumped when [discard] resets the working copy so form fields remount.
+  final Signal<int> resetRevision = signal(0);
+
+  /// Whether this network is currently running.
+  late final ReadonlySignal<bool> isRunning = computed(
+    () => _runningInstances.value.containsKey(id),
+  )..peek();
+
+  /// Whether edits to a running network are staged and waiting to be applied.
+  late final ReadonlySignal<bool> hasPendingChanges = computed(() {
+    if (!isRunning.value) return false;
+    final draft = working.value;
+    final current = stored.networks.value[id];
+    if (draft == null || current == null) return false;
+    return !draft.sameConfigAs(current);
+  })..peek();
+
+  /// Whether the floating restart toolbar should be shown.
+  late final ReadonlySignal<bool> showRestartBar = computed(
+    () => !missing.value && (applying.value || hasPendingChanges.value),
+  )..peek();
 
   late final startupSupported = computed(
     () => !Platform.isAndroid || backendKind.value == BackendKind.service,
@@ -123,6 +178,9 @@ class NetworkEditorController {
   /// The same push for the peer rows' bookmark flags.
   late final void Function() _stopBookmarks;
 
+  /// Flushes staged edits if the network stops externally while editing.
+  late final void Function() _stopRunningEffect;
+
   /// The name the app bar shows; one primitive, so only the title rebuilds.
   ReadonlySignal<String> get name => select('name', (n) => n.networkName, '');
 
@@ -145,7 +203,7 @@ class NetworkEditorController {
   ];
 
   /// Applies [change] to an independent draft, updates bound fields, and
-  /// schedules its save after a pause in edits.
+  /// schedules its save after a pause in edits unless the network is running.
   void update(void Function(Network) change) {
     if (_disposed) return;
     final current = working.value;
@@ -154,6 +212,14 @@ class NetworkEditorController {
     change(next);
     next.updatedAt = DateTime.now().toUtc();
     working.value = next;
+    if (isRunning.peek()) {
+      stored.discardNetworkEdit(id);
+      return;
+    }
+    _scheduleSave(next);
+  }
+
+  void _scheduleSave(Network next) {
     stored.scheduleNetworkEdit(
       id,
       next,
@@ -191,6 +257,7 @@ class NetworkEditorController {
     startupSupported.dispose();
     _stopFields();
     _stopBookmarks();
+    _stopRunningEffect();
     for (final field in _fields) {
       field.signal.dispose();
     }
@@ -203,6 +270,11 @@ class NetworkEditorController {
     for (final signal in <ReadonlySignal<Object?>>[
       working,
       missing,
+      applying,
+      resetRevision,
+      isRunning,
+      hasPendingChanges,
+      showRestartBar,
       nodes,
       listeners,
       mappedListeners,

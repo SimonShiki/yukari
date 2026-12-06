@@ -69,6 +69,9 @@ Future<bool> _writeNetworkEdit(String id, _NetworkEdit edit) async {
   }
 }
 
+/// Cancels any pending debounced edit timer for [id] without writing it.
+void discardNetworkEdit(String id) => _discardNetworkEdit(id);
+
 void _discardNetworkEdit(String id) =>
     _pendingNetworkEdits.remove(id)?.timer.cancel();
 
