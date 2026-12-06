@@ -29,12 +29,19 @@ interface PagesContext {
 }
 
 export function onRequest({ request, next }: PagesContext) {
+    const url = new URL(request.url);
+    if (
+        LOCALES.some(l => url.pathname === `/${l}` || url.pathname.startsWith(`/${l}/`)) ||
+        /\.[a-z0-9]+$/i.test(url.pathname)
+    ) {
+        return next();
+    }
+
     const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)yukari-locale=([^;]+)/)?.[1];
     const locale = cookie && LOCALES.includes(cookie) ? cookie : detectLocale(request.headers.get('accept-language'));
 
     if (locale === DEFAULT_LOCALE) return next();
 
-    const url = new URL(request.url);
     url.pathname = url.pathname === '/' ? `/${locale}` : `/${locale}${url.pathname}`;
 
     const headers = new Headers({ Location: url.toString(), Vary: 'Accept-Language, Cookie' });
