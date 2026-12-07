@@ -6,7 +6,9 @@ import 'package:qrs_dart/qrs_dart.dart';
 import 'package:yukari/controllers/share/qr_share_send_controller.dart';
 import 'package:yukari/share/share_bundle.dart';
 import 'package:yukari/share/share_document.dart';
+import 'package:yukari/share/share_host_candidates.dart';
 import 'package:yukari/share/share_options.dart';
+import 'package:yukari/share/share_self_peer.dart';
 import 'package:yukari/share/share_targets.dart';
 
 import '../share/share_fixture.dart';
@@ -28,7 +30,12 @@ QrShareSendController controllerFor(
 /// asked for, with both extras on offer.
 QrShareSendController optionsController(
   ShareDocument Function(ShareOptions options) documentFor, {
-  ShareExtras extras = (selfPeer: true, configs: true),
+  ShareExtras extras = const ShareExtras(
+    selfPeer: true,
+    dnsConfigs: true,
+    transportConfigs: true,
+    stunConfigs: true,
+  ),
   List<ShareOptions>? asked,
 }) {
   final controller = QrShareSendController(
@@ -321,14 +328,14 @@ void main() {
     final controller = controllerFor([streamingDocument()]);
     final payload = controller.payloadBytes.value;
 
-    expect(controller.selfPeerAvailable, isFalse);
-    expect(controller.configsAvailable, isFalse);
+    expect(controller.extras.selfPeer, isFalse);
+    expect(controller.extras.dnsConfigs, isFalse);
 
-    controller.setIncludeSelf(true);
-    controller.setIncludeConfigs(true);
+    controller.setSelfPeerMode(SelfPeerMode.append);
+    controller.setIncludeDns(true);
 
-    expect(controller.includeSelf.value, isFalse);
-    expect(controller.includeConfigs.value, isFalse);
+    expect(controller.selfPeerMode.value, SelfPeerMode.off);
+    expect(controller.includeDns.value, isFalse);
     expect(
       controller.documents.value.single.encode(),
       streamingDocument().encode(),
@@ -341,7 +348,9 @@ void main() {
   ) async {
     final asked = <ShareOptions>[];
     final controller = optionsController(
-      (options) => noiseNetworkShare(peers: options.includeSelf ? 40 : 12),
+      (options) => noiseNetworkShare(
+        peers: options.selfPeerMode != SelfPeerMode.off ? 40 : 12,
+      ),
       asked: asked,
     );
     controller.play();
@@ -350,11 +359,11 @@ void main() {
     final payload = controller.payloadBytes.value;
     final blocks = controller.blockCount.value;
 
-    controller.setIncludeSelf(true);
+    controller.setSelfPeerMode(SelfPeerMode.append);
     await tester.pump();
 
-    expect(asked.single, (includeSelf: true, includeConfigs: false));
-    expect(controller.includeSelf.value, isTrue);
+    expect(asked.single.selfPeerMode, SelfPeerMode.append);
+    expect(controller.selfPeerMode.value, SelfPeerMode.append);
     expect(controller.documents.value.single.peers, hasLength(40));
     expect(controller.payloadBytes.value, isNot(payload));
     expect(controller.blockCount.value, isNot(blocks));
@@ -374,7 +383,7 @@ void main() {
     tester,
   ) async {
     final controller = optionsController(
-      (options) => options.includeConfigs
+      (options) => options.includeTransport
           ? sharedNetworkDocument()
           : noiseNetworkShare(peers: 12),
     );
@@ -382,7 +391,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.playing.value, isTrue);
 
-    controller.setIncludeConfigs(true);
+    controller.setIncludeTransport(true);
     await tester.pump();
 
     expect(controller.staticShare, isTrue);
@@ -400,17 +409,17 @@ void main() {
     final controller = optionsController((options) => sharedNetworkDocument());
     controller.exporting.value = true;
 
-    controller.setIncludeSelf(true);
+    controller.setSelfPeerMode(SelfPeerMode.append);
 
-    expect(controller.includeSelf.value, isFalse);
+    expect(controller.selfPeerMode.value, SelfPeerMode.off);
     expect(
       controller.documents.value.single.encode(),
       sharedNetworkDocument().encode(),
     );
 
     controller.exporting.value = false;
-    controller.setIncludeSelf(true);
-    expect(controller.includeSelf.value, isTrue);
+    controller.setSelfPeerMode(SelfPeerMode.append);
+    expect(controller.selfPeerMode.value, SelfPeerMode.append);
   });
 
   test('an unavailable option never asks the resolver', () {
@@ -421,12 +430,16 @@ void main() {
       asked: asked,
     );
 
-    controller.setIncludeSelf(true);
-    controller.setIncludeConfigs(true);
+    controller.setSelfPeerMode(SelfPeerMode.append);
+    controller.setIncludeDns(true);
+    controller.setIncludeTransport(true);
+    controller.setIncludeStun(true);
 
     expect(asked, isEmpty);
-    expect(controller.includeSelf.value, isFalse);
-    expect(controller.includeConfigs.value, isFalse);
+    expect(controller.selfPeerMode.value, SelfPeerMode.off);
+    expect(controller.includeDns.value, isFalse);
+    expect(controller.includeTransport.value, isFalse);
+    expect(controller.includeStun.value, isFalse);
   });
 
   test('a resolution with nothing left keeps the share on screen', () {
@@ -435,25 +448,44 @@ void main() {
       documents: [streamingDocument()],
       refreshRate: 60,
       random: Random(7),
-      extras: (selfPeer: true, configs: false),
+      extras: const ShareExtras(selfPeer: true),
       resolve: (options) {
         asked.add(options);
         return (
           documents: const <ShareDocument>[],
           reason: ShareUnavailableReason.networkMissing,
-          extras: (selfPeer: false, configs: false),
+          extras: noShareExtras,
         );
       },
     );
     addTearDown(controller.dispose);
 
-    controller.setIncludeSelf(true);
+    controller.setSelfPeerMode(SelfPeerMode.append);
 
     expect(asked, hasLength(1));
-    expect(controller.includeSelf.value, isFalse);
+    expect(controller.selfPeerMode.value, SelfPeerMode.off);
     expect(
       controller.documents.value.single.encode(),
       streamingDocument().encode(),
     );
+  });
+
+  test('detectPublicAddress probes once and appends public IPv4 candidate', () async {
+    final controller = QrShareSendController(
+      documents: [streamingDocument()],
+      refreshRate: 60,
+      random: Random(7),
+      loadLocalHosts: () async => const [],
+      probePublicHost: () async =>
+          (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.detectPublicAddress();
+
+    expect(controller.probingPublicHost.value, isFalse);
+    expect(controller.hostCandidates.value, [
+      (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
+    ]);
   });
 }

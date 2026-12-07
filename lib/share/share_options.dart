@@ -1,18 +1,79 @@
-/// What a network share may add on top of the peers it carries.
-///
-/// Both extras are opt-in and default off, so a share with neither selected is
-/// byte-for-byte the document the app wrote before they existed.
-typedef ShareOptions = ({bool includeSelf, bool includeConfigs});
+import 'package:yukari_core/models/node.dart';
 
-/// The options a share opens with: neither extra travels.
-const ShareOptions noShareOptions = (includeSelf: false, includeConfigs: false);
+import 'share_document.dart';
+import 'share_self_peer.dart';
 
-/// Which extras a resolved share can still offer.
-///
-/// A sender reads this to hide an option its target cannot honour: adding this
-/// device needs a dialable listener, and configs need something that differs
-/// from the import defaults.
-typedef ShareExtras = ({bool selfPeer, bool configs});
+/// Customizations a sender applies when building a network share.
+final class ShareOptions {
+  const ShareOptions({
+    this.selfPeerMode = SelfPeerMode.off,
+    this.selfHost,
+    this.includeSelfPublicKey = true,
+    this.resolvedSelfPublicKey,
+    this.excludedPeerIndices = const {},
+    this.includeDns = false,
+    this.includeTransport = false,
+    this.includeStun = false,
+  });
 
-/// The extras of a share that can offer none, as a node share always does.
-const ShareExtras noShareExtras = (selfPeer: false, configs: false);
+  final SelfPeerMode selfPeerMode;
+  final String? selfHost;
+  final bool includeSelfPublicKey;
+  final String? resolvedSelfPublicKey;
+  final Set<int> excludedPeerIndices;
+  final bool includeDns;
+  final bool includeTransport;
+  final bool includeStun;
+
+  ShareOptions copyWith({
+    SelfPeerMode? selfPeerMode,
+    String? selfHost,
+    bool? includeSelfPublicKey,
+    String? resolvedSelfPublicKey,
+    Set<int>? excludedPeerIndices,
+    bool? includeDns,
+    bool? includeTransport,
+    bool? includeStun,
+  }) => ShareOptions(
+    selfPeerMode: selfPeerMode ?? this.selfPeerMode,
+    selfHost: selfHost ?? this.selfHost,
+    includeSelfPublicKey: includeSelfPublicKey ?? this.includeSelfPublicKey,
+    resolvedSelfPublicKey:
+        resolvedSelfPublicKey ?? this.resolvedSelfPublicKey,
+    excludedPeerIndices: excludedPeerIndices ?? this.excludedPeerIndices,
+    includeDns: includeDns ?? this.includeDns,
+    includeTransport: includeTransport ?? this.includeTransport,
+    includeStun: includeStun ?? this.includeStun,
+  );
+}
+
+/// Default share options: no self-peer and no optional config groups.
+const ShareOptions noShareOptions = ShareOptions();
+
+/// Which customizations a resolved share target can offer in the UI.
+final class ShareExtras {
+  const ShareExtras({
+    this.selfPeer = false,
+    this.selfPeerNeedsHost = false,
+    this.selfPeerRequired = false,
+    this.selfPublicKeyAvailable = false,
+    this.dnsConfigs = false,
+    this.transportConfigs = false,
+    this.stunConfigs = false,
+    this.selectablePeers = const [],
+    this.preview,
+  });
+
+  final bool selfPeer;
+  final bool selfPeerNeedsHost;
+  final bool selfPeerRequired;
+  final bool selfPublicKeyAvailable;
+  final bool dnsConfigs;
+  final bool transportConfigs;
+  final bool stunConfigs;
+  final List<Node> selectablePeers;
+  final ShareDocument? preview;
+}
+
+/// Extras for a target that offers no customizations (such as a node share).
+const ShareExtras noShareExtras = ShareExtras();

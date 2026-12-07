@@ -1,47 +1,29 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/node.dart';
 
+import '../utils/crypto_utils.dart';
 import 'share_document.dart';
 
-/// Hosts that name the sender's own machine instead of an address another
-/// device can dial: a wildcard bind, a loopback name, or no host at all.
+/// How a network share includes the sender's own device as a peer.
+enum SelfPeerMode { off, append, directOnly }
+
+const Set<String> _wildcardHosts = {'', '0.0.0.0', '::', '0:0:0:0:0:0:0:0'};
+
 const Set<String> _undialableHosts = {
-  '',
-  '0.0.0.0',
-  '::',
-  '0:0:0:0:0:0:0:0',
+  ..._wildcardHosts,
   '127.0.0.1',
   '::1',
   'localhost',
 };
 
-/// The peer a share of [network] adds for this device, or null when it cannot
-/// add one: the network publishes no address another device could dial, one of
-/// its saved peers already sits at that address, or the share has no room left
-/// under [shareMaxPeers].
-///
-/// The sender's availability and the peer the masker writes come from this one
-/// answer, so the switch a user sees and the peers a share carries cannot
-/// disagree.
-SharedPeer? selfPeerForShare(Network network) {
-  final self = selfPeerOf(network);
-  if (self == null) return null;
-  if (network.nodes.length + 1 > shareMaxPeers) return null;
-  return network.nodes.any((node) => node.url == self.url) ? null : self;
-}
-
-/// A peer entry that offers this device to whoever receives the share, or null
-/// when the network publishes no address another device could dial.
-///
-/// A mapped listener is what the network advertises to peers outside the local
-/// one, so its first dialable connection URL is tried first. The peer carries
-/// [Network.secureMode]'s public key when that mode is on and the key is one a
-/// peer can authenticate with, so the receiver can pin this device; without a
-/// usable key the peer is still offered, as the receiver can join with the
-/// network secret alone.
-SharedPeer? selfPeerOf(Network network) {
+/// All unique, dialable, credential-free listener URLs on [network],
+/// preferring mapped listeners first.
+List<Uri> dialableListenersOf(Network network) {
+  final seen = <Uri>{};
+  final result = <Uri>[];
   for (final listener in [...network.mappedListeners, ...network.listeners]) {
     if (listener.userInfo.isNotEmpty ||
         !isValidNodeUrl(listener.toString(), listener) ||
@@ -49,14 +31,114 @@ SharedPeer? selfPeerOf(Network network) {
         !shareableHost(listener.host)) {
       continue;
     }
-    return SharedPeer(url: listener, publicKey: _publicKeyOf(network));
+    if (seen.add(listener)) result.add(listener);
   }
-  return null;
+  return result;
 }
 
-/// Whether [host] names this machine rather than an address another device can
-/// reach: a wildcard bind, a loopback address in any written form, or the
-/// loopback name.
+/// All unique, credential-free wildcard listeners on [network] that can be
+/// paired with a reachable host address.
+List<Uri> wildcardListenersOf(Network network) {
+  final seen = <Uri>{};
+  final result = <Uri>[];
+  for (final listener in network.listeners) {
+    if (listener.userInfo.isNotEmpty ||
+        !_wildcardHosts.contains(listener.host.toLowerCase())) {
+      continue;
+    }
+    final probe = listener.replace(host: '127.0.0.1');
+    if (!isValidNodeUrl(probe.toString(), probe)) continue;
+    if (seen.add(listener)) result.add(listener);
+  }
+  return result;
+}
+
+/// Whether [network] has any dialable or wildcard listener to offer itself.
+bool canOfferSelfPeer(Network network) =>
+    dialableListenersOf(network).isNotEmpty ||
+    wildcardListenersOf(network).isNotEmpty;
+
+/// Builds dialable peer URLs for [host] from [network]'s wildcard listeners
+/// (falling back to dialable listeners when no wildcard listener exists).
+List<Uri> synthesizeListenersForHost(Network network, String host) {
+  final trimmed = host.trim();
+  if (trimmed.isEmpty || _undialable(trimmed) || !shareableHost(trimmed)) {
+    return const [];
+  }
+  final isIpv6 = InternetAddress.tryParse(trimmed)?.type == InternetAddressType.IPv6;
+  final wildcards = wildcardListenersOf(network);
+  final templates = wildcards.isNotEmpty
+      ? wildcards
+      : dialableListenersOf(network);
+  final seen = <Uri>{};
+  final result = <Uri>[];
+  for (final template in templates) {
+    if (isIpv6 && template.host == '0.0.0.0') continue;
+    final candidate = Uri(
+      scheme: template.scheme,
+      host: trimmed,
+      port: template.hasPort ? template.port : null,
+      path: template.path.isEmpty ? null : template.path,
+    );
+    if (!isValidNodeUrl(candidate.toString(), candidate)) continue;
+    if (seen.add(candidate)) result.add(candidate);
+  }
+  return result;
+}
+
+/// The public key already stored on [network] for secure mode, if valid.
+String? syncPublicKeyOf(Network network) {
+  final mode = network.secureMode;
+  if (mode == null || !mode.enabled) return null;
+  return _validBase64Key(mode.localPublicKey);
+}
+
+/// Whether [network] has a public key or a private key it can derive one from.
+bool hasUsablePublicKeySource(Network network) {
+  final mode = network.secureMode;
+  if (mode == null || !mode.enabled) return false;
+  return _validBase64Key(mode.localPublicKey) != null ||
+      _validBase64Key(mode.localPrivateKey) != null;
+}
+
+/// Resolves [network]'s secure-mode public key, deriving it from
+/// `localPrivateKey` if `localPublicKey` is absent.
+Future<String?> resolvePublicKeyOf(Network network) async {
+  if (syncPublicKeyOf(network) case final key?) return key;
+  final mode = network.secureMode;
+  if (mode == null || !mode.enabled) return null;
+  final privateKey = _validBase64Key(mode.localPrivateKey);
+  if (privateKey == null) return null;
+  try {
+    return await derivePublicKey(privateKey);
+  } on ArgumentError {
+    return null;
+  }
+}
+
+/// Builds the [SharedPeer] entries for this device on [network].
+List<SharedPeer> selfPeersForShare(
+  Network network, {
+  String? customHost,
+  bool includePublicKey = true,
+  String? resolvedPublicKey,
+  Set<Uri> existingPeerUrls = const {},
+}) {
+  final trimmedHost = customHost?.trim() ?? '';
+  final urls = trimmedHost.isNotEmpty
+      ? synthesizeListenersForHost(network, trimmedHost)
+      : dialableListenersOf(network);
+  if (urls.isEmpty) return const [];
+  final publicKey = includePublicKey
+      ? (resolvedPublicKey ?? syncPublicKeyOf(network))
+      : null;
+  return [
+    for (final url in urls)
+      if (!existingPeerUrls.contains(url))
+        SharedPeer(url: url, publicKey: publicKey),
+  ];
+}
+
 bool _undialable(String host) {
   final lower = host.toLowerCase();
   return _undialableHosts.contains(lower) ||
@@ -64,12 +146,8 @@ bool _undialable(String host) {
       lower.startsWith('::ffff:127.');
 }
 
-/// The public key a receiver can pin this device with, or null when secure
-/// mode is off or the key is not the 32-byte one that mode uses.
-String? _publicKeyOf(Network network) {
-  final secureMode = network.secureMode;
-  if (secureMode == null || !secureMode.enabled) return null;
-  final key = secureMode.localPublicKey?.trim();
+String? _validBase64Key(String? raw) {
+  final key = raw?.trim();
   if (key == null || key.isEmpty) return null;
   try {
     return base64.decode(key).length == 32 ? key : null;

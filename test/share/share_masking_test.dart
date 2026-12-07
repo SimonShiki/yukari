@@ -315,12 +315,12 @@ void main() {
   });
 
   test('offers this device from the mapped listener before the local one', () {
-    final peer = selfPeerOf(
+    final peer = selfPeersForShare(
       listenerNetwork(
         mapped: [Uri.parse('udp://198.51.100.7:11010')],
         local: [Uri.parse('tcp://198.51.100.8:11010')],
       ),
-    );
+    ).firstOrNull;
 
     expect(peer?.address, 'udp://198.51.100.7:11010');
     expect(peer?.url.scheme, 'udp');
@@ -328,7 +328,7 @@ void main() {
   });
 
   test('uses the first dialable listener URL', () {
-    final peer = selfPeerOf(
+    final peer = selfPeersForShare(
       listenerNetwork(
         mapped: [Uri.parse('tcp://198.51.100.7:11010')],
         local: [
@@ -337,7 +337,7 @@ void main() {
           Uri.parse('wss://198.51.100.9:443'),
         ],
       ),
-    );
+    ).firstOrNull;
 
     expect(peer?.address, 'tcp://198.51.100.7:11010');
     expect(peer?.url.scheme, 'tcp');
@@ -356,23 +356,23 @@ void main() {
       final network = listenerNetwork(
         local: [Uri(scheme: 'tcp', host: host, port: 11010)],
       );
-      expect(selfPeerOf(network), isNull, reason: host);
+      expect(selfPeersForShare(network), isEmpty, reason: host);
     }
 
-    expect(selfPeerOf(listenerNetwork()), isNull);
+    expect(selfPeersForShare(listenerNetwork()), isEmpty);
     expect(
-      selfPeerOf(
+      selfPeersForShare(
         listenerNetwork(local: [Uri.parse('tcp://user:pass@198.51.100.7:1')]),
       ),
-      isNull,
+      isEmpty,
       reason: 'a listener credential is never shared',
     );
   });
 
   test('keeps the listener path a websocket peer needs', () {
-    final peer = selfPeerOf(
+    final peer = selfPeersForShare(
       listenerNetwork(local: [Uri.parse('wss://198.51.100.7:443/ws')]),
-    );
+    ).firstOrNull;
 
     expect(peer?.address, 'wss://198.51.100.7:443/ws');
     expect(peer?.url.path, '/ws');
@@ -380,12 +380,12 @@ void main() {
   });
 
   test('keeps the first connection URL when listener paths differ', () {
-    final peer = selfPeerOf(
+    final peer = selfPeersForShare(
       listenerNetwork(
         mapped: [Uri.parse('wss://198.51.100.7:443/ws')],
         local: [Uri.parse('tcp://198.51.100.7:443')],
       ),
-    );
+    ).firstOrNull;
 
     expect(peer?.url.scheme, 'wss');
     expect(peer?.url.path, '/ws');
@@ -394,7 +394,7 @@ void main() {
   test('shares a self peer the receiver reaches on the same path', () {
     final document = shareNetwork(
       listenerNetwork(local: [Uri.parse('wss://198.51.100.7:443/ws')]),
-      options: (includeSelf: true, includeConfigs: false),
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
     );
 
     final imported = networkFromShare(
@@ -411,7 +411,7 @@ void main() {
       ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
       ..secureMode = SecureMode(enabled: true, localPublicKey: ' $key ');
 
-    expect(selfPeerOf(network)?.publicKey, key);
+    expect(selfPeersForShare(network).firstOrNull?.publicKey, key);
   });
 
   test('offers this device without a key it cannot publish', () {
@@ -432,7 +432,7 @@ void main() {
         ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
         ..secureMode = secureMode;
 
-      final peer = selfPeerOf(network);
+      final peer = selfPeersForShare(network).firstOrNull;
       expect(peer?.address, 'tcp://198.51.100.7:11010');
       expect(peer?.publicKey, isNull, reason: '$secureMode');
     }
@@ -445,7 +445,7 @@ void main() {
 
     final document = shareNetwork(
       network,
-      options: (includeSelf: true, includeConfigs: false),
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
     );
 
     expect(document.peers.map((peer) => peer.address), [
@@ -466,25 +466,18 @@ void main() {
 
     final document = shareNetwork(
       network,
-      options: (includeSelf: true, includeConfigs: false),
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
     );
 
     expect(document.peers.map((peer) => peer.address), [
       'tcp://relay.example.com:11010',
     ]);
-    expect(
-      selfPeerForShare(network),
-      isNull,
-      reason: 'the switch must say what the share would do',
-    );
   });
 
-  test('offers this device only while the share has room for it', () {
+  test('caps total peers at shareMaxPeers when appending self peers', () {
     final network = listenerNetwork(
       local: [Uri.parse('tcp://198.51.100.7:11010')],
     );
-    expect(selfPeerForShare(network), isNotNull);
-
     network.nodes = [
       for (var index = 0; index < shareMaxPeers; index++)
         Node(
@@ -493,7 +486,11 @@ void main() {
         ),
     ];
 
-    expect(selfPeerForShare(network), isNull);
+    final document = shareNetwork(
+      network,
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
+    );
+    expect(document.peers, hasLength(shareMaxPeers));
   });
 
   test('a share with no options changes nothing on the wire', () {
@@ -513,7 +510,7 @@ void main() {
             ..dnsZone = 'home.example.com.');
     // The network does differ from the defaults, so only the option can keep
     // the key off the wire.
-    expect(configsOf(network), isNotNull);
+    expect(configsOf(network, includeTransport: true), isNotNull);
 
     final plain = shareNetwork(network);
 
@@ -530,7 +527,11 @@ void main() {
 
     final document = shareNetwork(
       plain,
-      options: (includeSelf: false, includeConfigs: true),
+      options: const ShareOptions(
+        includeDns: true,
+        includeTransport: true,
+        includeStun: true,
+      ),
     );
 
     expect(document.configs, isNull);
@@ -556,7 +557,7 @@ void main() {
         ..flags = (NetworkFlags()
           ..noTun = true
           ..acceptDns = true),
-      options: (includeSelf: false, includeConfigs: true),
+      options: const ShareOptions(includeDns: true, includeTransport: true),
     );
 
     expect(document.configs?.noTun, isTrue);
@@ -570,7 +571,7 @@ void main() {
         ..flags = (NetworkFlags()
           ..acceptDns = true
           ..dnsZone = 'home.example.com.'),
-      options: (includeSelf: false, includeConfigs: true),
+      options: const ShareOptions(includeDns: true),
     );
 
     expect(document.configs?.noTun, isFalse);
@@ -603,6 +604,100 @@ void main() {
     expect(network.flags.acceptDns, defaults.acceptDns);
     expect(network.flags.dnsZone, defaults.dnsZone);
     expect(network.dns, isNull);
+  });
+
+  test('shares essential CIDR, encryption, secure, and private mode automatically', () {
+    final sender = listenerNetwork()
+      ..dhcp = false
+      ..ipv4 = '10.144.144.1/24'
+      ..dhcpv6 = false
+      ..ipv6 = 'fd00:1234::1/64'
+      ..secureMode = SecureMode(
+        enabled: true,
+        localPrivateKey: base64.encode(List<int>.filled(32, 3)),
+      )
+      ..flags = (NetworkFlags()
+        ..enableIpv6 = true
+        ..enableEncryption = true
+        ..encryptionAlgorithm = EncryptionAlgorithm.chacha20
+        ..privateMode = true);
+
+    final doc = shareNetwork(sender);
+    final decoded = ShareDocument.decode(doc.encode());
+    final imported = networkFromShare(decoded, takenNames: []);
+
+    expect(imported.dhcp, isTrue);
+    expect(imported.dhcpIpv4Cidr, '10.144.144.0/24');
+    expect(imported.ipv4, isNull);
+    expect(imported.dhcpv6, isTrue);
+    expect(imported.dhcpIpv6Cidr, 'fd00:1234::/64');
+    expect(imported.ipv6, isNull);
+    expect(imported.flags.encryptionAlgorithm, EncryptionAlgorithm.chacha20);
+    expect(imported.flags.privateMode, isTrue);
+    expect(imported.secureMode?.enabled, isTrue);
+    expect(imported.secureMode?.localPrivateKey, isNull);
+  });
+
+  test('supports directOnly mode, peer filtering, and wildcard host synthesis', () {
+    final network = Network()
+      ..networkName = 'alpha'
+      ..listeners = [
+        Uri.parse('tcp://0.0.0.0:11010'),
+        Uri.parse('udp://0.0.0.0:11010'),
+      ]
+      ..nodes = [
+        Node(url: Uri.parse('tcp://relay1.example.com:11010'), name: 'r1'),
+        Node(url: Uri.parse('tcp://relay2.example.com:11010'), name: 'r2'),
+      ];
+
+    final filtered = shareNetwork(
+      network,
+      options: const ShareOptions(excludedPeerIndices: {0}),
+    );
+    expect(
+      filtered.peers.map((p) => p.address),
+      ['tcp://relay2.example.com:11010'],
+    );
+
+    final direct = shareNetwork(
+      network,
+      options: const ShareOptions(
+        selfPeerMode: SelfPeerMode.directOnly,
+        selfHost: '192.168.1.50',
+      ),
+    );
+    expect(direct.peers.map((p) => p.address), [
+      'tcp://192.168.1.50:11010',
+      'udp://192.168.1.50:11010',
+    ]);
+  });
+
+  test('shares optional transport and STUN configs when opted in', () {
+    final network = listenerNetwork()
+      ..stunServers = ['stun.example.com:3478']
+      ..flags = (NetworkFlags()
+        ..mtu = 1420
+        ..defaultProtocol = NodeProtocol.quic
+        ..compressionAlgorithm = CompressionAlgorithm.zstd
+        ..latencyFirst = true);
+
+    final doc = shareNetwork(
+      network,
+      options: const ShareOptions(includeTransport: true, includeStun: true),
+    );
+    expect(doc.configs?.hasTransport, isTrue);
+    expect(doc.configs?.hasStun, isTrue);
+
+    final imported = networkFromShare(
+      ShareDocument.decode(doc.encode()),
+      takenNames: [],
+    );
+
+    expect(imported.flags.mtu, 1420);
+    expect(imported.flags.defaultProtocol, NodeProtocol.quic);
+    expect(imported.flags.compressionAlgorithm, CompressionAlgorithm.zstd);
+    expect(imported.flags.latencyFirst, isTrue);
+    expect(imported.stunServers, ['stun.example.com:3478']);
   });
 }
 

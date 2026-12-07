@@ -4,7 +4,9 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../controllers/share/qr_share_send_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../share/share_document.dart';
+import '../../share/share_self_peer.dart';
 import '../../share/share_targets.dart';
+import '../../signals/networks.dart' as networks;
 import '../../utils/file_save.dart';
 import '../../widgets/empty_state/empty_state.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
@@ -55,16 +57,24 @@ class _QrShareSendPageState extends State<QrShareSendPage>
     super.didChangeDependencies();
     if (_controller != null) return;
     final target = resolveShareItems(widget.kind, widget.ids);
-    if (target.documents.isEmpty) {
+    if (target.reason != null ||
+        (target.documents.isEmpty && !target.extras.selfPeerRequired)) {
       _unavailable = target.reason ?? ShareUnavailableReason.unsupported;
       return;
     }
+    final singleNetwork = widget.kind == ShareKind.network &&
+            widget.ids.length == 1
+        ? networks.latestNetwork(widget.ids.first)
+        : null;
     final controller = QrShareSendController(
       documents: target.documents,
       refreshRate: View.of(context).display.refreshRate,
       extras: target.extras,
       resolve: (options) =>
           resolveShareItems(widget.kind, widget.ids, options: options),
+      resolvePublicKey: singleNetwork == null
+          ? null
+          : () => resolvePublicKeyOf(singleNetwork),
     );
     // The page owns this controller, so it starts the stream: opening the share
     // is the user asking to send, not asking to press play first.
@@ -136,8 +146,9 @@ class _QrShareSendPageState extends State<QrShareSendPage>
       spacing: 16,
       children: [
         SignalBuilder(
-          builder: (context) =>
-              QrShareSummaryCard(documents: controller.documents.value),
+          builder: (context) => QrShareSummaryCard(
+            documents: controller.summaryDocuments.value,
+          ),
         ),
         ShareExtraOptions(controller: controller),
         QrStreamCard(controller: controller),

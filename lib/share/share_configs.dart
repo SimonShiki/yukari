@@ -1,88 +1,236 @@
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/network_flags.dart';
+import 'package:yukari_core/models/node.dart';
 import 'package:yukari_core/utils/dns_name.dart';
 
 import '../utils/validator.dart';
+import 'share_cidr.dart';
 import 'share_document.dart';
 
-/// The non-essential config of a shared network: how it runs, not who it is.
+part 'share_configs_codec.dart';
+
+const int _defaultMtu = 1380;
+const int _maxStunServersPerList = 16;
+
+/// Essential join settings and optional network configs carried in a share.
 ///
-/// Device identity ([NetworkFlags.hostname], [NetworkFlags.deviceName]) stays
-/// local — it names the sender's own device, and sharing it would give two
-/// devices one Magic DNS name. Secure mode stays local too, as its peer
-/// authentication needs a key pair the receiver must generate itself.
+/// Essential settings (address family/CIDR, encryption, secure/private mode)
+/// travel automatically when non-default so the scanner can join immediately.
+/// Optional settings (Magic DNS, transport flags, custom STUN) are opt-in.
+/// Device identity (`hostname`, `deviceName`) and private keys stay local.
 final class SharedConfigs {
   const SharedConfigs({
-    this.noTun = false,
+    this.dhcp = true,
+    this.dhcpIpv4Cidr,
+    this.dhcpv6 = false,
+    this.dhcpIpv6Cidr,
+    this.enableIpv6 = true,
+    this.enableEncryption = true,
+    this.encryptionAlgorithm = EncryptionAlgorithm.aesGcm,
+    this.secureMode = false,
+    this.privateMode = false,
     this.acceptDns = false,
     this.dnsZone,
+    this.noTun = false,
+    this.mtu,
+    this.compressionAlgorithm = CompressionAlgorithm.none,
+    this.defaultProtocol = NodeProtocol.tcp,
+    this.latencyFirst = false,
+    this.useSmoltcp = false,
+    this.enableKcpProxy = false,
+    this.enableQuicProxy = false,
+    this.enableUdpFec = false,
+    this.disableP2p = false,
+    this.p2pOnly = false,
+    this.relayAllPeerRpc = false,
+    this.stunServers = const [],
+    this.tcpStunServers = const [],
+    this.stunServersV6 = const [],
   });
 
-  /// Whether the network runs without the TUN device.
-  final bool noTun;
+  // Essential join settings
+  final bool dhcp;
+  final String? dhcpIpv4Cidr;
+  final bool dhcpv6;
+  final String? dhcpIpv6Cidr;
+  final bool enableIpv6;
+  final bool enableEncryption;
+  final EncryptionAlgorithm encryptionAlgorithm;
+  final bool secureMode;
+  final bool privateMode;
 
-  /// Whether the network answers Magic DNS queries; never set together with
-  /// [noTun], which has no interface to answer on.
+  // Optional: Magic DNS
   final bool acceptDns;
-
-  /// The Magic DNS zone, when the network answers it and it differs from the
-  /// default; a share may carry one anyway, and an import keeps it.
   final String? dnsZone;
 
-  /// Whether the import defaults already say everything these configs do.
-  bool get isEmpty => !noTun && !acceptDns && dnsZone == null;
+  // Optional: Tunnel & transport
+  final bool noTun;
+  final int? mtu;
+  final CompressionAlgorithm compressionAlgorithm;
+  final NodeProtocol defaultProtocol;
+  final bool latencyFirst;
+  final bool useSmoltcp;
+  final bool enableKcpProxy;
+  final bool enableQuicProxy;
+  final bool enableUdpFec;
+  final bool disableP2p;
+  final bool p2pOnly;
+  final bool relayAllPeerRpc;
 
-  Map<String, Object?> toJson() => {
-    if (noTun) 'noTun': noTun,
-    if (acceptDns) 'acceptDns': acceptDns,
-    if (dnsZone != null) 'dnsZone': dnsZone,
-  };
+  // Optional: Custom STUN
+  final List<String> stunServers;
+  final List<String> tcpStunServers;
+  final List<String> stunServersV6;
+
+  bool get hasEssentialNonDefaults =>
+      !dhcp ||
+      dhcpIpv4Cidr != null ||
+      dhcpv6 ||
+      dhcpIpv6Cidr != null ||
+      !enableIpv6 ||
+      !enableEncryption ||
+      encryptionAlgorithm != EncryptionAlgorithm.aesGcm ||
+      secureMode ||
+      privateMode;
+
+  bool get hasDns => acceptDns || dnsZone != null;
+
+  bool get hasTransport =>
+      noTun ||
+      mtu != null ||
+      compressionAlgorithm != CompressionAlgorithm.none ||
+      defaultProtocol != NodeProtocol.tcp ||
+      latencyFirst ||
+      useSmoltcp ||
+      enableKcpProxy ||
+      enableQuicProxy ||
+      enableUdpFec ||
+      disableP2p ||
+      p2pOnly ||
+      relayAllPeerRpc;
+
+  bool get hasStun =>
+      stunServers.isNotEmpty ||
+      tcpStunServers.isNotEmpty ||
+      stunServersV6.isNotEmpty;
+
+  bool get hasOptionalConfigs => hasDns || hasTransport || hasStun;
+
+  bool get isEmpty => !hasEssentialNonDefaults && !hasOptionalConfigs;
+
+  Map<String, Object?> toJson() => _configsToJson(this);
 }
 
-/// The configs [network] differs from a fresh network in, or null when it
-/// differs in nothing worth sharing.
-SharedConfigs? configsOf(Network network) {
+bool hasDnsConfigs(Network network) {
   final flags = network.flags;
-  // The editor never sets both: Magic DNS has no interface to answer on
-  // without the TUN device.
-  final acceptDns = flags.acceptDns && !flags.noTun;
+  return !flags.noTun && flags.acceptDns;
+}
+
+bool hasTransportConfigs(Network network) {
+  final flags = network.flags;
+  return flags.noTun ||
+      flags.mtu != _defaultMtu ||
+      flags.compressionAlgorithm != CompressionAlgorithm.none ||
+      flags.defaultProtocol != NodeProtocol.tcp ||
+      flags.latencyFirst ||
+      flags.useSmoltcp ||
+      flags.enableKcpProxy ||
+      flags.enableQuicProxy ||
+      flags.enableUdpFec ||
+      flags.disableP2p ||
+      flags.p2pOnly ||
+      flags.relayAllPeerRpc;
+}
+
+bool hasStunConfigs(Network network) =>
+    network.stunServers.isNotEmpty ||
+    network.tcpStunServers.isNotEmpty ||
+    network.stunServersV6.isNotEmpty;
+
+/// Extracts essential join configs plus any opted-in optional config groups.
+SharedConfigs? configsOf(
+  Network network, {
+  bool includeDns = false,
+  bool includeTransport = false,
+  bool includeStun = false,
+}) {
+  final flags = network.flags;
+  final addr = effectiveAddressFamilyOf(network);
+  final noTun = includeTransport && flags.noTun;
+  final acceptDns = includeDns && flags.acceptDns && !noTun;
+
   final configs = SharedConfigs(
-    noTun: flags.noTun,
+    dhcp: addr.dhcp,
+    dhcpIpv4Cidr: addr.dhcpIpv4Cidr,
+    dhcpv6: addr.dhcpv6,
+    dhcpIpv6Cidr: addr.dhcpIpv6Cidr,
+    enableIpv6: flags.enableIpv6,
+    enableEncryption: flags.enableEncryption,
+    encryptionAlgorithm: flags.encryptionAlgorithm,
+    secureMode: network.secureMode?.enabled ?? false,
+    privateMode: flags.privateMode,
     acceptDns: acceptDns,
-    // A zone nobody answers on says nothing about how the network runs.
     dnsZone: acceptDns ? _zoneToShare(network.effectiveDnsDomain) : null,
+    noTun: noTun,
+    mtu: includeTransport && flags.mtu != _defaultMtu ? flags.mtu : null,
+    compressionAlgorithm: includeTransport
+        ? flags.compressionAlgorithm
+        : CompressionAlgorithm.none,
+    defaultProtocol: includeTransport
+        ? flags.defaultProtocol
+        : NodeProtocol.tcp,
+    latencyFirst: includeTransport && flags.latencyFirst,
+    useSmoltcp: includeTransport && flags.useSmoltcp,
+    enableKcpProxy: includeTransport && flags.enableKcpProxy,
+    enableQuicProxy: includeTransport && flags.enableQuicProxy,
+    enableUdpFec: includeTransport && flags.enableUdpFec,
+    disableP2p: includeTransport && flags.disableP2p,
+    p2pOnly: includeTransport && flags.p2pOnly,
+    relayAllPeerRpc: includeTransport && flags.relayAllPeerRpc,
+    stunServers: includeStun ? _validStunList(network.stunServers) : const [],
+    tcpStunServers: includeStun
+        ? _validStunList(network.tcpStunServers)
+        : const [],
+    stunServersV6: includeStun
+        ? _validStunList(network.stunServersV6)
+        : const [],
   );
   return configs.isEmpty ? null : configs;
 }
 
-/// The configs a share document carries in [value], or null when it carries
-/// none.
-///
-/// A share arrives from a QR code of unknown origin, so every field is checked
-/// and a bad one throws a [FormatException] instead of being half accepted.
-SharedConfigs? configsFromJson(Object? value) {
-  if (value == null) return null;
-  if (value is! Map<String, Object?>) {
-    throw const FormatException('Share configs are not an object');
-  }
-  final noTun = _flag(value['noTun'], 'noTun');
-  final acceptDns = _flag(value['acceptDns'], 'acceptDns');
-  if (noTun && acceptDns) {
-    throw const FormatException('Share configs run both without a TUN and DNS');
-  }
-  return SharedConfigs(
-    noTun: noTun,
-    acceptDns: acceptDns,
-    dnsZone: _zone(value['dnsZone']),
-  );
-}
-
-/// Writes [configs] onto [network], leaving everything else at its default.
+/// Applies [configs] onto [network], leaving unshared fields at defaults.
 void applyConfigs(Network network, SharedConfigs configs) {
+  network
+    ..dhcp = configs.dhcp
+    ..dhcpIpv4Cidr = configs.dhcpIpv4Cidr
+    ..dhcpv6 = configs.dhcpv6
+    ..dhcpIpv6Cidr = configs.dhcpIpv6Cidr;
+
+  if (configs.secureMode) {
+    network.secureMode = SecureMode(enabled: true);
+  }
+
   network.flags
+    ..enableIpv6 = configs.enableIpv6
+    ..enableEncryption = configs.enableEncryption
+    ..encryptionAlgorithm = configs.encryptionAlgorithm
+    ..privateMode = configs.privateMode
     ..noTun = configs.noTun
-    ..acceptDns = configs.acceptDns;
+    ..acceptDns = configs.acceptDns
+    ..compressionAlgorithm = configs.compressionAlgorithm
+    ..defaultProtocol = configs.defaultProtocol
+    ..latencyFirst = configs.latencyFirst
+    ..useSmoltcp = configs.useSmoltcp
+    ..enableKcpProxy = configs.enableKcpProxy
+    ..enableQuicProxy = configs.enableQuicProxy
+    ..enableUdpFec = configs.enableUdpFec
+    ..disableP2p = configs.disableP2p
+    ..p2pOnly = configs.p2pOnly
+    ..relayAllPeerRpc = configs.relayAllPeerRpc;
+
+  if (configs.mtu case final mtu?) network.flags.mtu = mtu;
+
   if (configs.dnsZone case final zone?) {
     network.flags.dnsZone = zone;
     if (isDefaultDnsDomain(zone) && (network.dns?.zones.isEmpty ?? true)) {
@@ -92,35 +240,20 @@ void applyConfigs(Network network, SharedConfigs configs) {
       dns.domain = zone;
     }
   }
-}
 
-/// The Magic DNS zone [zone] travels as, or null when it is the default or one
-/// the receiver would refuse.
-String? _zoneToShare(String zone) {
-  final text = zone.trim();
-  if (isDefaultDnsDomain(text) || !_shareableZone(text)) return null;
-  return text;
-}
-
-/// Whether [zone] can travel as a Magic DNS zone: a zone the network editor
-/// accepts, written as a host that survives the wire.
-bool _shareableZone(String zone) =>
-    isValidDnsZoneText(zone) && shareableHost(zone);
-
-bool _flag(Object? value, String field) {
-  if (value == null) return false;
-  if (value is! bool) {
-    throw FormatException('Share config $field is not a boolean');
+  if (configs.stunServers.isNotEmpty) {
+    network.stunServers = List.of(configs.stunServers);
   }
-  return value;
+  if (configs.tcpStunServers.isNotEmpty) {
+    network.tcpStunServers = List.of(configs.tcpStunServers);
+  }
+  if (configs.stunServersV6.isNotEmpty) {
+    network.stunServersV6 = List.of(configs.stunServersV6);
+  }
 }
 
-String? _zone(Object? value) {
-  if (value == null) return null;
-  // A zone is compared as written, so trimming it would silently redirect
-  // Magic DNS to another domain.
-  if (value is! String || value != value.trim() || !_shareableZone(value)) {
-    throw const FormatException('Share config DNS zone is invalid');
-  }
-  return value;
-}
+List<String> _validStunList(List<String> raw) => [
+  for (final server in raw)
+    if (server.trim().isNotEmpty && validateStunServer(server.trim()) == null)
+      server.trim(),
+].take(_maxStunServersPerList).toList();

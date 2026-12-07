@@ -373,7 +373,8 @@ void main() {
     ];
     await tester.pump();
 
-    expect(find.text(strings.shareIncludesConfigs), findsOneWidget);
+    expect(find.text(strings.shareConfigOptions), findsOneWidget);
+    expect(find.text(strings.shareConfigTransport), findsOneWidget);
   });
 
   testWidgets('a received bundle says when a document carries configs', (

@@ -16,37 +16,53 @@ SharedPeer sharedPeer(Node node) {
   return SharedPeer(url: node.url, publicKey: node.publicKey);
 }
 
-/// The masked share document of [network]: its name, its secret and one peer
-/// per node, plus the extras [options] asks for, and nothing else.
+/// The masked share document of [network]: its name, its secret, its
+/// essential join configs, selected peers, and any opted-in extras.
 ///
-/// An opted-in self peer uses the same URL entry as any other peer. Throws a
-/// [StateError] when the network has no peer, as the receiver would have
-/// nothing to connect to, or when a node's address carries credentials.
+/// Throws a [StateError] when the resulting peer list is empty or when a
+/// node's address carries credentials.
 ShareDocument shareNetwork(
   Network network, {
   ShareOptions options = noShareOptions,
 }) {
-  if (network.nodes.isEmpty) {
+  final peers = <SharedPeer>[];
+  if (options.selfPeerMode != SelfPeerMode.directOnly) {
+    for (var i = 0; i < network.nodes.length; i++) {
+      if (!options.excludedPeerIndices.contains(i)) {
+        peers.add(sharedPeer(network.nodes[i]));
+      }
+    }
+  }
+  if (options.selfPeerMode != SelfPeerMode.off) {
+    final existingUrls = {for (final peer in peers) peer.url};
+    final selfPeers = selfPeersForShare(
+      network,
+      customHost: options.selfHost,
+      includePublicKey: options.includeSelfPublicKey,
+      resolvedPublicKey: options.resolvedSelfPublicKey,
+      existingPeerUrls: existingUrls,
+    );
+    final remaining = shareMaxPeers - peers.length;
+    if (remaining > 0) peers.addAll(selfPeers.take(remaining));
+  }
+  if (peers.isEmpty) {
     throw StateError('Cannot share a network without peers');
   }
-  final peers = [for (final node in network.nodes) sharedPeer(node)];
-  final self = options.includeSelf ? selfPeerForShare(network) : null;
-  if (self != null) peers.add(self);
   return ShareDocument(
     kind: ShareKind.network,
     name: network.networkName,
     secret: _trimmedOrNull(network.networkSecret),
-    configs: options.includeConfigs ? configsOf(network) : null,
+    configs: configsOf(
+      network,
+      includeDns: options.includeDns,
+      includeTransport: options.includeTransport,
+      includeStun: options.includeStun,
+    ),
     peers: peers,
   );
 }
 
 /// The masked share document of the single node [bookmark] saves.
-///
-/// The bookmark's name travels as the document's name, so the receiver saves
-/// the node under the name the sender gave it. The description, category, tags,
-/// extensions and id are local annotations and are not shared. Throws a
-/// [StateError] when the node's address carries credentials.
 ShareDocument shareBookmark(Bookmark bookmark) => ShareDocument(
   kind: ShareKind.node,
   name: _sharedName(bookmark.name),
@@ -55,9 +71,6 @@ ShareDocument shareBookmark(Bookmark bookmark) => ShareDocument(
 
 /// A new local [Network] for [document], with every local setting left at
 /// [Network]'s default except the configs the share carried.
-///
-/// The shared name is kept, or numbered when [takenNames] already holds it,
-/// and each connection keeps its full URL as its initial local name.
 Network networkFromShare(
   ShareDocument document, {
   required Iterable<String> takenNames,
@@ -88,11 +101,9 @@ Bookmark bookmarkFromShare(ShareDocument document, {required String id}) {
   );
 }
 
-/// A [Node] that connects to [peer].
 Node _nodeFromPeer(SharedPeer peer) =>
     Node(name: peer.address, url: peer.url, publicKey: peer.publicKey);
 
-/// [name], suffixed with the first free ` (2)`, ` (3)`, ... in [takenNames].
 String _uniqueName(String name, Iterable<String> takenNames) {
   final taken = takenNames.toSet();
   if (!taken.contains(name)) return name;
@@ -103,14 +114,11 @@ String _uniqueName(String name, Iterable<String> takenNames) {
   return '$name ($suffix)';
 }
 
-/// [value] trimmed, or null when it is null or blank.
 String? _trimmedOrNull(String? value) {
   final text = value?.trim();
   return text == null || text.isEmpty ? null : text;
 }
 
-/// [name] as a share document carries it: trimmed, null when blank, and clamped
-/// to [shareMaxNameLength] without splitting a surrogate pair.
 String? _sharedName(String? name) {
   final text = _trimmedOrNull(name);
   if (text == null || text.length <= shareMaxNameLength) return text;

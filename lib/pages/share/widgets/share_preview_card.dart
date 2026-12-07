@@ -8,6 +8,7 @@ import '../../../controllers/share/qr_share_receive_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../share/share_document.dart';
 import '../../../widgets/card_surface/card_surface.dart';
+import 'share_config_summary.dart';
 import 'share_identity.dart';
 import 'share_item_row.dart';
 
@@ -81,7 +82,10 @@ class SharePreviewCard extends StatelessWidget {
                   value: l10n.sharePreviewSecretIncluded,
                 ),
             ],
-            if (shares.any((item) => item.configs != null)) ...[
+            if (share == null &&
+                shares.any(
+                  (item) => item.configs?.hasOptionalConfigs ?? false,
+                )) ...[
               const SizedBox(height: 8),
               Text(l10n.shareIncludesConfigs, style: supporting),
             ],
@@ -150,12 +154,28 @@ class SharePreviewCard extends StatelessWidget {
         .map((peer) => peer.url.scheme.toUpperCase())
         .toSet()
         .join(' · ');
+    final configs = share.configs;
+    final addressSummary = configs == null
+        ? null
+        : formatAddressFamilySummary(configs, l10n);
+    final securitySummary = configs == null
+        ? null
+        : formatSecuritySummary(configs, l10n, isReceiver: true);
+    final optionsSummary = configs == null
+        ? null
+        : formatOptionalConfigsSummary(configs, l10n);
     return [
       if (share.kind == ShareKind.network)
         (l10n.sharePreviewPeers, '${share.peers.length}'),
       (l10n.sharePreviewProtocols, protocols),
       if (share.hasSecret)
         (l10n.sharePreviewSecret, l10n.sharePreviewSecretIncluded),
+      if (addressSummary != null)
+        (l10n.shareConfigAddressFamily, addressSummary),
+      if (securitySummary != null)
+        (l10n.shareConfigSecurity, securitySummary),
+      if (optionsSummary != null)
+        (l10n.shareConfigOptions, optionsSummary),
     ];
   }
 }

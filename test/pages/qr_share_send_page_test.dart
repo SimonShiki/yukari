@@ -473,8 +473,10 @@ void main() {
       const QrShareSendPage(kind: ShareKind.network, ids: ['n1']),
     );
 
-    expect(find.text(strings.shareSendIncludeSelf), findsNothing);
-    expect(find.text(strings.shareSendIncludeConfigs), findsNothing);
+    expect(find.text(strings.shareSendDirectConnection), findsNothing);
+    expect(find.text(strings.shareSendIncludeDns), findsNothing);
+    expect(find.text(strings.shareSendIncludeTransport), findsNothing);
+    expect(find.text(strings.shareSendIncludeStun), findsNothing);
   });
 
   testWidgets(
@@ -497,7 +499,9 @@ void main() {
       expect(find.text(peerCount(12)), findsOneWidget);
       expect(find.byTooltip(strings.shareQrPause), findsOneWidget);
 
-      await tester.tap(find.text(strings.shareSendIncludeSelf));
+      final addMe = find.text(strings.shareSendDirectAdd).first;
+      await tester.ensureVisible(addMe);
+      await tester.tap(addMe);
       await tester.pump();
 
       expect(find.text(peerCount(13)), findsOneWidget);
@@ -525,12 +529,14 @@ void main() {
       const QrShareSendPage(kind: ShareKind.network, ids: ['n1']),
       settle: false,
     );
-    expect(find.text(strings.shareIncludesConfigs), findsNothing);
+    expect(find.text(strings.shareConfigTransport), findsNothing);
 
-    await tester.tap(find.text(strings.shareSendIncludeConfigs));
+    final transportSwitch = find.text(strings.shareSendIncludeTransport);
+    await tester.ensureVisible(transportSwitch);
+    await tester.tap(transportSwitch);
     await tester.pump();
 
-    expect(find.text(strings.shareIncludesConfigs), findsOneWidget);
+    expect(find.text(strings.shareConfigTransport), findsOneWidget);
   });
 
   testWidgets('a bundle of ids shares every item with one code', (
@@ -713,5 +719,76 @@ void main() {
 
     expect(find.text(strings.shareSendUnsupported), findsOneWidget);
     expect(find.byType(QrMatrixView), findsNothing);
+  });
+
+  testWidgets('a 0-peer wildcard network asks for a host then builds the QR', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': Network()
+          ..networkName = 'host-only'
+          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+      }),
+    );
+    await pumpPage(
+      tester,
+      const QrShareSendPage(kind: ShareKind.network, ids: ['n1']),
+      settle: false,
+    );
+
+    expect(find.text(strings.shareQrNeedsHost), findsOneWidget);
+    expect(find.byType(QrMatrixView), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '192.168.1.10');
+    await tester.pump();
+
+    expect(find.text(strings.shareQrNeedsHost), findsNothing);
+    expect(find.byType(QrMatrixView), findsOneWidget);
+  });
+
+  testWidgets('directOnly can be selected on a wildcard network with peers', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': networkWithPeer()
+          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+      }),
+    );
+    await pumpPage(
+      tester,
+      const QrShareSendPage(kind: ShareKind.network, ids: ['n1']),
+      settle: false,
+    );
+
+    final directOnly = find.text(strings.shareSendDirectOnly).first;
+    await tester.ensureVisible(directOnly);
+    await tester.tap(directOnly);
+    await tester.pump();
+
+    expect(find.text('alpha'), findsOneWidget);
+    expect(
+      find.text(
+        '${strings.shareSendPeerCount(0)} · '
+        '${strings.shareSendSecretIncluded}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(strings.shareQrNeedsHost), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '192.168.1.25');
+    await tester.pump();
+
+    expect(find.text(strings.shareQrNeedsHost), findsNothing);
+    expect(find.byType(QrMatrixView), findsOneWidget);
+    expect(
+      find.text(
+        '${strings.shareSendPeerCount(1)} · '
+        '${strings.shareSendSecretIncluded}',
+      ),
+      findsOneWidget,
+    );
   });
 }

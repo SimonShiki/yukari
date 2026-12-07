@@ -4,6 +4,7 @@ import '../../../l10n/l10n.dart';
 import '../../../share/share_document.dart';
 import '../../../widgets/card_surface/card_surface.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
+import 'share_config_summary.dart';
 import 'share_identity.dart';
 import 'share_item_row.dart';
 
@@ -16,9 +17,12 @@ class QrShareSummaryCard extends StatelessWidget {
   final List<ShareDocument> documents;
 
   @override
-  Widget build(BuildContext context) => documents.length == 1
-      ? _single(context, documents.single)
-      : _bundle(context);
+  Widget build(BuildContext context) {
+    if (documents.isEmpty) return const SizedBox.shrink();
+    return documents.length == 1
+        ? _single(context, documents.single)
+        : _bundle(context);
+  }
 
   /// One share: its identity, its peers and the secret that travels with it.
   Widget _single(BuildContext context, ShareDocument document) {
@@ -26,7 +30,6 @@ class QrShareSummaryCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final l10n = context.l10n;
     final network = document.kind == ShareKind.network;
-    final peer = document.peers.first;
     return CardSurface(
       child: ListTile(
         leading: Icon(shareKindIcon(document.kind), color: colors.primary),
@@ -60,22 +63,27 @@ class QrShareSummaryCard extends StatelessWidget {
                 ),
               ),
             if (network && document.configs != null)
-              Text(
-                l10n.shareIncludesConfigs,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
+              for (final line in [
+                formatAddressFamilySummary(document.configs!, l10n),
+                formatSecuritySummary(document.configs!, l10n),
+                formatOptionalConfigsSummary(document.configs!, l10n),
+              ].nonNulls)
+                Text(
+                  line,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-              ),
             if (network)
               Text(
                 l10n.shareQrSecretWarning,
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
-            if (!network)
+            if (!network && document.peers.isNotEmpty)
               Wrap(
                 spacing: 4,
                 runSpacing: 4,
-                children: [MetadataChip.protocol(peer.url.scheme)],
+                children: [MetadataChip.protocol(document.peers.first.url.scheme)],
               ),
           ],
         ),
@@ -114,7 +122,9 @@ class QrShareSummaryCard extends StatelessWidget {
                     ? l10n.shareSendPeerCount(document.peers.length)
                     : null,
               ),
-            if (documents.any((document) => document.configs != null))
+            if (documents.any(
+              (document) => document.configs?.hasOptionalConfigs ?? false,
+            ))
               Text(
                 l10n.shareIncludesConfigs,
                 style: theme.textTheme.bodyMedium?.copyWith(

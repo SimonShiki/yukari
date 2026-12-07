@@ -3,13 +3,15 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:qrs_dart/qrs_dart.dart';
 import 'package:signals/signals.dart';
 
 import '../../share/share_bundle.dart';
 import '../../share/share_document.dart';
+import '../../share/share_host_candidates.dart';
 import '../../share/share_options.dart';
+import '../../share/share_self_peer.dart';
 import '../../share/share_targets.dart';
 
 import '../signal_scope.dart';
@@ -19,141 +21,145 @@ part 'send_options.dart';
 part 'send_settings.dart';
 
 /// Drives the sender half of "Share via QR": the fountain-coded stream of masked
-/// [ShareDocument]s, its playback and settings, and the GIF export.
+/// [ShareDocument]s, its playback, customizations, and GIF export.
 class QrShareSendController with SignalScope {
   QrShareSendController({
     required List<ShareDocument> documents,
     required double refreshRate,
     this.random,
     this.resolve,
-    ShareExtras extras = noShareExtras,
-  }) : selfPeerAvailable = extras.selfPeer,
-       configsAvailable = extras.configs {
+    this.extras = noShareExtras,
+    Future<List<HostCandidate>> Function()? loadLocalHosts,
+    Future<HostCandidate?> Function()? probePublicHost,
+    this.resolvePublicKey,
+  }) : _loadLocalHosts = loadLocalHosts ?? detectLocalHostCandidates,
+       _probePublicHost = probePublicHost ?? detectPublicHostCandidate {
     this.documents = own(documents);
     fps = own(defaultShareFps(refreshRate));
     _rebuild();
+    if (extras.selfPeerRequired) {
+      unawaited(_prepareSelfPeerResources());
+    }
   }
 
-  /// The masked documents being streamed, never empty: the page reports a
-  /// target it cannot resolve instead of opening a sender.
-  ///
-  /// A share option replaces them, so the summary reads this signal.
+  /// The masked documents being streamed; may be empty only while waiting for
+  /// a reachable host on a 0-peer network with wildcard listeners.
   late final Signal<List<ShareDocument>> documents;
+  late final Signal<ShareDocument?> preview = own(extras.preview);
 
-  /// The fountain's randomness source; null draws a fresh one.
   final Random? random;
-
-  /// Whether the share carries this device as a peer, and whether it carries
-  /// the network's non-essential config.
-  late final Signal<bool> includeSelf = own(false);
-  late final Signal<bool> includeConfigs = own(false);
-
-  /// Whether the resolved target can offer each option at all; a sender
-  /// without a [ShareResolver] can offer neither.
-  final bool selfPeerAvailable;
-  final bool configsAvailable;
-
-  /// Re-resolves the documents for the options the sender picked; null keeps
-  /// the documents this controller was built with.
+  final ShareExtras extras;
   final ShareResolver? resolve;
+  final Future<List<HostCandidate>> Function() _loadLocalHosts;
+  final Future<HostCandidate?> Function() _probePublicHost;
+  final Future<String?> Function()? resolvePublicKey;
 
-  /// The frame on screen; the constructor publishes the first one.
+  late final Signal<SelfPeerMode> selfPeerMode = own(
+    extras.selfPeerRequired ? SelfPeerMode.directOnly : SelfPeerMode.off,
+  );
+  late final Signal<String> selfHost = own('');
+  late final Signal<bool> includeSelfPublicKey = own(true);
+  late final Signal<Set<int>> excludedPeerIndices = own(const <int>{});
+  late final Signal<bool> includeDns = own(false);
+  late final Signal<bool> includeTransport = own(false);
+  late final Signal<bool> includeStun = own(false);
+  late final Signal<List<HostCandidate>> hostCandidates = own(const []);
+  late final Signal<bool> probingPublicHost = own(false);
+
+  late final Computed<List<ShareDocument>> summaryDocuments = derive(
+    () => documents.value.isNotEmpty ? documents.value : [?preview.value],
+  );
+  late final Computed<bool> needsHost = derive(
+    () =>
+        documents.value.isEmpty &&
+        extras.selfPeerNeedsHost &&
+        (extras.selfPeerRequired ||
+            selfPeerMode.value == SelfPeerMode.directOnly),
+  );
+
   late final Signal<SendFrame?> frame = own(null);
-
   late final Signal<bool> playing = own(false);
-
-  /// Frames per second the stream is paced at.
   late final Signal<int> fps;
-
-  /// The block size the stream uses; changing it restarts the transfer.
-  ///
-  /// Starts at Easy: a masked share document is well under 1 KiB, so even Easy
-  /// is only a frame or three, and its larger modules scan from farther away.
   late final Signal<QrShareDensity> density = own(QrShareDensity.easy);
-
-  /// Frames published so far, the preview frame included.
   late final Signal<int> framesSent = own(0);
-
   late final Signal<int> blockCount = own(0);
-
-  /// Payload bytes on the wire, after compression.
   late final Signal<int> payloadBytes = own(0);
-
-  /// Whether a GIF export is running, and how many of its frames are written.
   late final Signal<bool> exporting = own(false);
   late final Signal<int> exported = own(0);
 
-  /// The encoded documents, their deflated transfer size and whether that size
-  /// fits one code; all three follow [documents].
   late Uint8List _payload;
   late int _compressedBytes;
   late final _staticShare = own(false);
   bool get staticShare => _staticShare.value;
 
-  /// The block size the session slices with: a static share sends its whole
-  /// payload as one block.
   int get _sliceSize => staticShare
       ? _compressedBytes
       : density.value.sliceSizeFor(_compressedBytes);
 
-  late SendSession _session;
+  SendSession? _session;
   Timer? _timer;
   Timer? _preRenderTimer;
   SendFrame? _preRendered;
   bool _disposed = false;
   bool _exportCancelled = false;
+  bool _loadedLocalHosts = false;
+  bool _resolvedKeyAttempted = false;
+  String? _resolvedPublicKey;
 
-  /// The session being streamed; the GIF export sends what it sends.
   @visibleForTesting
-  SendSession get session => _session;
+  SendSession get session => _session!;
 
   Duration get _frameInterval => Duration(
     microseconds: (Duration.microsecondsPerSecond / fps.value).round(),
   );
 
-  /// Publishes the first frame, or the new session's preview after a rebuild.
   void _rebuild() {
     _cancelPreRender();
+    if (documents.value.isEmpty) {
+      _session = null;
+      _staticShare.value = true;
+      frame.value = null;
+      framesSent.value = 0;
+      blockCount.value = 0;
+      payloadBytes.value = 0;
+      return;
+    }
     _payload = Uint8List.fromList(
       utf8.encode(encodeShareItems(documents.value)),
     );
     _compressedBytes = _compressedTransferBytes(_payload);
     _staticShare.value = fitsOneShareCode(_compressedBytes);
-    _session = SendSession.forFile(
+    final session = SendSession.forFile(
       _payload,
       filename: _shareFileName,
       contentType: shareContentType,
       sliceSize: _sliceSize,
-      // Always on: the document is JSON text, which zlib roughly halves, and a
-      // switch would only ever be turned off by mistake.
       compress: true,
       random: random,
       prefix: '',
     );
+    _session = session;
     framesSent.value = 0;
-    blockCount.value = _session.blockCount;
-    payloadBytes.value = _session.payloadBytes;
+    blockCount.value = session.blockCount;
+    payloadBytes.value = session.payloadBytes;
     _publish();
   }
 
-  /// Puts the next frame on screen: it is usually already encoded, so the
-  /// encode cost never delays a tick.
   void _publish() {
-    if (_disposed) return;
-    frame.value = _preRendered ?? _session.next();
+    if (_disposed || _session == null) return;
+    frame.value = _preRendered ?? _session!.next();
     _preRendered = null;
     framesSent.value = framesSent.value + 1;
     if (playing.value) _preRender();
   }
 
-  /// Encodes the next frame in its own event-loop turn, so it overlaps the
-  /// paint of the frame on screen instead of delaying the frame timer.
   void _preRender() {
+    if (_session == null) return;
     _preRenderTimer?.cancel();
     _preRenderTimer = Timer(Duration.zero, () {
       _preRenderTimer = null;
-      if (_disposed) return;
-      _preRendered = _session.next();
+      if (_disposed || _session == null) return;
+      _preRendered = _session!.next();
     });
   }
 
@@ -163,20 +169,13 @@ class QrShareSendController with SignalScope {
     _preRendered = null;
   }
 
-  /// Starts the frame loop, unless there is nothing to animate.
-  ///
-  /// A static share's first frame already carries the whole payload, so playing
-  /// it would only repaint an identical code.
   void play() {
-    if (_disposed || staticShare || playing.value) return;
+    if (_disposed || _session == null || staticShare || playing.value) return;
     playing.value = true;
     if (_preRendered == null) _preRender();
     _armTimer(_frameInterval);
   }
 
-  /// Stops the frame loop and cancels a pre-render that has not run yet.
-  ///
-  /// A frame that is already encoded is kept, so resuming publishes it at once.
   void pause() {
     if (_disposed || !playing.value) return;
     playing.value = false;
@@ -191,11 +190,6 @@ class QrShareSendController with SignalScope {
     playing.value ? pause() : play();
   }
 
-  /// Applies [value] clamped to [minShareFps]..[maxShareFps]; the armed timer
-  /// is re-armed at once so the new rate applies to the next frame.
-  ///
-  /// A static share keeps its rate: it has no stream to pace, so the control is
-  /// not offered and the value stays the one it opened with.
   void updateFps(int value) {
     if (_disposed || staticShare) return;
     final clamped = value.clamp(minShareFps, maxShareFps).toInt();
@@ -204,19 +198,12 @@ class QrShareSendController with SignalScope {
     if (playing.value) _armTimer(_frameInterval);
   }
 
-  /// Restarts the stream with [value]'s block size, keeping the playback state.
-  ///
-  /// A static share keeps [density] and its one block: no preset can split a
-  /// payload that fits a single code.
   void updateDensity(QrShareDensity value) {
     if (_disposed || staticShare || value == density.value) return;
     density.value = value;
     _restart();
   }
 
-  /// Rebuilds the session around the documents now being shared and carries the
-  /// playback across, unless the new payload fits one code: then there is no
-  /// stream left to play.
   void _restart() {
     _rebuild();
     if (staticShare) {
@@ -231,8 +218,6 @@ class QrShareSendController with SignalScope {
     _timer = Timer(delay, _onTick);
   }
 
-  /// Publishes a frame and re-arms with the interval minus the time the tick
-  /// took, so per-frame work never accumulates into the cadence.
   void _onTick() {
     if (_disposed) return;
     final stopwatch = Stopwatch()..start();

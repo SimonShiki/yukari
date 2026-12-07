@@ -8,7 +8,7 @@ part 'share_document_v1.dart';
 
 /// The share format version [ShareDocument.encode] writes; a document from a
 /// newer version is refused rather than guessed at.
-const int shareDocumentVersion = 2;
+const int shareDocumentVersion = 3;
 
 /// The media type a share document carries when it leaves the app.
 const String shareContentType = 'application/vnd.yukari.share+json';
@@ -127,7 +127,7 @@ final class ShareDocument {
   /// accepted.
   static ShareDocument decodeRoot(Map<String, Object?> root) {
     final version = root['v'];
-    if (version != 1 && version != shareDocumentVersion) {
+    if (version != 1 && version != 2 && version != shareDocumentVersion) {
       _reject('Unsupported share format version: $version');
     }
     final kind = switch (root['kind']) {

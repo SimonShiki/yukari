@@ -19,7 +19,7 @@ enum ShareUnavailableReason {
   unsupported,
 }
 
-/// The documents to share, the extras they can still offer, or why the sender
+/// The documents to share, the extras they can offer, or why the sender
 /// has nothing to share.
 typedef ShareTarget = ({
   List<ShareDocument> documents,
@@ -27,15 +27,11 @@ typedef ShareTarget = ({
   ShareExtras extras,
 });
 
-/// Re-resolves a target for the options the sender picked, so a toggle rebuilds
-/// the document without the page knowing how it was masked.
+/// Re-resolves a target for the options the sender picked.
 typedef ShareResolver = ShareTarget Function(ShareOptions options);
 
 /// The documents stored under [ids] with [options] applied, or why the sender
 /// has nothing to share.
-///
-/// All-or-nothing: one id that no longer resolves and the page says why instead
-/// of sharing the rest, so a bundle never silently loses an item.
 ShareTarget resolveShareItems(
   ShareKind kind,
   List<String> ids, {
@@ -44,27 +40,7 @@ ShareTarget resolveShareItems(
   if (ids.isEmpty) return _unavailable(_missingFor(kind));
 
   if (kind == ShareKind.network) {
-    final resolved = <Network>[];
-    var selfPeer = false;
-    var configs = false;
-    for (final id in ids) {
-      final network = networks.latestNetwork(id);
-      if (network == null) {
-        return _unavailable(ShareUnavailableReason.networkMissing);
-      }
-      if (network.nodes.isEmpty) {
-        return _unavailable(ShareUnavailableReason.networkWithoutPeers);
-      }
-      resolved.add(network);
-      selfPeer = selfPeer || selfPeerForShare(network) != null;
-      configs = configs || configsOf(network) != null;
-    }
-    return _validated(
-      () => [
-        for (final network in resolved) shareNetwork(network, options: options),
-      ],
-      (selfPeer: selfPeer, configs: configs),
-    );
+    return _resolveNetworks(ids, options);
   }
 
   final available = [...builtinBookmarks, ...saved.bookmarks.peek()];
@@ -82,15 +58,108 @@ ShareTarget resolveShareItems(
   );
 }
 
-/// The share target stored under [id]: the document to share, or why the
-/// sender has nothing to share.
+ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
+  final resolved = <Network>[];
+  final single = ids.length == 1;
+  var selfPeer = false;
+  var selfPublicKeyAvailable = false;
+  var dnsConfigs = false;
+  var transportConfigs = false;
+  var stunConfigs = false;
+
+  for (final id in ids) {
+    final network = networks.latestNetwork(id);
+    if (network == null) {
+      return _unavailable(ShareUnavailableReason.networkMissing);
+    }
+    final canSelf = single
+        ? canOfferSelfPeer(network)
+        : dialableListenersOf(network).isNotEmpty;
+    if (network.nodes.isEmpty && !canSelf) {
+      return _unavailable(ShareUnavailableReason.networkWithoutPeers);
+    }
+    resolved.add(network);
+    selfPeer = selfPeer || canSelf;
+    selfPublicKeyAvailable =
+        selfPublicKeyAvailable || hasUsablePublicKeySource(network);
+    dnsConfigs = dnsConfigs || hasDnsConfigs(network);
+    transportConfigs = transportConfigs || hasTransportConfigs(network);
+    stunConfigs = stunConfigs || hasStunConfigs(network);
+  }
+
+  final singleNetwork = single ? resolved.single : null;
+  final selfPeerRequired = singleNetwork != null && singleNetwork.nodes.isEmpty;
+  final selfPeerNeedsHost =
+      singleNetwork != null &&
+      dialableListenersOf(singleNetwork).isEmpty &&
+      wildcardListenersOf(singleNetwork).isNotEmpty;
+
+  // A network requiring a self-peer (0-peer or directOnly) with only wildcard
+  // listeners needs a host from the user before a QR can be encoded.
+  final needsHostNow =
+      selfPeerNeedsHost &&
+      (selfPeerRequired || options.selfPeerMode == SelfPeerMode.directOnly) &&
+      (options.selfHost?.trim().isEmpty ?? true);
+
+  ShareDocument? preview;
+  if (needsHostNow) {
+    final trimmedSecret = singleNetwork.networkSecret?.trim();
+    preview = ShareDocument(
+      kind: ShareKind.network,
+      name: singleNetwork.networkName,
+      secret: trimmedSecret == null || trimmedSecret.isEmpty
+          ? null
+          : trimmedSecret,
+      configs: configsOf(
+        singleNetwork,
+        includeDns: options.includeDns,
+        includeTransport: options.includeTransport,
+        includeStun: options.includeStun,
+      ),
+      peers: const [],
+    );
+  }
+
+  final extras = ShareExtras(
+    selfPeer: selfPeer,
+    selfPeerNeedsHost: selfPeerNeedsHost,
+    selfPeerRequired: selfPeerRequired,
+    selfPublicKeyAvailable: selfPublicKeyAvailable,
+    dnsConfigs: dnsConfigs,
+    transportConfigs: transportConfigs,
+    stunConfigs: stunConfigs,
+    selectablePeers: singleNetwork != null && singleNetwork.nodes.length > 1
+        ? List.unmodifiable(singleNetwork.nodes)
+        : const [],
+    preview: preview,
+  );
+
+  if (needsHostNow) {
+    return (documents: const <ShareDocument>[], reason: null, extras: extras);
+  }
+
+  return _validated(
+    () => [
+      for (final network in resolved)
+        shareNetwork(
+          network,
+          options:
+              network.nodes.isEmpty && options.selfPeerMode == SelfPeerMode.off
+              ? options.copyWith(selfPeerMode: SelfPeerMode.directOnly)
+              : options,
+        ),
+    ],
+    extras,
+  );
+}
+
+/// The share target stored under [id].
 ShareTarget resolveShareTarget(
   ShareKind kind,
   String id, {
   ShareOptions options = noShareOptions,
 }) => resolveShareItems(kind, [id], options: options);
 
-/// Why a link with no id at all says its target is missing.
 ShareUnavailableReason _missingFor(ShareKind kind) => switch (kind) {
   ShareKind.network => ShareUnavailableReason.networkMissing,
   ShareKind.node => ShareUnavailableReason.bookmarkMissing,
@@ -99,11 +168,6 @@ ShareUnavailableReason _missingFor(ShareKind kind) => switch (kind) {
 ShareTarget _unavailable(ShareUnavailableReason reason) =>
     (documents: const <ShareDocument>[], reason: reason, extras: noShareExtras);
 
-/// The documents [build] makes when they round-trip through the receiver's own
-/// validator, else [ShareUnavailableReason.unsupported].
-///
-/// Failures never escape: a target the sender cannot mask or the receiver would
-/// refuse is reported as unsupported instead of crashing the page.
 ShareTarget _validated(
   List<ShareDocument> Function() build,
   ShareExtras extras,

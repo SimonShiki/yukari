@@ -114,16 +114,35 @@ class _QrFrame extends StatelessWidget {
         final frame = controller.frame.value;
         final sent = controller.framesSent.value;
         if (frame == null) {
-          final colors = Theme.of(context).colorScheme;
+          final theme = Theme.of(context);
+          final colors = theme.colorScheme;
+          final needsHost = controller.needsHost.value;
           return AspectRatio(
             aspectRatio: 1,
             child: ColoredBox(
               color: colors.surfaceContainerHighest,
               child: Center(
-                child: Icon(
-                  Icons.qr_code_2,
-                  size: 72,
-                  color: colors.onSurfaceVariant,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      Icon(
+                        Icons.qr_code_2,
+                        size: 72,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      if (needsHost)
+                        Text(
+                          l10n.shareQrNeedsHost,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

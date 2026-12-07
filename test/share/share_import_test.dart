@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/constants/builtin_bookmarks.dart';
 import 'package:yukari/signals/bookmarks.dart' as saved;
@@ -6,8 +8,10 @@ import 'package:yukari/share/share_document.dart';
 import 'package:yukari/share/share_import.dart';
 import 'package:yukari/share/share_masking.dart';
 import 'package:yukari/share/share_options.dart';
+import 'package:yukari/share/share_self_peer.dart';
 import 'package:yukari/share/share_targets.dart';
 import 'package:yukari_core/models/network.dart';
+import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/network_flags.dart';
 import 'package:yukari_core/models/node.dart';
 
@@ -277,23 +281,24 @@ void main() {
       'configs': networkWith()..flags = (NetworkFlags()..noTun = true),
     });
 
-    expect(
-      resolveShareTarget(ShareKind.network, 'plain').extras,
-      noShareExtras,
-    );
-    expect(resolveShareTarget(ShareKind.network, 'dialable').extras, (
-      selfPeer: true,
-      configs: false,
-    ));
-    expect(resolveShareTarget(ShareKind.network, 'configs').extras, (
-      selfPeer: false,
-      configs: true,
-    ));
-    expect(
-      resolveShareTarget(ShareKind.network, 'listed').extras,
-      noShareExtras,
-      reason: 'the listener is a peer the share already carries',
-    );
+    final plainExtras = resolveShareTarget(ShareKind.network, 'plain').extras;
+    expect(plainExtras.selfPeer, isFalse);
+    expect(plainExtras.dnsConfigs, isFalse);
+    expect(plainExtras.transportConfigs, isFalse);
+    expect(plainExtras.stunConfigs, isFalse);
+
+    final dialableExtras =
+        resolveShareTarget(ShareKind.network, 'dialable').extras;
+    expect(dialableExtras.selfPeer, isTrue);
+    expect(dialableExtras.transportConfigs, isFalse);
+
+    final configExtras =
+        resolveShareTarget(ShareKind.network, 'configs').extras;
+    expect(configExtras.selfPeer, isFalse);
+    expect(configExtras.transportConfigs, isTrue);
+
+    final listedExtras = resolveShareTarget(ShareKind.network, 'listed').extras;
+    expect(listedExtras.selfPeer, isTrue);
   });
 
   test('reports no extras for a node share', () async {
@@ -319,7 +324,10 @@ void main() {
     final chosen = resolveShareTarget(
       ShareKind.network,
       'n1',
-      options: (includeSelf: true, includeConfigs: true),
+      options: const ShareOptions(
+        selfPeerMode: SelfPeerMode.append,
+        includeTransport: true,
+      ),
     );
 
     expect(chosen.documents.single.peers.map((peer) => peer.address), [
@@ -357,7 +365,7 @@ void main() {
     final chosen = resolveShareTarget(
       ShareKind.network,
       'n1',
-      options: (includeSelf: false, includeConfigs: true),
+      options: const ShareOptions(includeTransport: true),
     ).documents.single.configs;
     expect(chosen?.noTun, isTrue);
     expect(
@@ -381,7 +389,12 @@ void main() {
     final chosen = resolveShareTarget(
       ShareKind.network,
       'n1',
-      options: (includeSelf: true, includeConfigs: true),
+      options: const ShareOptions(
+        selfPeerMode: SelfPeerMode.append,
+        includeDns: true,
+        includeTransport: true,
+        includeStun: true,
+      ),
     );
 
     expect(chosen.documents.single.encode(), shareNetwork(plain()).encode());
@@ -403,7 +416,7 @@ void main() {
     final target = resolveShareTarget(
       ShareKind.network,
       'n1',
-      options: (includeSelf: true, includeConfigs: false),
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
     );
     expect(await addSharedNetwork(target.documents.single), 'gamma (2)');
     await networks.settled();
@@ -505,5 +518,103 @@ void main() {
       resolveShareTarget(ShareKind.node, 'missing').reason,
       ShareUnavailableReason.bookmarkMissing,
     );
+  });
+
+  test('addSharedNetwork generates a fresh X25519 key pair in secure mode', () async {
+    final senderPrivate = base64.encode(List<int>.filled(32, 9));
+    await seedWith({
+      'n1': Network()
+        ..networkName = 'secure-net'
+        ..secureMode = SecureMode(enabled: true, localPrivateKey: senderPrivate)
+        ..nodes = [
+          Node(
+            url: Uri(scheme: 'tcp', host: 'relay.example.com', port: 11010),
+            name: 'peer',
+          ),
+        ],
+    });
+
+    final doc = resolveShareTarget(ShareKind.network, 'n1').documents.single;
+    expect(doc.configs?.secureMode, isTrue);
+    expect(doc.encode().contains(senderPrivate), isFalse);
+
+    final savedName = await addSharedNetwork(doc);
+    await networks.settled();
+    final imported = networks.networks.value.entries
+        .singleWhere((e) => e.value.networkName == savedName)
+        .value;
+    expect(imported.secureMode?.enabled, isTrue);
+    expect(imported.secureMode?.localPrivateKey, isNotNull);
+    expect(imported.secureMode?.localPrivateKey, isNot(senderPrivate));
+    expect(imported.secureMode?.localPublicKey, isNotNull);
+    expect(base64.decode(imported.secureMode!.localPublicKey!).length, 32);
+  });
+
+  test('allows 0-peer host networks with dialable or wildcard listeners', () async {
+    await seedWith({
+      'dialable': Network()
+        ..networkName = 'host-dialable'
+        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')],
+      'wildcard': Network()
+        ..networkName = 'host-wildcard'
+        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+    });
+
+    final dialable = resolveShareTarget(ShareKind.network, 'dialable');
+    expect(dialable.reason, isNull);
+    expect(dialable.extras.selfPeerRequired, isTrue);
+    expect(dialable.extras.selfPeerNeedsHost, isFalse);
+    expect(dialable.documents.single.peers.single.address, 'tcp://198.51.100.7:11010');
+
+    final wildcard = resolveShareTarget(ShareKind.network, 'wildcard');
+    expect(wildcard.reason, isNull);
+    expect(wildcard.extras.selfPeerRequired, isTrue);
+    expect(wildcard.extras.selfPeerNeedsHost, isTrue);
+    expect(wildcard.documents, isEmpty);
+
+    final withHost = resolveShareTarget(
+      ShareKind.network,
+      'wildcard',
+      options: const ShareOptions(
+        selfPeerMode: SelfPeerMode.directOnly,
+        selfHost: '192.168.1.20',
+      ),
+    );
+    expect(withHost.reason, isNull);
+    expect(withHost.documents.single.peers.single.address, 'tcp://192.168.1.20:11010');
+  });
+
+  test('directOnly on a wildcard network with peers awaits host before encoding', () async {
+    await seedWith({
+      'n1': Network()
+        ..networkName = 'alpha'
+        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')]
+        ..nodes = [
+          Node(
+            url: Uri(scheme: 'tcp', host: 'relay.example.com', port: 11010),
+            name: 'peer',
+          ),
+        ],
+    });
+
+    final pending = resolveShareTarget(
+      ShareKind.network,
+      'n1',
+      options: const ShareOptions(selfPeerMode: SelfPeerMode.directOnly),
+    );
+    expect(pending.reason, isNull);
+    expect(pending.documents, isEmpty);
+    expect(pending.extras.selfPeerNeedsHost, isTrue);
+
+    final ready = resolveShareTarget(
+      ShareKind.network,
+      'n1',
+      options: const ShareOptions(
+        selfPeerMode: SelfPeerMode.directOnly,
+        selfHost: '192.168.1.25',
+      ),
+    );
+    expect(ready.reason, isNull);
+    expect(ready.documents.single.peers.single.address, 'tcp://192.168.1.25:11010');
   });
 }
