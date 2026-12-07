@@ -89,6 +89,11 @@ class NetworkInstanceController with SignalScope {
     () => instance.value != null,
   );
 
+  /// The error message EasyTier reported when the instance failed, or null.
+  late final ReadonlySignal<String?> errorMessage = derive(
+    () => instance.value?.errorMessage,
+  );
+
   /// The log category the logs tab shows.
   late final Signal<LogFilter> filter = own(LogFilter.all);
 

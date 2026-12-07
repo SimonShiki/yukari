@@ -15,6 +15,7 @@ class NetworkCard extends StatelessWidget {
     required this.menuButton,
     this.selecting = false,
     this.selected = false,
+    this.errorMessage,
   });
 
   final String name;
@@ -29,6 +30,9 @@ class NetworkCard extends StatelessWidget {
 
   /// Whether this row is part of that selection.
   final bool selected;
+
+  /// Error message reported by EasyTier when the instance failed, or null.
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,10 @@ class NetworkCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       label: Text(status),
     );
+    final statusBadge = switch (errorMessage) {
+      final error? => Tooltip(message: error, child: badge),
+      null => badge,
+    };
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -80,7 +88,7 @@ class NetworkCard extends StatelessWidget {
         if (selecting)
           SelectionCheck(selected: selected)
         else ...[
-          badge,
+          statusBadge,
           const SizedBox(width: 8),
           controls,
         ],

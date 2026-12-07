@@ -149,4 +149,16 @@ void main() {
     expect(peer.fecActive, isTrue);
     expect(peer.fecRecovered, 14);
   });
+
+  test('preserves error_msg on failed instances and nulls empty ones', () {
+    final failedJson = collected()..['error_msg'] = 'Address already in use';
+    final failed = Instance.fromJsonAndNetwork(failedJson, Network());
+    expect(failed.status, InstanceStatus.failed);
+    expect(failed.errorMessage, 'Address already in use');
+
+    final emptyJson = collected()..['error_msg'] = '';
+    final ok = Instance.fromJsonAndNetwork(emptyJson, Network());
+    expect(ok.status, InstanceStatus.running);
+    expect(ok.errorMessage, isNull);
+  });
 }

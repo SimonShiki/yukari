@@ -30,6 +30,13 @@ class InstancePeersTab extends StatelessWidget {
           message: l10n.networkNotRunningDescription,
         );
       }
+      if (controller.errorMessage.value case final error?) {
+        return EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: l10n.cardFailed,
+          message: error,
+        );
+      }
       final peers = controller.peerCards.value;
       return CustomScrollView(
         slivers: [

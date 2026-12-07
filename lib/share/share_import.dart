@@ -2,6 +2,7 @@ import 'package:uuid/uuid.dart';
 
 import '../signals/bookmarks.dart' as saved;
 import '../signals/networks.dart' as networks;
+import '../utils/listener_conflicts.dart';
 import 'share_document.dart';
 import 'share_masking.dart';
 
@@ -14,7 +15,7 @@ Future<String> addSharedNetwork(ShareDocument document) async {
   final network = networkFromShare(
     document,
     takenNames: networks.networkNames(),
-  );
+  )..listeners = defaultListeners(networks.latestNetworks());
   await networks.addNetwork(id, network);
   return network.networkName;
 }

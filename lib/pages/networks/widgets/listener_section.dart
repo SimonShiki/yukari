@@ -71,22 +71,41 @@ class EditorListenerSection extends StatelessWidget {
 
   Widget _row(BuildContext context, Uri listener) {
     final colors = Theme.of(context).colorScheme;
+    final conflict = list == ListenerList.local
+        ? controller.localListenerConflict(listener, replacing: listener)
+        : null;
+    final address = Text(
+      '${listener.scheme.toUpperCase()} • ${listener.host}:${listener.port}',
+    );
     return ListEntrySegment(
       icon: Icons.podcasts,
       shape: Shapes.c9SidedCookie,
       color: colors.secondaryContainer,
       onColor: colors.onSecondaryContainer,
       headline: listener.toString(),
-      supporting: Text(
-        '${listener.scheme.toUpperCase()} • ${listener.host}:${listener.port}',
-      ),
+      supporting: conflict == null
+          ? address
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                address,
+                Text(conflict, style: TextStyle(color: colors.error)),
+              ],
+            ),
       deleteTooltip: context.l10n.networkDeleteListener,
       onDelete: () => controller.removeListener(list, listener),
     );
   }
 
   Future<void> _add(BuildContext context) async {
-    final picked = await showListenerDialog(context);
+    final isLocal = list == ListenerList.local;
+    final picked = await showListenerDialog(
+      context,
+      defaultPort: isLocal ? controller.nextLocalListenerPort() : 11010,
+      conflictCheck: isLocal
+          ? (candidate) => controller.localListenerConflict(candidate)
+          : null,
+    );
     if (picked != null) controller.setListener(list, picked);
   }
 
@@ -96,7 +115,15 @@ class EditorListenerSection extends StatelessWidget {
     int index,
   ) async {
     final previous = listeners[index];
-    final picked = await showListenerDialog(context, listener: previous);
+    final isLocal = list == ListenerList.local;
+    final picked = await showListenerDialog(
+      context,
+      listener: previous,
+      conflictCheck: isLocal
+          ? (candidate) =>
+                controller.localListenerConflict(candidate, replacing: previous)
+          : null,
+    );
     if (picked != null) {
       controller.setListener(list, picked, previous: previous);
     }

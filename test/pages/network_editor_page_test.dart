@@ -944,4 +944,85 @@ void main() {
 
     expect(await result, isTrue);
   });
+
+  testWidgets('shows listener conflict in dialog and on existing rows', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': seededNetwork(
+          listeners: [Uri.parse('tcp://0.0.0.0:11010')],
+        ),
+        'n2': Network()
+          ..networkName = 'beta'
+          ..listeners = [
+            Uri.parse('tcp://0.0.0.0:11010'),
+            Uri.parse('tcp://0.0.0.0:11011'),
+          ],
+      }),
+    );
+    await pumpEditor(tester);
+    await switchTab(tester, strings.networkAdvanced);
+
+    // Existing listener in n1 conflicts with beta's 11010.
+    expect(
+      find.text(strings.validationListenerConflictOther('beta')),
+      findsOneWidget,
+    );
+
+    // Adding a new listener pre-fills the next free port (11012).
+    final addButton = find.text(
+      strings.networkAddListeners(strings.networkListeners),
+    );
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(find.text('11012'), findsOneWidget);
+
+    // Entering 11011 (taken by beta) blocks saving with the conflict error.
+    await tester.enterText(field(strings.networkPort), '11011');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.commonSave));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(strings.validationListenerConflictOther('beta')),
+      findsNWidgets(2),
+    );
+
+    await tester.tap(find.text(strings.commonCancel));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('editing a listener port does not flicker a conflict error', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': seededNetwork(
+          listeners: [Uri.parse('quic://0.0.0.0:13013')],
+        ),
+      }),
+    );
+    await pumpEditor(tester);
+    await switchTab(tester, strings.networkAdvanced);
+
+    final row = find.text('quic://0.0.0.0:13013');
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field(strings.networkPort), '11013');
+    await tester.pump();
+    await tester.tap(find.text(strings.commonSave));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text(strings.validationListenerConflictSelf), findsNothing);
+
+    await tester.runAsync(() async {
+      await controller.flush();
+      await saved.settled();
+    });
+    await tester.pumpAndSettle();
+    expect(controller.listeners.value, [Uri.parse('quic://0.0.0.0:11013')]);
+  });
 }

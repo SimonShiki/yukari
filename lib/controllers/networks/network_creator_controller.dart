@@ -4,6 +4,7 @@ import 'package:yukari_core/models/network.dart';
 
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
+import '../../utils/listener_conflicts.dart';
 
 /// Controller of the create-network page: the id, the store call, the
 /// navigation and the `creating` flag, none of which belong to the widget.
@@ -37,7 +38,8 @@ class NetworkCreatorController {
         id,
         Network()
           ..networkName = name.trim()
-          ..hostname = host == null || host.isEmpty ? null : host,
+          ..hostname = host == null || host.isEmpty ? null : host
+          ..listeners = defaultListeners(saved.latestNetworks()),
       );
     } catch (error) {
       if (_disposed) return;

@@ -1843,5 +1843,14 @@
   },
   "appProxyEmpty": "No apps found",
   "appProxyNoResults": "No matching apps",
-  "appProxyLoadFailed": "Could not load installed apps"
+  "appProxyLoadFailed": "Could not load installed apps",
+  "validationListenerConflictSelf": "Conflicts with another port in this network",
+  "validationListenerConflictOther": "Conflicts with port in “{name}”",
+  "@validationListenerConflictOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -30,6 +30,10 @@ void main() {
       final first = await persisted(firstKey);
       expect(first.networkName, 'alpha');
       expect(first.networkSecret, 's3cret');
+      expect(
+        first.listeners.map((u) => u.toString()),
+        ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
+      );
       expect(first.nodes.map((node) => node.name), [
         'tcp://relay.example.com:11010',
         'wss://[::1]:443',
@@ -37,6 +41,15 @@ void main() {
 
       expect(await addSharedNetwork(sharedNetworkDocument()), 'alpha (2)');
       await networks.settled();
+
+      final secondKey = networks.networks.value.keys.singleWhere(
+        (key) => key != 'n1' && key != firstKey,
+      );
+      final second = await persisted(secondKey);
+      expect(
+        second.listeners.map((u) => u.toString()),
+        ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
+      );
 
       expect(networks.networks.value.length, 3);
       expect(

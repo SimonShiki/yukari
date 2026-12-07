@@ -214,4 +214,27 @@ void main() {
 
     expect(changes, [<int>{}], reason: 'the selected row is taken back out');
   });
+
+  testWidgets('shows errorMessage as a tooltip on the Failed badge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        home: Scaffold(
+          body: NetworkCard(
+            name: 'Home',
+            running: false,
+            status: InstanceStatus.failed,
+            errorMessage: 'Address already in use',
+            onToggle: (_) {},
+            menuButton: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.byTooltip('Address already in use'), findsOneWidget);
+  });
 }

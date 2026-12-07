@@ -65,4 +65,54 @@ void main() {
     expect(result!.host, '0.0.0.0');
     expect(result!.port, 11010);
   });
+
+  testWidgets('pre-fills defaultPort and blocks conflicting listeners', (
+    tester,
+  ) async {
+    Uri? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () async {
+                  result = await showListenerDialog(
+                    context,
+                    defaultPort: 11012,
+                    conflictCheck: (uri) =>
+                        uri.scheme == 'tcp' && uri.port == 11012
+                        ? 'Port conflict'
+                        : null,
+                  );
+                },
+                child: const Text('add'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('add'));
+    await tester.pumpAndSettle();
+    expect(find.text('11012'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Port conflict'), findsOneWidget);
+    expect(result, isNull);
+
+    await tester.tap(find.text('Protocol'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UDP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Port conflict'), findsNothing);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(result, Uri.parse('udp://0.0.0.0:11012'));
+  });
 }

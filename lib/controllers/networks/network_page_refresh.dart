@@ -113,6 +113,7 @@ extension NetworkPageRefresh on NetworkPageController {
       status: status,
       running: running,
       busy: busy,
+      errorMessage: instance?.errorMessage,
       onEdit: () => unawaited(edit(id)),
       onShare: () => shareByQr(id),
       onExport: () => unawaited(exportConfig(id)),

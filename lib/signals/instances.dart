@@ -144,6 +144,7 @@ bool _sameInstance(Instance a, Instance b) =>
     (identical(a.network, b.network) &&
         a.status == b.status &&
         a.version == b.version &&
+        a.errorMessage == b.errorMessage &&
         listEquals(a.events, b.events) &&
         _samePeer(a.myself, b.myself) &&
         a.peers.length == b.peers.length &&

@@ -1,0 +1,164 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukari/utils/listener_conflicts.dart';
+import 'package:yukari_core/models/models.dart';
+
+void main() {
+  group('defaultListeners', () {
+    test('picks tcp and udp 11010 on 0.0.0.0 when no networks exist', () {
+      expect(
+        defaultListeners(const []).map((u) => u.toString()),
+        ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
+      );
+    });
+
+    test('skips to 11011 when either tcp or udp 11010 is taken', () {
+      final onlyTcp = Network()
+        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+      final onlyUdp = Network()
+        ..listeners = [Uri.parse('udp://0.0.0.0:11010')];
+      expect(
+        defaultListeners([onlyTcp]).map((u) => u.toString()),
+        ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
+      );
+      expect(
+        defaultListeners([onlyUdp]).map((u) => u.toString()),
+        ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
+      );
+    });
+
+    test('skips ports used by ws/wss/quic/wg and other local bindings', () {
+      final wsNet = Network()..listeners = [Uri.parse('ws://127.0.0.1:11010')];
+      final quicNet = Network()
+        ..flags = (NetworkFlags()..quicListenPort = 11011);
+      final vpnEnabled = Network()
+        ..vpnPortal = VpnPortal(
+          enabled: true,
+          wireguardListen: '0.0.0.0:11012',
+        );
+      final vpnDisabled = Network()
+        ..vpnPortal = VpnPortal(
+          enabled: false,
+          wireguardListen: '0.0.0.0:11013',
+        );
+      final socksNet = Network()
+        ..socks5Proxy = Uri.parse('socks5://127.0.0.1:11013');
+      final forwardNet = Network()
+        ..portForwards = [
+          PortForward(
+            protocol: 'udp',
+            bindAddress: '0.0.0.0:11014',
+            destinationAddress: '10.126.126.2:11014',
+          ),
+        ];
+
+      // 11010 (ws), 11011 (quic), 11012 (enabled vpnPortal), 11013 (socks5), 11014 (forward)
+      expect(
+        defaultListeners([
+          wsNet,
+          quicNet,
+          vpnEnabled,
+          vpnDisabled,
+          socksNet,
+          forwardNet,
+        ]).map((u) => u.toString()),
+        ['tcp://0.0.0.0:11015', 'udp://0.0.0.0:11015'],
+      );
+
+      // Disabled vpnPortal alone does not block 11010.
+      expect(
+        defaultListeners([vpnDisabled]).map((u) => u.toString()),
+        ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
+      );
+    });
+  });
+
+  group('findListenerConflict', () {
+    test('detects same-network and other-network conflicts', () {
+      final current = Network()
+        ..networkName = 'alpha'
+        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+      final other = Network()
+        ..networkName = 'beta'
+        ..listeners = [Uri.parse('udp://0.0.0.0:11011')];
+
+      final selfConflict = findListenerConflict(
+        Uri.parse('ws://127.0.0.1:11010'),
+        currentNetwork: current,
+        otherNetworks: [other],
+      );
+      expect(selfConflict, isNotNull);
+      expect(selfConflict!.networkName, isNull);
+
+      final otherConflict = findListenerConflict(
+        Uri.parse('quic://192.168.1.10:11011'),
+        currentNetwork: current,
+        otherNetworks: [other],
+      );
+      expect(otherConflict, isNotNull);
+      expect(otherConflict!.networkName, 'beta');
+    });
+
+    test('distinguishes tcp family from udp family and specific hosts', () {
+      final other = Network()
+        ..networkName = 'beta'
+        ..listeners = [
+          Uri.parse('tcp://127.0.0.1:11010'),
+          Uri.parse('tcp://[::]:11012'),
+        ];
+
+      // Different transport family (UDP vs TCP) on same port/host does not conflict.
+      expect(
+        findListenerConflict(
+          Uri.parse('udp://127.0.0.1:11010'),
+          currentNetwork: null,
+          otherNetworks: [other],
+        ),
+        isNull,
+      );
+
+      // Different specific IPv4 addresses on same port/family do not conflict.
+      expect(
+        findListenerConflict(
+          Uri.parse('tcp://192.168.1.2:11010'),
+          currentNetwork: null,
+          otherNetworks: [other],
+        ),
+        isNull,
+      );
+
+      // IPv6 wildcard [::] conflicts with IPv4 host on same port/family.
+      expect(
+        findListenerConflict(
+          Uri.parse('tcp://127.0.0.1:11012'),
+          currentNetwork: null,
+          otherNetworks: [other],
+        )?.networkName,
+        'beta',
+      );
+    });
+
+    test('replacing excludes only one matching listener occurrence', () {
+      final target = Uri.parse('tcp://0.0.0.0:11010');
+      final single = Network()..listeners = [target];
+      expect(
+        findListenerConflict(
+          target,
+          currentNetwork: single,
+          otherNetworks: const [],
+          replacing: target,
+        ),
+        isNull,
+      );
+
+      final duplicated = Network()..listeners = [target, target];
+      final conflict = findListenerConflict(
+        target,
+        currentNetwork: duplicated,
+        otherNetworks: const [],
+        replacing: target,
+      );
+      expect(conflict, isNotNull);
+      expect(conflict!.networkName, isNull);
+    });
+  });
+}

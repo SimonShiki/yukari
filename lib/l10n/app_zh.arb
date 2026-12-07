@@ -736,5 +736,7 @@
   "appProxyApplyFailed": "无法应用代理设置：{error}",
   "appProxyEmpty": "未找到应用",
   "appProxyNoResults": "没有匹配的应用",
-  "appProxyLoadFailed": "无法加载已安装的应用"
+  "appProxyLoadFailed": "无法加载已安装的应用",
+  "validationListenerConflictSelf": "与当前网络中的其他端口冲突",
+  "validationListenerConflictOther": "与“{name}”中的端口冲突"
 }

@@ -16,6 +16,7 @@ class NetworkCardData {
     required this.onDelete,
     this.onToggle,
     this.busy = false,
+    this.errorMessage,
   });
 
   /// Key of the network in the saved network collection.
@@ -24,6 +25,7 @@ class NetworkCardData {
   final InstanceStatus status;
   final bool running;
   final bool busy;
+  final String? errorMessage;
   final VoidCallback onEdit;
   final VoidCallback onShare;
   final VoidCallback onExport;

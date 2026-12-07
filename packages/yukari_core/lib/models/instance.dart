@@ -11,6 +11,7 @@ final class Instance {
     required this.myself,
     required this.peers,
     this.version,
+    this.errorMessage,
   });
 
   /// The network that this instance spawned from.
@@ -22,6 +23,9 @@ final class Instance {
 
   /// The EasyTier version running the instance, when reported by the backend.
   final String? version;
+
+  /// The error message EasyTier reported when the instance failed, or null.
+  final String? errorMessage;
 
   /// The members of the network: the remote peers EasyTier reports plus this
   /// device, which `peer_route_pairs` leaves out.
@@ -52,11 +56,13 @@ final class Instance {
         : null;
     final pairs = json['peer_route_pairs'] as List<Object?>? ?? const [];
     final running = json['running'] as bool? ?? false;
-    final error = json['error_msg'] as String?;
+    final rawError = json['error_msg'] as String?;
+    final errorMessage =
+        rawError != null && rawError.isNotEmpty ? rawError : null;
 
     return Instance(
       network: network,
-      status: error != null && error.isNotEmpty
+      status: errorMessage != null
           ? InstanceStatus.failed
           : running
           ? InstanceStatus.running
@@ -64,6 +70,7 @@ final class Instance {
       events: (json['events'] as List<Object?>?)?.cast<String>() ?? [],
       myself: myPeer,
       version: myNodeInfo?['version'] as String?,
+      errorMessage: errorMessage,
       peers: [
         for (final pair in pairs)
           if (pair case final Map<String, Object?> map

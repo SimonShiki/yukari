@@ -87,8 +87,35 @@ void main() {
 
     expect(created.single.networkName, 'fresh');
     expect(created.single.hostname, 'device');
+    expect(
+      created.single.listeners.map((u) => u.toString()),
+      ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
+    );
     expect(navigated.single, startsWith('/networks/edit/'));
     expect(messages, isEmpty);
+  });
+
+  testWidgets('assigns non-conflicting default listeners when 11010 is taken', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': Network()
+          ..networkName = 'alpha'
+          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+      }),
+    );
+    await pumpCreator(tester);
+
+    await tester.enterText(field(strings.networkName), 'fresh');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.commonCreate));
+    await tester.pumpAndSettle();
+
+    expect(
+      created.single.listeners.map((u) => u.toString()),
+      ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
+    );
   });
 
   testWidgets('a blank hostname is stored as null', (tester) async {

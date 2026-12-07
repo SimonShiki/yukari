@@ -541,6 +541,20 @@ void main() {
 
     expect(edited, 1);
   });
+
+  testWidgets('surfaces error_msg on a failed instance', (tester) async {
+    await tester.runAsync(seedNetworks);
+    await pumpInstance(
+      tester,
+      collected: {
+        'running': false,
+        'error_msg': 'Address already in use (os error 98)',
+      },
+    );
+
+    expect(find.text(strings.cardFailed), findsOneWidget);
+    expect(find.text('Address already in use (os error 98)'), findsOneWidget);
+  });
 }
 
 /// The EasyTier information of one running instance with one peer.

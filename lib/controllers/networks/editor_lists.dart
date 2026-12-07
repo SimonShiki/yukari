@@ -33,6 +33,27 @@ extension NetworkEditorLists on NetworkEditorController {
     return proxy;
   }
 
+  /// First non-conflicting port >= 11010 for a new local listener.
+  int nextLocalListenerPort() => nextAvailableListenerPort([
+    ?working.peek(),
+    ...stored.latestNetworks(exceptId: id),
+  ]);
+
+  /// Localized conflict description for a local listener [candidate], or null.
+  String? localListenerConflict(Uri candidate, {Uri? replacing}) {
+    final conflict = findListenerConflict(
+      candidate,
+      currentNetwork: working.peek(),
+      otherNetworks: stored.latestNetworks(exceptId: id),
+      replacing: replacing,
+    );
+    if (conflict == null) return null;
+    return switch (conflict.networkName) {
+      final otherName? => l10n.value.validationListenerConflictOther(otherName),
+      null => l10n.value.validationListenerConflictSelf,
+    };
+  }
+
   /// Adds a listener, or replaces [previous] at its position.
   void setListener(ListenerList list, Uri listener, {Uri? previous}) {
     update((network) {

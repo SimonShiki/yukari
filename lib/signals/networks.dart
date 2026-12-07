@@ -51,6 +51,12 @@ Iterable<String> networkNames({String? exceptId}) => {
     ],
 };
 
+/// Every saved network (with pending edits applied), excluding [exceptId].
+Iterable<Network> latestNetworks({String? exceptId}) => [
+  for (final entry in _networks.peek().entries)
+    if (entry.key != exceptId) latestNetwork(entry.key)!,
+];
+
 /// Adds the network as [key].
 ///
 /// Throws [StateError] when [key] is already taken.
