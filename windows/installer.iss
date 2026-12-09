@@ -34,7 +34,6 @@ UninstallDisplayIcon={app}\yukari.exe
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-; Bundles yukari.exe, service/, cli/, and yukari-cli.cmd from {#SourcePath}.
 Source: "{#SourcePath}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

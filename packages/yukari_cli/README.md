@@ -2,9 +2,20 @@
 
 User-space CLI and MCP (Model Context Protocol) stdio server for [Yukari](../../README.md).
 
-## How to use
-Install Yukari and enter `yukari-cli` on your console.
-If you're developer, use `dart packages/yukari_cli/bin/yukari_cli.dart` under project root.
+## Installation & Companion Agent Skill
+
+`yukari-cli` is distributed separately from the Yukari desktop GUI installers as an optional CLI + MCP package (see [Yukari Releases](https://github.com/SimonShiki/yukari/releases)):
+
+- **Linux**: `.tar.gz` (includes `install.sh`), `.deb`, `.rpm`, and `.pkg.tar.xz` (`tool/pack_cli.sh`).
+- **Windows**: `.zip` and `yukari-cli-*-setup.exe` (`tool/pack_cli.ps1` + `windows/cli_installer.iss`).
+
+After installing `yukari-cli`, install the companion Agent Skill:
+
+```bash
+npx skills add SimonShiki/yukari-skills
+```
+
+For development from source, run `dart packages/yukari_cli/bin/yukari_cli.dart` from the repository root.
 
 ## CLI Usage
 

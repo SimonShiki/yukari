@@ -116,10 +116,6 @@ install(DIRECTORY "${NATIVE_ASSETS_DIR}"
 include("${CMAKE_CURRENT_SOURCE_DIR}/../tool/yukari_service.cmake")
 yukari_add_service()
 
-# Build and bundle the standalone user-space CLI (`yukari-cli`).
-include("${CMAKE_CURRENT_SOURCE_DIR}/../tool/yukari_cli.cmake")
-yukari_add_cli()
-
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")
