@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart' as core_rules;
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/node.dart';
 import 'package:yukari_core/utils/dns_name.dart';
+import 'package:yukari_core/utils/line_formats.dart';
 
 import '../signals/locale.dart';
-import 'line_formats.dart';
 
 // Form validators: each returns an error message, or null when the input is
 // valid. Validators of optional values accept empty input.
@@ -109,18 +110,9 @@ String? validateHost(String value) {
 
 /// Whether [value] is a DNS zone such as `et.net.`: dotted labels that each
 /// start and end with a letter or digit, and an optional trailing dot.
-bool isValidDnsZoneText(String value) {
-  final text = value.trim();
-  final name = normalizeDnsName(text);
-  if (name.isEmpty || name.length > 253 || !_hostnamePattern.hasMatch(text)) {
-    return false;
-  }
-  return name.split('.').every((label) => label.length <= 63);
-}
-
 /// A DNS domain such as `et.net.`.
 String? validateDnsZone(String value) =>
-    isValidDnsZoneText(value) ? null : l10n.value.validationDns;
+    core_rules.isValidDnsZoneText(value) ? null : l10n.value.validationDns;
 
 /// A static DNS zone origin: non-empty, valid non-root DNS name, unique among
 /// [existingOrigins].
@@ -130,7 +122,7 @@ String? validateDnsOrigin(
 }) {
   final origin = value.trim();
   if (origin.isEmpty) return l10n.value.validationDnsOriginEmpty;
-  if (!isValidDnsZoneText(origin)) {
+  if (!core_rules.isValidDnsZoneText(origin)) {
     return l10n.value.validationDns;
   }
   if (existingOrigins.length >= maxStaticDnsZones) {
@@ -193,7 +185,7 @@ String? validateDnsRecordValue(String value, DnsRecordType type) {
 }
 
 bool _validDnsRdata(String value, DnsRecordType type) {
-  bool dnsName(String text) => text == '.' || isValidDnsZoneText(text);
+  bool dnsName(String text) => text == '.' || core_rules.isValidDnsZoneText(text);
   bool number(String text, [int max = 4294967295]) {
     final parsed = int.tryParse(text);
     return parsed != null && parsed >= 0 && parsed <= max;

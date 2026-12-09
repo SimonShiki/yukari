@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:yukari_core/models/models.dart';
+import '../models/models.dart';
 
 /// Default local listener port used by EasyTier.
 const int defaultListenerPort = 11010;
@@ -8,7 +8,7 @@ const int defaultListenerPort = 11010;
 /// Default wildcard host for local listeners.
 const String defaultListenerHost = '0.0.0.0';
 
-enum _TransportFamily { tcp, udp }
+enum TransportFamily { tcp, udp }
 
 /// A local port/binding conflict with either the current network
 /// ([networkName] is null) or another saved network.
@@ -18,19 +18,24 @@ final class ListenerConflict {
   final String? networkName;
 }
 
-final class _Binding {
-  const _Binding(this.family, this.host, this.port);
+/// A named local socket binding extracted from a [Network].
+final class LocalBinding {
+  const LocalBinding(this.family, this.host, this.port, {required this.source});
 
-  final _TransportFamily family;
+  final TransportFamily family;
   final String host;
   final int port;
+  final String source;
+
+  String get formatted => '${family.name}://$host:$port';
 }
 
-_TransportFamily? _familyOf(String scheme) => switch (scheme.toLowerCase()) {
-  'tcp' || 'ws' || 'wss' => _TransportFamily.tcp,
-  'udp' || 'quic' || 'wg' => _TransportFamily.udp,
-  _ => null,
-};
+TransportFamily? transportFamilyOf(String scheme) =>
+    switch (scheme.toLowerCase()) {
+      'tcp' || 'ws' || 'wss' => TransportFamily.tcp,
+      'udp' || 'quic' || 'wg' => TransportFamily.udp,
+      _ => null,
+    };
 
 int _effectivePort(Uri uri) {
   if (uri.hasPort) return uri.port;
@@ -41,52 +46,87 @@ int _effectivePort(Uri uri) {
   };
 }
 
-_Binding? _bindingFromUri(Uri uri) {
-  final family = _familyOf(uri.scheme);
+LocalBinding? bindingFromUri(Uri uri, {String? source}) {
+  final family = transportFamilyOf(uri.scheme);
   final port = _effectivePort(uri);
   if (family == null || port <= 0 || port > 65535) return null;
-  return _Binding(family, uri.host, port);
+  return LocalBinding(family, uri.host, port, source: source ?? uri.toString());
 }
 
-_Binding? _bindingFromSocket(_TransportFamily family, String address) {
+LocalBinding? _bindingFromSocket(
+  TransportFamily family,
+  String address, {
+  required String source,
+}) {
   final trimmed = address.trim();
   if (trimmed.isEmpty) return null;
   final uri = Uri.tryParse('http://$trimmed');
   if (uri == null || !uri.hasPort || uri.port <= 0 || uri.port > 65535) {
     return null;
   }
-  return _Binding(family, uri.host, uri.port);
+  return LocalBinding(family, uri.host, uri.port, source: source);
 }
 
-List<_Binding> _bindingsOf(Network network, {Uri? excludeOneListener}) {
-  final result = <_Binding>[];
+List<LocalBinding> localBindingsOf(
+  Network network, {
+  Uri? excludeOneListener,
+}) {
+  final result = <LocalBinding>[];
   var excluded = false;
   for (final listener in network.listeners) {
-    if (!excluded && excludeOneListener != null && listener == excludeOneListener) {
+    if (!excluded &&
+        excludeOneListener != null &&
+        listener == excludeOneListener) {
       excluded = true;
       continue;
     }
-    if (_bindingFromUri(listener) case final binding?) result.add(binding);
+    if (bindingFromUri(listener, source: 'listener:$listener')
+        case final binding?) {
+      result.add(binding);
+    }
   }
   final quicPort = network.flags.quicListenPort;
   if (quicPort != null && quicPort > 0 && quicPort <= 65535) {
-    result.add(_Binding(_TransportFamily.udp, defaultListenerHost, quicPort));
+    result.add(
+      LocalBinding(
+        TransportFamily.udp,
+        defaultListenerHost,
+        quicPort,
+        source: 'flags.quic_listen_port:$quicPort',
+      ),
+    );
   }
   final portal = network.vpnPortal;
   if (portal != null && portal.enabled) {
-    if (_bindingFromSocket(_TransportFamily.udp, portal.wireguardListen)
+    if (_bindingFromSocket(
+          TransportFamily.udp,
+          portal.wireguardListen,
+          source: 'vpn_portal:${portal.wireguardListen}',
+        )
         case final binding?) {
       result.add(binding);
     }
   }
   final socks = network.socks5Proxy;
   if (socks != null && socks.hasPort && socks.port > 0 && socks.port <= 65535) {
-    result.add(_Binding(_TransportFamily.tcp, socks.host, socks.port));
+    result.add(
+      LocalBinding(
+        TransportFamily.tcp,
+        socks.host,
+        socks.port,
+        source: 'socks5_proxy:$socks',
+      ),
+    );
   }
   for (final forward in network.portForwards) {
-    final family = _familyOf(forward.protocol);
+    final family = transportFamilyOf(forward.protocol);
     if (family == null) continue;
-    if (_bindingFromSocket(family, forward.bindAddress) case final binding?) {
+    if (_bindingFromSocket(
+          family,
+          forward.bindAddress,
+          source: 'port_forward:${forward.protocol}://${forward.bindAddress}',
+        )
+        case final binding?) {
       result.add(binding);
     }
   }
@@ -109,21 +149,26 @@ bool _hostsConflict(String a, String b) {
   final ipA = InternetAddress.tryParse(normA);
   final ipB = InternetAddress.tryParse(normB);
 
-  final v6WildA = ipA != null && ipA.type == InternetAddressType.IPv6 && _isAllZero(ipA);
-  final v6WildB = ipB != null && ipB.type == InternetAddressType.IPv6 && _isAllZero(ipB);
+  final v6WildA =
+      ipA != null && ipA.type == InternetAddressType.IPv6 && _isAllZero(ipA);
+  final v6WildB =
+      ipB != null && ipB.type == InternetAddressType.IPv6 && _isAllZero(ipB);
   if (v6WildA || v6WildB) return true;
 
-  final v4WildA = ipA != null && ipA.type == InternetAddressType.IPv4 && _isAllZero(ipA);
-  final v4WildB = ipB != null && ipB.type == InternetAddressType.IPv4 && _isAllZero(ipB);
+  final v4WildA =
+      ipA != null && ipA.type == InternetAddressType.IPv4 && _isAllZero(ipA);
+  final v4WildB =
+      ipB != null && ipB.type == InternetAddressType.IPv4 && _isAllZero(ipB);
   if (v4WildA) return ipB == null || ipB.type != InternetAddressType.IPv6;
   if (v4WildB) return ipA == null || ipA.type != InternetAddressType.IPv6;
 
   if (ipA != null && ipB != null) {
     return ipA.type == ipB.type &&
         ipA.rawAddress.length == ipB.rawAddress.length &&
-        List.generate(ipA.rawAddress.length, (i) => i).every(
-          (i) => ipA.rawAddress[i] == ipB.rawAddress[i],
-        );
+        List.generate(
+          ipA.rawAddress.length,
+          (i) => i,
+        ).every((i) => ipA.rawAddress[i] == ipB.rawAddress[i]);
   }
   if (ipA == null && ipB == null) {
     return normA.toLowerCase() == normB.toLowerCase();
@@ -131,18 +176,28 @@ bool _hostsConflict(String a, String b) {
   return false;
 }
 
-bool _bindingsConflict(_Binding a, _Binding b) =>
+bool bindingsConflict(LocalBinding a, LocalBinding b) =>
     a.family == b.family && a.port == b.port && _hostsConflict(a.host, b.host);
 
 /// Default TCP + UDP listeners on `0.0.0.0` at the first port >= 11010
 /// that does not conflict with any binding in [existingNetworks].
 List<Uri> defaultListeners(Iterable<Network> existingNetworks) {
-  final existing = [for (final n in existingNetworks) ..._bindingsOf(n)];
+  final existing = [for (final n in existingNetworks) ...localBindingsOf(n)];
   for (var port = defaultListenerPort; port <= 65535; port++) {
-    final tcp = _Binding(_TransportFamily.tcp, defaultListenerHost, port);
-    final udp = _Binding(_TransportFamily.udp, defaultListenerHost, port);
+    final tcp = LocalBinding(
+      TransportFamily.tcp,
+      defaultListenerHost,
+      port,
+      source: 'default',
+    );
+    final udp = LocalBinding(
+      TransportFamily.udp,
+      defaultListenerHost,
+      port,
+      source: 'default',
+    );
     final conflict = existing.any(
-      (b) => _bindingsConflict(tcp, b) || _bindingsConflict(udp, b),
+      (b) => bindingsConflict(tcp, b) || bindingsConflict(udp, b),
     );
     if (!conflict) {
       return [
@@ -161,11 +216,11 @@ int nextAvailableListenerPort(
   NodeProtocol protocol = NodeProtocol.tcp,
   String host = defaultListenerHost,
 }) {
-  final family = _familyOf(protocol.name) ?? _TransportFamily.tcp;
-  final existing = [for (final n in existingNetworks) ..._bindingsOf(n)];
+  final family = transportFamilyOf(protocol.name) ?? TransportFamily.tcp;
+  final existing = [for (final n in existingNetworks) ...localBindingsOf(n)];
   for (var port = defaultListenerPort; port <= 65535; port++) {
-    final candidate = _Binding(family, host, port);
-    if (!existing.any((b) => _bindingsConflict(candidate, b))) return port;
+    final candidate = LocalBinding(family, host, port, source: 'candidate');
+    if (!existing.any((b) => bindingsConflict(candidate, b))) return port;
   }
   return defaultListenerPort;
 }
@@ -178,19 +233,19 @@ ListenerConflict? findListenerConflict(
   required Iterable<Network> otherNetworks,
   Uri? replacing,
 }) {
-  final binding = _bindingFromUri(candidate);
+  final binding = bindingFromUri(candidate);
   if (binding == null) return null;
   if (currentNetwork != null) {
-    final selfBindings = _bindingsOf(
+    final selfBindings = localBindingsOf(
       currentNetwork,
       excludeOneListener: replacing,
     );
-    if (selfBindings.any((b) => _bindingsConflict(binding, b))) {
+    if (selfBindings.any((b) => bindingsConflict(binding, b))) {
       return const ListenerConflict();
     }
   }
   for (final other in otherNetworks) {
-    if (_bindingsOf(other).any((b) => _bindingsConflict(binding, b))) {
+    if (localBindingsOf(other).any((b) => bindingsConflict(binding, b))) {
       return ListenerConflict(networkName: other.networkName);
     }
   }

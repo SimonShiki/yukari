@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toml/toml.dart';
-import 'package:yukari/utils/easytier_config_parser.dart';
+import 'package:yukari_core/utils/easytier_config_parser.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/easytier_config_serializer.dart';
 

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../l10n/l10n.dart';
 
-import '../../../utils/line_formats.dart';
+import 'package:yukari_core/utils/line_formats.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/form_section/form_section.dart';
 import 'editor_fields.dart';

@@ -8,6 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # service never builds the app's desktop dependencies; see tool/pack_service_module.sh.
 workspace:
   - packages/yukari_core
+  - packages/yukari_cli
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43

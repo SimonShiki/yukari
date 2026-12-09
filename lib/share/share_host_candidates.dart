@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 import 'share_document.dart';
 
 /// Where a suggested host address for direct connection came from.

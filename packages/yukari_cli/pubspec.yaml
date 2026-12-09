@@ -1,0 +1,28 @@
+name: yukari_cli
+description: "User-space CLI and MCP stdio server for Yukari."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+resolution: workspace
+
+executables:
+  yukari-cli: yukari_cli
+
+dependencies:
+  args: ^2.7.0
+  dart_mcp: ^0.5.2
+  json_rpc_2: ^4.1.0
+  path: ^1.9.1
+  stream_channel: ^2.1.4
+  toml: ^0.18.0
+  uuid: ^4.6.0
+  yukari_core:
+    path: ../yukari_core
+
+dev_dependencies:
+  lints: ^6.0.0
+  signals: ^7.1.0
+  test: ^1.25.0

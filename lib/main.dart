@@ -31,6 +31,7 @@ Future<void> main() async {
   // Load persistent data before running. The service reads the same store.
   final dataDir = (await getApplicationSupportDirectory()).path;
   await networks.init(NetworkStore.inDirectory(dataDir));
+  networks.startExternalSync();
   await bookmarks.init(BookmarkStore.inDirectory(dataDir));
   await initSettings();
   await app_proxy.initAppProxy(AppProxyStore.inDirectory(dataDir));

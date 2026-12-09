@@ -2,45 +2,11 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
-#include <string>
-#include <vector>
-
 #include "flutter_window.h"
 #include "utils.h"
 
-#ifndef FLUTTER_VERSION
-#define FLUTTER_VERSION "0.0.0"
-#endif
-
-static void PrintVersion() {
-  HANDLE out = ::GetStdHandle(STD_OUTPUT_HANDLE);
-  if (out == nullptr || out == INVALID_HANDLE_VALUE ||
-      ::GetFileType(out) == FILE_TYPE_UNKNOWN) {
-    if (!::AttachConsole(ATTACH_PARENT_PROCESS)) {
-      return;
-    }
-    out = ::GetStdHandle(STD_OUTPUT_HANDLE);
-    if (out == nullptr || out == INVALID_HANDLE_VALUE) {
-      return;
-    }
-  }
-  const char line[] = FLUTTER_VERSION "\n";
-  DWORD written = 0;
-  ::WriteFile(out, line, static_cast<DWORD>(sizeof(line) - 1), &written,
-              nullptr);
-}
-
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-  if (command_line_arguments.size() == 1 &&
-      (command_line_arguments[0] == "--version" ||
-       command_line_arguments[0] == "-v")) {
-    PrintVersion();
-    return EXIT_SUCCESS;
-  }
-
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -52,6 +18,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
+
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

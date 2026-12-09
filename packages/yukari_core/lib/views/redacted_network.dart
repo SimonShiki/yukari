@@ -1,0 +1,47 @@
+import '../models/network.dart';
+
+/// Serializes [network] to JSON with all sensitive credentials redacted.
+///
+/// Redaction rules:
+/// - `networkSecret` -> `hasSecret: bool`
+/// - `vpnPortal.wireguardPrivateKey` -> `hasPrivateKey: bool`
+/// - `secureMode.localPrivateKey` -> removed (keeps `enabled`, `localPublicKey`)
+/// - `managedCredentials[*].secret` -> removed (keeps remaining metadata)
+Map<String, Object?> redactNetworkJson(Network network) {
+  final json = network.toJson();
+
+  final secret = json.remove('networkSecret') as String?;
+  json['hasSecret'] = secret != null && secret.isNotEmpty;
+
+  if (network.vpnPortal case final portal?) {
+    json['vpnPortal'] = <String, Object?>{
+      'enabled': portal.enabled,
+      'wireguardListen': portal.wireguardListen,
+      'hasPrivateKey':
+          portal.wireguardPrivateKey != null &&
+          portal.wireguardPrivateKey!.isNotEmpty,
+      'clients': [for (final client in portal.clients) client.toJson()],
+    };
+  }
+
+  if (network.secureMode case final secure?) {
+    json['secureMode'] = <String, Object?>{
+      'enabled': secure.enabled,
+      'localPublicKey': secure.localPublicKey,
+    };
+  }
+
+  json['managedCredentials'] = [
+    for (final cred in network.managedCredentials)
+      <String, Object?>{
+        'id': cred.id,
+        'expiryUnix': cred.expiryUnix,
+        'groups': List<String>.from(cred.groups),
+        'allowRelay': cred.allowRelay,
+        'allowedProxyCidrs': List<String>.from(cred.allowedProxyCidrs),
+        'reusable': cred.reusable,
+      },
+  ];
+
+  return json;
+}

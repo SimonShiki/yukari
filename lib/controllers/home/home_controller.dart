@@ -17,7 +17,7 @@ import '../../signals/networks.dart';
 
 import 'package:yukari_core/system/magic_dns.dart';
 
-import '../../utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 import '../../utils/traffic_sample.dart';
 
 import '../signal_scope.dart';

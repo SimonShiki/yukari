@@ -11,7 +11,7 @@ import 'package:yukari_core/models/instance.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/peer.dart';
 import 'package:yukari/signals/networks.dart' as saved;
-import 'package:yukari/utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';

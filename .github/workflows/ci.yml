@@ -83,6 +83,14 @@ jobs:
       - name: Test
         run: flutter test
 
+      - name: Test yukari_core
+        working-directory: packages/yukari_core
+        run: dart test
+
+      - name: Test yukari_cli
+        working-directory: packages/yukari_cli
+        run: dart test
+
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -111,6 +119,8 @@ jobs:
               - 'lib/**'
               - 'test/**'
               - 'packages/yukari_core/**'
+              - 'packages/yukari_cli/**'
+              - 'tool/yukari_cli.cmake'
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - 'analysis_options.yaml'
@@ -129,6 +139,8 @@ jobs:
               - '.github/workflows/ci.yml'
             module:
               - 'packages/yukari_core/**'
+              - 'packages/yukari_cli/**'
+              - 'tool/yukari_cli.cmake'
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - 'tool/service_module/**'

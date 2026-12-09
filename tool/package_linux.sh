@@ -35,6 +35,7 @@ version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
 [[ -n $version ]] || { echo "error: pubspec.yaml declares no version" >&2; exit 1; }
 bundle=build/linux/$flutter_arch/release/bundle
 [[ -f $bundle/yukari ]] || { echo "error: $bundle is missing; run flutter build linux --release" >&2; exit 1; }
+[[ -f $bundle/cli/bin/yukari_cli ]] || { echo "error: $bundle/cli/bin/yukari_cli is missing; rebuild Linux bundle" >&2; exit 1; }
 
 work=$root/build/linux-package
 out=$root/build/packages
@@ -60,6 +61,7 @@ rm -rf "$usr/lib/yukari/share"
 # The bundle's entry points into the build tree, which does not survive installation.
 sed -i 's|^Exec=.*|Exec=yukari|' "$usr/share/applications/$entry"
 ln -s ../lib/yukari/yukari "$usr/bin/yukari"
+ln -s ../lib/yukari/cli/bin/yukari_cli "$usr/bin/yukari-cli"
 
 mkdir -p "$work/deb/DEBIAN"
 cp -a "$usr" "$work/deb/"
@@ -97,6 +99,7 @@ cp -a $usr %{buildroot}/
 
 %files
 /usr/bin/yukari
+/usr/bin/yukari-cli
 /usr/lib/yukari
 /usr/share/applications/$entry
 /usr/share/icons/hicolor

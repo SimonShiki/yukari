@@ -2,8 +2,8 @@ import 'dart:collection';
 
 import 'package:toml/toml.dart';
 
-import 'package:yukari_core/models/models.dart';
-import 'package:yukari_core/utils/dns_name.dart';
+import '../models/models.dart';
+import 'dns_name.dart';
 
 /// Converts EasyTier TOML [tomlContent] into an editable [Network].
 Network parseEasyTierConfig(String tomlContent) {
