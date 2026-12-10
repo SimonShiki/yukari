@@ -1,3 +1,4 @@
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/network_flags.dart';

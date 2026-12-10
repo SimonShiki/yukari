@@ -7,7 +7,7 @@ import 'package:yukari/controllers/home/home_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/pages/home/home_page.dart';
 import 'package:yukari/signals/networks.dart' as saved;
-import 'package:yukari/utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 import 'package:yukari/widgets/navigation/top_page_view.dart';
 import 'package:yukari_core/models/models.dart';
 

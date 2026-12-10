@@ -3,7 +3,7 @@ import 'package:toml/toml.dart';
 import '../models/models.dart';
 import 'dns_name.dart';
 
-String _serialize(Network network) {
+String _serialize(Network network, {bool includeSecrets = true}) {
   final dns = _dns(network);
   final omitTldDnsZone = dns != null && dns.containsKey('domain');
   final configuration = <String, Object?>{
@@ -17,7 +17,7 @@ String _serialize(Network network) {
     'ipv6_public_addr_auto': network.ipv6PublicAddressAuto,
     'network_identity': <String, Object?>{
       'network_name': network.networkName,
-      if (network.networkSecret != null)
+      if (includeSecrets && network.networkSecret != null)
         'network_secret': network.networkSecret,
     },
     'listeners': network.listeners.map((value) => value.toString()).toList(),
@@ -68,7 +68,7 @@ String _serialize(Network network) {
       for (final credential in network.managedCredentials)
         <String, Object?>{
           'credential_id': credential.id,
-          'credential_secret': credential.secret,
+          if (includeSecrets) 'credential_secret': credential.secret,
           'groups': credential.groups,
           'allow_relay': credential.allowRelay,
           'allowed_proxy_cidrs': credential.allowedProxyCidrs,
@@ -83,11 +83,17 @@ String _serialize(Network network) {
     if (network.ipv6PublicAddressPrefix != null)
       'ipv6_public_addr_prefix': network.ipv6PublicAddressPrefix,
     if (network.vpnPortal != null)
-      'vpn_portal_config': _vpnPortal(network.vpnPortal!),
+      'vpn_portal_config': _vpnPortal(
+        network.vpnPortal!,
+        includeSecrets: includeSecrets,
+      ),
     if (network.socks5Proxy != null)
       'socks5_proxy': network.socks5Proxy.toString(),
     if (network.secureMode != null)
-      'secure_mode': _secureMode(network.secureMode!),
+      'secure_mode': _secureMode(
+        network.secureMode!,
+        includeSecrets: includeSecrets,
+      ),
     if (network.acl != null) 'acl': network.acl,
     if (network.credentialFile != null)
       'credential_file': network.credentialFile,
@@ -198,10 +204,13 @@ Map<String, Object?> _flags(
   return values;
 }
 
-Map<String, Object?> _vpnPortal(VpnPortal portal) => <String, Object?>{
+Map<String, Object?> _vpnPortal(
+  VpnPortal portal, {
+  bool includeSecrets = true,
+}) => <String, Object?>{
   'enabled': portal.enabled,
   'wireguard_listen': portal.wireguardListen,
-  if (portal.wireguardPrivateKey != null)
+  if (includeSecrets && portal.wireguardPrivateKey != null)
     'wireguard_private_key': portal.wireguardPrivateKey,
   'clients': [
     for (final client in portal.clients)
@@ -213,9 +222,13 @@ Map<String, Object?> _vpnPortal(VpnPortal portal) => <String, Object?>{
   ],
 };
 
-Map<String, Object?> _secureMode(SecureMode mode) => <String, Object?>{
+Map<String, Object?> _secureMode(
+  SecureMode mode, {
+  bool includeSecrets = true,
+}) => <String, Object?>{
   'enabled': mode.enabled,
-  if (mode.localPrivateKey != null) 'local_private_key': mode.localPrivateKey,
+  if (includeSecrets && mode.localPrivateKey != null)
+    'local_private_key': mode.localPrivateKey,
   if (mode.localPublicKey != null) 'local_public_key': mode.localPublicKey,
 };
 
@@ -233,5 +246,6 @@ String _encryptionAlgorithm(EncryptionAlgorithm value) => switch (value) {
 };
 
 extension EasyTierNetworkSerialization on Network {
-  String toEasyTierToml() => _serialize(this);
+  String toEasyTierToml({bool includeSecrets = true}) =>
+      _serialize(this, includeSecrets: includeSecrets);
 }

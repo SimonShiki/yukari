@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../utils/line_formats.dart';
+import 'package:yukari_core/utils/line_formats.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/form_section/form_segments.dart';
 export 'editor_controls.dart';

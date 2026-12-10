@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari_core/models/peer.dart';
-import 'package:yukari/utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 
 /// A STUN server on loopback that reports the client's address, with its
 /// port shifted by [portOffset] as a symmetric NAT would.

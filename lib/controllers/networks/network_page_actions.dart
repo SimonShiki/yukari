@@ -14,7 +14,7 @@ import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart';
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
-import '../../utils/easytier_config_parser.dart';
+import 'package:yukari_core/utils/easytier_config_parser.dart';
 
 import 'package:yukari_core/utils/easytier_config_serializer.dart';
 

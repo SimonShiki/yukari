@@ -3,7 +3,7 @@ import 'package:uuid/uuid.dart';
 import '../signals/bookmarks.dart' as saved;
 import '../signals/networks.dart' as networks;
 import '../utils/crypto_utils.dart';
-import '../utils/listener_conflicts.dart';
+import 'package:yukari_core/diagnostics/listener_conflicts.dart';
 import 'share_document.dart';
 import 'share_masking.dart';
 

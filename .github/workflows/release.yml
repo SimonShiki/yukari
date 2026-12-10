@@ -130,6 +130,77 @@ jobs:
           path: build/packages/*
           if-no-files-found: error
 
+  cli-linux:
+    name: CLI Linux (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xz-utils libarchive-tools rpm
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Package yukari-cli
+        run: tool/pack_cli.sh
+
+      - name: Upload yukari-cli packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-linux-${{ matrix.arch }}
+          path: build/cli-packages/*
+          if-no-files-found: error
+
+  cli-windows:
+    name: CLI Windows (x64)
+    needs: version
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Stage and zip yukari-cli
+        shell: pwsh
+        run: tool/pack_cli.ps1
+
+      - name: Build CLI installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc.exe).Source }
+          & $iscc "/DAppVersion=${{ needs.version.outputs.version }}" `
+            "/DSourcePath=$env:GITHUB_WORKSPACE\build\cli-stage\dist" `
+            "/DOutputPath=$env:GITHUB_WORKSPACE\build\cli-packages" windows\cli_installer.iss
+
+      - name: Upload yukari-cli packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-windows
+          path: build/cli-packages/*
+          if-no-files-found: error
+
   android:
     needs: version
     runs-on: ubuntu-latest
@@ -253,7 +324,7 @@ jobs:
 
   publish:
     name: Publish ${{ needs.version.outputs.release-tag }}
-    needs: [version, windows, linux, android, service-module]
+    needs: [version, windows, linux, cli-windows, cli-linux, android, service-module]
     runs-on: ubuntu-latest
     permissions:
       contents: write

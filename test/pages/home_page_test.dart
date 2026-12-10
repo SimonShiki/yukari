@@ -17,7 +17,7 @@ import 'package:yukari/widgets/link_list/link_list.dart';
 import 'package:yukari/pages/home/widgets/dashboard_card.dart';
 import 'package:yukari/pages/home/widgets/dashboard_skeleton.dart';
 import 'package:yukari/signals/networks.dart' as saved;
-import 'package:yukari/utils/stun_probe.dart';
+import 'package:yukari_core/diagnostics/stun_probe.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';

@@ -1,0 +1,57 @@
+import 'package:test/test.dart';
+import 'package:yukari_core/diagnostics/listener_conflicts.dart';
+import 'package:yukari_core/diagnostics/network_conflicts.dart';
+import 'package:yukari_core/models/models.dart';
+
+void main() {
+  group('defaultListeners', () {
+    test('picks tcp and udp 11010 on 0.0.0.0 when no networks exist', () {
+      expect(defaultListeners(const []).map((u) => u.toString()), [
+        'tcp://0.0.0.0:11010',
+        'udp://0.0.0.0:11010',
+      ]);
+    });
+  });
+
+  group('auditNetworkPortConflicts', () {
+    test('detects self-conflicts and cross-network conflicts across sources', () {
+      final a = Network()
+        ..networkName = 'alpha'
+        ..listeners = [
+          Uri.parse('tcp://0.0.0.0:11010'),
+          Uri.parse('ws://127.0.0.1:11010'),
+        ]
+        ..flags = (NetworkFlags()..quicListenPort = 11012);
+      final b = Network()
+        ..networkName = 'beta'
+        ..vpnPortal = VpnPortal(enabled: true, wireguardListen: '0.0.0.0:11012');
+
+      final conflicts = auditNetworkPortConflicts(
+        a,
+        networkId: 'id-a',
+        otherNetworks: {'id-a': a, 'id-b': b},
+      );
+
+      expect(conflicts, hasLength(2));
+      expect(conflicts.where((c) => c.isSelfConflict), hasLength(1));
+      expect(
+        conflicts.where((c) => c.conflictWithNetworkId == 'id-b'),
+        hasLength(1),
+      );
+    });
+
+    test('auditAllPortConflicts deduplicates symmetric cross-network pairs', () {
+      final a = Network()
+        ..networkName = 'alpha'
+        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+      final b = Network()
+        ..networkName = 'beta'
+        ..socks5Proxy = Uri.parse('socks5://127.0.0.1:11010');
+
+      final conflicts = auditAllPortConflicts({'a': a, 'b': b});
+      expect(conflicts, hasLength(1));
+      expect(conflicts.single.networkId, 'a');
+      expect(conflicts.single.conflictWithNetworkId, 'b');
+    });
+  });
+}

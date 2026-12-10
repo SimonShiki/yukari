@@ -1,0 +1,12 @@
+Yukari CLI (`yukari-cli`) has been installed!
+
+Next steps:
+  1. Verify the CLI:
+     yukari-cli status
+
+  2. Install the companion Agent Skill for AI coding assistants:
+     npx skills add SimonShiki/yukari-skills
+
+  3. Register the MCP server (read-only by default):
+     claude mcp add yukari -- yukari-cli mcp
+     (Add --allow-write to permit lifecycle and config write tools.)
