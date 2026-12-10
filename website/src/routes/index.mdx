@@ -50,4 +50,12 @@ features:
           - Scan from a camera, a screenshot, or an exported GIF
           - Choose whether to include the network secret and configs
           - Uses fountain codes to remove the size limit of static QR codes
+    - kind: ai-assistant
+      eyebrow: Optional AI support
+      title: Optional CLI, MCP, and Skills
+      details: If you use an AI agent, Yukari offers an optional CLI with a built-in MCP server and companion skills. You can let your agent check status, validate configs, or help set up a network.
+      highlights:
+          - Packaged separately from the GUI app, so you only install it if you want it
+          - Read-only by default. Pass --allow-write if you want the agent to edit or toggle networks
+          - Redacts network secrets and private keys from tool outputs
 ---

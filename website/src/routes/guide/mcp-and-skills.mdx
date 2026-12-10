@@ -1,0 +1,103 @@
+---
+title: MCP & Skills
+description: Optional CLI, MCP server, and Agent Skill for letting Claude, Cursor, or other MCP-compatible agents inspect, validate, and help configure Yukari networks.
+order: 7
+---
+
+# MCP & Skills
+
+Yukari works on its own without any AI stuffs. If you already use an AI agent and want it to help with setup or troubleshooting, Yukari offers an optional CLI (`yukari-cli`) with a built-in **MCP (Model Context Protocol)** server and a companion **Agent Skill**.
+
+## 1. Install `yukari-cli`
+
+Download it from the [GitHub Releases](https://github.com/SimonShiki/yukari/releases) page:
+
+- **Linux**: `.tar.gz` (includes `install.sh`), `.deb`, `.rpm`, or `.pkg.tar.xz`.
+- **Windows**: `.zip` or `yukari-cli-*-setup.exe`.
+
+After installing, confirm the binary works and can reach the background service:
+
+```bash
+yukari-cli status
+```
+
+:::note
+`yukari-cli` talks to the same background service (`yukari-service`) and data directory as the desktop app. Static commands such as `yukari-cli config validate` still work when the service is stopped.
+:::
+
+## 2. Register the MCP server
+
+The MCP server runs over stdio with `yukari-cli mcp`. It starts in **read-only mode by default** and only exposes inspection, diagnostic, and validation tools.
+
+Pass `--allow-write` if you also want the assistant to start, stop, restart, create, update, or delete networks.
+
+### Claude Code
+
+```bash
+claude mcp add yukari -- yukari-cli mcp
+
+# With write and lifecycle tools enabled
+claude mcp add yukari -- yukari-cli mcp --allow-write
+```
+
+### Claude Desktop
+
+Add Yukari to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "yukari": {
+      "command": "yukari-cli",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### Cursor
+
+Add Yukari to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "yukari": {
+      "command": "yukari-cli",
+      "args": ["mcp", "--allow-write"]
+    }
+  }
+}
+```
+
+Any other MCP-compatible client can launch `yukari-cli mcp` (or `yukari-cli mcp --allow-write`) over stdio the same way.
+
+## 3. Install the Agent Skill
+
+The companion Agent Skill is also optional. It gives the agent a short set of instructions for working with Yukari.
+
+```bash
+npx skills add SimonShiki/yukari-skills
+```
+
+You can also inspect the skill source in [yukari-skills repository](https://github.com/SimonShiki/yukari-skills).
+
+## Available MCP tools
+
+### Read-only tools (always enabled)
+
+| Tool | What it does |
+| --- | --- |
+| `yukari_get_status` | Reports service reachability, version, and saved/running network counts. |
+| `yukari_inspect_network` | Returns redacted network config, local virtual IPs, peer latency and connection types, proxy networks, port forwards, and recent events. |
+| `yukari_diagnose_connectivity` | Checks service reachability, local port conflicts, policy violations, failed instances, and relay ratio. |
+| `yukari_validate_config` | Validates EasyTier TOML or Yukari JSON for syntax errors, invalid fields, port conflicts, and security policy issues. |
+
+### Write tools (only with `--allow-write`)
+
+| Tool | What it does |
+| --- | --- |
+| `yukari_set_network_state` | Starts, stops, or restarts a network via IPC. |
+| `yukari_create_network` | Creates a network from structured options or imports a TOML/JSON config. |
+| `yukari_update_network` | Patches network fields. |
+| `yukari_delete_network` | Deletes a saved network. |

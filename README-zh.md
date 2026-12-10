@@ -30,10 +30,12 @@ Yukari 是基于 [EasyTier](https://github.com/EasyTier/EasyTier) 构建的，�
 - **轻松组网** 跟着提示一步步操作，应用会帮你搭建和管理网络。
 - **完整的 EasyTier 功能** 本项目尽力包含了所有当前 EasyTier 支持的功能，并以一种更友好的方式呈现给使用者。我们同样保持了与原有 EasyTier 的兼容性。
 - **快速分享** 除了正常的文件导出外，你还可以将网络或共享节点以二维码的方式分享给其他人。
+- **可选的 AI 相关功能** 我们提供可选的包含 MCP 支持的 CLI 以及配套的 skills。你可以选择让你喜爱的 Agent 帮你快速组网。
 
 ## 安装
 
-请前往 [Releases](https://github.com/SimonShiki/yukari/releases) 页面下载对应平台的安装包。
+我们在 [GitHub Releases](https://github.com/SimonShiki/yukari/releases) 页面发布新版本。
+每个 Release 都包含 Yukari GUI 本体、Android 的 KernelSU 模块，以及供 Agent 使用的,可选的 CLI。如果你不确定该选哪一个，请前往[我们的网站](https://yukari.simonshiki.top)下载！
 
 ## 从源码构建
 

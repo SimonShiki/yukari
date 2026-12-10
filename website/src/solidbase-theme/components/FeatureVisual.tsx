@@ -1,11 +1,12 @@
 import { Match, Switch } from 'solid-js';
+import AiAssistantVisual from './feature-visuals/AiAssistantVisual';
 import CrossPlatformVisual from './feature-visuals/CrossPlatformVisual';
 import EasyTierMeshVisual from './feature-visuals/EasyTierMeshVisual';
 import FountainShareVisual from './feature-visuals/FountainShareVisual';
 import NatTraversalVisual from './feature-visuals/NatTraversalVisual';
 import styles from './FeatureVisual.module.css';
 
-export type FeatureKind = 'cross-platform' | 'nat-traversal' | 'features' | 'qr-share';
+export type FeatureKind = 'cross-platform' | 'nat-traversal' | 'features' | 'qr-share' | 'ai-assistant';
 
 interface FeatureVisualProps {
     kind: FeatureKind;
@@ -26,6 +27,9 @@ export default function FeatureVisual(props: FeatureVisualProps) {
                 </Match>
                 <Match when={props.kind === 'qr-share'}>
                     <FountainShareVisual />
+                </Match>
+                <Match when={props.kind === 'ai-assistant'}>
+                    <AiAssistantVisual />
                 </Match>
             </Switch>
         </div>

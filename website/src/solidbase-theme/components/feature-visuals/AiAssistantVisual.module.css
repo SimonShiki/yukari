@@ -1,0 +1,471 @@
+.conduit {
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 2;
+    stroke-dasharray: 5 5;
+    stroke-linecap: round;
+    opacity: 0.7;
+}
+
+.meshHealthy {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+}
+
+.brokenEdgeGroup {
+    opacity: 0;
+}
+
+.brokenStub {
+    stroke: var(--md-sys-color-error, #ba1a1a);
+    stroke-width: 2.25;
+    stroke-dasharray: 4 4;
+    stroke-linecap: round;
+}
+
+.alertBadge {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-error, #ba1a1a);
+    stroke-width: 1.75;
+}
+
+.alertMark {
+    stroke: var(--md-sys-color-error, #ba1a1a);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.alertDot {
+    fill: var(--md-sys-color-error, #ba1a1a);
+}
+
+.repairedEdge {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    opacity: 1;
+}
+
+.meshPacket {
+    fill: var(--md-sys-color-primary);
+    opacity: 0;
+}
+
+.nodeGlyph {
+    stroke: var(--md-sys-color-on-surface);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nodeDot {
+    fill: var(--md-sys-color-on-surface);
+}
+
+.healthyBadge {
+    opacity: 1;
+}
+
+.healthyPulse {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.checkStroke {
+    stroke: var(--md-sys-color-on-primary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.inspectPacket {
+    fill: var(--md-sys-color-primary);
+    opacity: 0;
+}
+
+.redactPacket {
+    opacity: 0;
+}
+
+.redactPill {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.5;
+}
+
+.redactDot {
+    fill: var(--md-sys-color-primary);
+}
+
+.patchPacket {
+    fill: var(--md-sys-color-tertiary);
+    opacity: 0;
+}
+
+.sukimaGap {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 1;
+}
+
+.promptGlyph {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cmdBar {
+    fill: var(--md-sys-color-on-surface-variant);
+    opacity: 0.7;
+    transform-box: fill-box;
+    transform-origin: left center;
+}
+
+.cursor {
+    fill: var(--md-sys-color-primary);
+}
+
+.redactedRow {
+    opacity: 1;
+}
+
+.outputChip {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-outline-variant);
+    stroke-width: 1.25;
+}
+
+.lockBody {
+    fill: var(--md-sys-color-primary);
+}
+
+.lockShackle {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.35;
+    stroke-linecap: round;
+}
+
+.maskDot {
+    fill: var(--md-sys-color-on-surface-variant);
+}
+
+.outputBar {
+    fill: var(--md-sys-color-outline-variant);
+}
+
+.appliedRow {
+    opacity: 1;
+}
+
+.patchChip {
+    fill: color-mix(in oklab, var(--md-sys-color-tertiary) 18%, var(--md-sys-color-surface-container-lowest));
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 1.25;
+}
+
+.miniCheck {
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.patchBar {
+    fill: var(--md-sys-color-tertiary);
+    opacity: 0.75;
+}
+
+.talisman {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: rotate(-8deg);
+}
+
+.talismanPaper {
+    fill: var(--md-sys-color-surface-container-lowest);
+    stroke: var(--md-sys-color-tertiary);
+    stroke-width: 1.75;
+}
+
+.talismanFrame {
+    stroke: color-mix(in oklab, var(--md-sys-color-tertiary) 45%, transparent);
+    stroke-width: 1;
+}
+
+.talismanInk {
+    stroke: var(--md-sys-color-primary);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .conduit {
+        animation: conduitReveal 8s ease-in-out infinite;
+    }
+
+    .sukimaGap {
+        animation: sukimaCycle 8s ease-in-out infinite;
+    }
+
+    .talisman {
+        animation: talismanFloat 8s ease-in-out infinite;
+    }
+
+    .cmdBar {
+        animation: cmdType 8s ease-out infinite;
+    }
+
+    .cursor {
+        animation: cursorBlink 1s steps(1) infinite;
+    }
+
+    .inspectPacket {
+        offset-path: path('M 150 140 H 276');
+        animation: inspectTravel 8s linear infinite;
+    }
+
+    .redactPacket {
+        offset-path: path('M 276 140 H 150');
+        animation: redactReturn 8s linear infinite;
+    }
+
+    .redactedRow {
+        animation: redactedAppear 8s ease-in-out infinite;
+    }
+
+    .patchPacket {
+        offset-path: path('M 150 140 H 276');
+        animation: patchTravel 8s linear infinite;
+    }
+
+    .appliedRow {
+        animation: appliedAppear 8s ease-in-out infinite;
+    }
+
+    .brokenEdgeGroup {
+        animation: brokenVisibility 8s ease-in-out infinite;
+    }
+
+    .repairedEdge {
+        animation: repairedVisibility 8s ease-in-out infinite;
+    }
+
+    .healthyBadge {
+        animation: repairedVisibility 8s ease-in-out infinite;
+    }
+
+    .healthyPulse {
+        animation: pulseRing 2.6s ease-out infinite;
+    }
+
+    .meshPacket {
+        offset-path: path('M 276 140 L 368 84 L 368 196 Z');
+        animation: meshOrbit 8s linear infinite;
+    }
+}
+
+@keyframes conduitReveal {
+    0%,
+    14%,
+    84%,
+    100% {
+        opacity: 0.2;
+    }
+    24%,
+    70% {
+        opacity: 0.85;
+    }
+}
+
+@keyframes sukimaCycle {
+    0%,
+    14%,
+    84%,
+    100% {
+        opacity: 0;
+        scale: 0.1;
+    }
+    24%,
+    70% {
+        opacity: 1;
+        scale: 1;
+    }
+}
+
+@keyframes talismanFloat {
+    0%,
+    100% {
+        transform: translateY(0) rotate(-8deg);
+    }
+    22% {
+        transform: translateY(-5px) rotate(-3deg);
+    }
+    52% {
+        transform: translateY(-3px) rotate(4deg);
+    }
+    78% {
+        transform: translateY(1px) rotate(-10deg);
+    }
+}
+
+@keyframes cmdType {
+    0%,
+    4% {
+        transform: scaleX(0.15);
+    }
+    18%,
+    92% {
+        transform: scaleX(1);
+    }
+    97%,
+    100% {
+        transform: scaleX(0.15);
+    }
+}
+
+@keyframes cursorBlink {
+    0%,
+    49% {
+        opacity: 1;
+    }
+    50%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes inspectTravel {
+    0%,
+    22% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    25%,
+    34% {
+        opacity: 1;
+    }
+    37%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes redactReturn {
+    0%,
+    36% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    39%,
+    48% {
+        opacity: 1;
+    }
+    51%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes redactedAppear {
+    0%,
+    46%,
+    94%,
+    100% {
+        opacity: 0.2;
+    }
+    52%,
+    88% {
+        opacity: 1;
+    }
+}
+
+@keyframes patchTravel {
+    0%,
+    52% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    55%,
+    64% {
+        opacity: 1;
+    }
+    67%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes appliedAppear {
+    0%,
+    62%,
+    94%,
+    100% {
+        opacity: 0.2;
+    }
+    68%,
+    88% {
+        opacity: 1;
+    }
+}
+
+@keyframes brokenVisibility {
+    0%,
+    62% {
+        opacity: 1;
+    }
+    68%,
+    94% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes repairedVisibility {
+    0%,
+    62% {
+        opacity: 0;
+    }
+    68%,
+    92% {
+        opacity: 1;
+    }
+    97%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes meshOrbit {
+    0%,
+    66% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    70%,
+    88% {
+        opacity: 1;
+    }
+    93%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+@keyframes pulseRing {
+    0% {
+        opacity: 0.75;
+        transform: scale(0.85);
+    }
+    70%,
+    100% {
+        opacity: 0;
+        transform: scale(1.45);
+    }
+}

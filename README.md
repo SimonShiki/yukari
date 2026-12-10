@@ -31,11 +31,13 @@ Check [our website](https://yukari.simonshiki.top) for more info!
 - **Service mode.** Network run as a system service, so the virtual network works without the app open. On Android, service mode runs through a KernelSU or Magisk module.
 - **Networking easily.** Follow the prompts, and the app builds and manages the network.
 - **All of EasyTier.** While keep a friendly UI, we still ships all EasyTier features and keeps compatability. An existing EasyTier network moves across as it is.
-- **Easy toshare.** Send a network or a shared node to another device as an (animated) QR code. The other device scans it and joins with the peers and options you picked.
+- **Easy to share.** Send a network or a shared node to another device as an (animated) QR code. The other device scans it and joins with the peers and options you picked.
+- **Optional AI features.** We provide optional CLI support with an MCP server and skills. You can make your favorite agent help you setup your networks fast.
 
 ## Install
 
-Please check [Releases](https://github.com/SimonShiki/yukari/releases) page.
+We release new versions on the [GitHub Releases](https://github.com/SimonShiki/yukari/releases) page.
+Every release contains the Yukari GUI itself, the Android KernelSU module, and an optional CLI for agents. If you're not sure which to pick, download it from [our website](https://yukari.simonshiki.top)!
 
 ## Building from source
 
