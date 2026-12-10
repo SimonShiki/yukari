@@ -1,0 +1,103 @@
+---
+title: MCP 与 Skills
+description: 可选的命令行工具、MCP 服务与 Agent Skill，供 Claude、Cursor 等支持 MCP 的客户端查询状态、校验配置及协助组网。
+order: 7
+---
+
+# MCP 与 Skills
+
+Yukari 本体不任何 AI 功能。如果你平时会使用 AI Agent，想让它协助组网或排查问题，可以按需安装独立的命令行工具 `yukari-cli`。它内置了 **MCP（Model Context Protocol）** 服务，并附带配套的 **Agent Skill**。
+
+## 1. 安装 `yukari-cli`
+
+在开始之前，你需要在 [GitHub Releases](https://github.com/SimonShiki/yukari/releases) 下载对应平台的 CLI 安装包：
+
+- **Linux**：提供 `.tar.gz`（内含 `install.sh`）、`.deb`、`.rpm` 和 `.pkg.tar.xz`。
+- **Windows**：提供 `.zip` 和 `yukari-cli-*-setup.exe`。
+
+安装完成后，运行下面的命令确认工具可用，并能连上后台服务：
+
+```bash
+yukari-cli status
+```
+
+:::note
+`yukari-cli` 与桌面应用共用同一个后台服务（`yukari-service`）和数据目录。即使后台服务没有运行，`yukari-cli config validate` 这类静态校验命令仍然可以正常使用。
+:::
+
+## 2. 接入 MCP 服务
+
+通过 `yukari-cli mcp` 可以以 stdio 方式启动 MCP 服务。服务**默认处于只读模式**，只暴露查询、诊断和配置校验工具。
+
+如果需要让助手启停、创建、修改或删除网络，在启动参数里加上 `--allow-write`。
+
+### Claude Code
+
+```bash
+claude mcp add yukari -- yukari-cli mcp
+
+# 启用网络修改相关工具
+claude mcp add yukari -- yukari-cli mcp --allow-write
+```
+
+### Claude Desktop
+
+在 `claude_desktop_config.json` 中添加如下内容：
+
+```json
+{
+  "mcpServers": {
+    "yukari": {
+      "command": "yukari-cli",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### Cursor
+
+在 `.cursor/mcp.json` 中添加如下内容：
+
+```json
+{
+  "mcpServers": {
+    "yukari": {
+      "command": "yukari-cli",
+      "args": ["mcp", "--allow-write"]
+    }
+  }
+}
+```
+
+其他支持 MCP 的客户端配置方式相同，将启动命令设为 `yukari-cli`，参数设为 `["mcp"]` 或 `["mcp", "--allow-write"]` 即可。
+
+## 3. 安装配套 Agent Skill
+
+配套的 Agent Skill 同样是可选的。它给 Agent 提供了一套使用 Yukari 工具的基本约定。
+
+```bash
+npx skills add SimonShiki/yukari-skills
+```
+
+Skill 的完整定义和工具参考存放在 [yukari-skills 仓库](https://github.com/SimonShiki/yukari-skills) 中。
+
+## 可用的 MCP 工具
+
+### 只读工具（默认启用）
+
+| 工具名 | 用途 |
+| --- | --- |
+| `yukari_get_status` | 查看后台服务的运行状态、版本信息，以及保存的和运行中的网络数量。 |
+| `yukari_inspect_network` | 查看脱敏后的网络配置、本地虚拟 IP、各节点延迟与连接方式、子网代理、端口转发和近期事件。 |
+| `yukari_diagnose_connectivity` | 查看服务连通性、本地端口冲突、策略违规、失败实例和中继比例等诊断信息。|
+| `yukari_validate_config` | 校验 EasyTier TOML 或 Yukari JSON 的语法、字段、端口冲突与安全策略。 |
+
+### 写入工具（仅在加上 `--allow-write` 时启用）
+
+| 工具名 | 用途 |
+| --- | --- |
+| `yukari_set_network_state` | 通过 IPC 启动、停止或重启网络。 |
+| `yukari_create_network` | 按结构化参数新建网络，或直接导入 TOML / JSON 配置。 |
+| `yukari_update_network` | 按字段增量更新网络。 |
+| `yukari_delete_network` | 删除已保存的网络。 |
