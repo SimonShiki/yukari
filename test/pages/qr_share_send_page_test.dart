@@ -485,7 +485,7 @@ void main() {
       await tester.runAsync(
         () => seedWith({
           'n1': noiseNetwork(peers: 12)
-            ..listeners = [Uri.parse('tcp://198.51.100.7:11010')],
+            ..listeners = ['tcp://198.51.100.7:11010'],
         }),
       );
       await pumpPage(
@@ -728,7 +728,7 @@ void main() {
       () => seedWith({
         'n1': Network()
           ..networkName = 'host-only'
-          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+          ..listeners = ['tcp://0.0.0.0:11010'],
       }),
     );
     await pumpPage(
@@ -753,7 +753,7 @@ void main() {
     await tester.runAsync(
       () => seedWith({
         'n1': networkWithPeer()
-          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+          ..listeners = ['tcp://0.0.0.0:11010'],
       }),
     );
     await pumpPage(

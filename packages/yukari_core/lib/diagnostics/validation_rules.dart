@@ -17,6 +17,8 @@ final _dnsOwnerLabelPattern = RegExp(
 
 bool isValidPort(int? port) => port != null && port >= 1 && port <= 65535;
 
+bool isValidListenerPort(int? port) => port != null && port >= 0 && port <= 65535;
+
 bool isValidHost(String value) {
   final host = value.trim();
   if (host.isEmpty) return false;
@@ -214,10 +216,68 @@ bool isValidPortForward(String value) {
       isValidSocketAddress(forward.destinationAddress);
 }
 
-bool isValidListenerUri(Uri uri) {
+final _listenerPortPattern = RegExp(
+  r'^[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@?#]+@)?(?:\[[^\]]+\]|[^:/?#]+):(\d+)(?=[/?#]|$)',
+);
+
+typedef ParsedListenerUri = ({
+  String scheme,
+  String host,
+  int? port,
+  Uri uri,
+});
+
+/// Parses [value] as an EasyTier listener URI, preserving explicit `:0` ports
+/// that `dart:core`'s `Uri` otherwise drops.
+ParsedListenerUri? parseListenerUri(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null ||
+      !uri.hasScheme ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      uri.hasFragment) {
+    return null;
+  }
+  final scheme = uri.scheme.toLowerCase();
+  final supported = NodeProtocol.values.any((p) => p.name == scheme);
+  if (!supported || !isValidHost(uri.host)) return null;
+  final portMatch = _listenerPortPattern.firstMatch(trimmed);
+  if (portMatch != null) {
+    final port = int.tryParse(portMatch.group(1)!);
+    if (!isValidListenerPort(port)) return null;
+    return (scheme: scheme, host: uri.host, port: port, uri: uri);
+  }
+  if (scheme == 'ws' || scheme == 'wss') {
+    return (scheme: scheme, host: uri.host, port: null, uri: uri);
+  }
+  return null;
+}
+
+/// Formats a listener URI string, bracketing IPv6 literals and preserving `:0`.
+String formatListenerUri(String scheme, String host, int port) {
+  final trimmedHost = host.trim();
+  final formattedHost =
+      trimmedHost.contains(':') && !trimmedHost.startsWith('[')
+      ? '[$trimmedHost]'
+      : trimmedHost;
+  return '${scheme.toLowerCase()}://$formattedHost:$port';
+}
+
+bool isValidListenerString(String value, {bool allowDynamicPort = true}) {
+  final parsed = parseListenerUri(value);
+  if (parsed == null) return false;
+  if (parsed.port == 0) return allowDynamicPort;
+  return true;
+}
+
+bool isValidListenerUri(Uri uri, {bool allowDynamicPort = true}) {
   final scheme = uri.scheme.toLowerCase();
   final supported = NodeProtocol.values.any((p) => p.name == scheme);
   if (!supported || !isValidHost(uri.host)) return false;
-  if (uri.hasPort) return isValidPort(uri.port);
+  if (uri.hasPort) {
+    return allowDynamicPort ? isValidListenerPort(uri.port) : isValidPort(uri.port);
+  }
   return scheme == 'ws' || scheme == 'wss';
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/node.dart';
 
@@ -24,9 +25,14 @@ const Set<String> _undialableHosts = {
 List<Uri> dialableListenersOf(Network network) {
   final seen = <Uri>{};
   final result = <Uri>[];
-  for (final listener in [...network.mappedListeners, ...network.listeners]) {
-    if (listener.userInfo.isNotEmpty ||
-        !isValidNodeUrl(listener.toString(), listener) ||
+  for (final raw in [
+    for (final mapped in network.mappedListeners) mapped.toString(),
+    ...network.listeners,
+  ]) {
+    final listener = Uri.tryParse(raw);
+    if (listener == null ||
+        listener.userInfo.isNotEmpty ||
+        !isValidNodeUrl(raw, listener) ||
         _undialable(listener.host) ||
         !shareableHost(listener.host)) {
       continue;
@@ -41,14 +47,17 @@ List<Uri> dialableListenersOf(Network network) {
 List<Uri> wildcardListenersOf(Network network) {
   final seen = <Uri>{};
   final result = <Uri>[];
-  for (final listener in network.listeners) {
-    if (listener.userInfo.isNotEmpty ||
-        !_wildcardHosts.contains(listener.host.toLowerCase())) {
+  for (final raw in network.listeners) {
+    final parsed = parseListenerUri(raw);
+    if (parsed == null ||
+        parsed.uri.userInfo.isNotEmpty ||
+        !_wildcardHosts.contains(parsed.host.toLowerCase()) ||
+        parsed.port == 0) {
       continue;
     }
-    final probe = listener.replace(host: '127.0.0.1');
+    final probe = parsed.uri.replace(host: '127.0.0.1');
     if (!isValidNodeUrl(probe.toString(), probe)) continue;
-    if (seen.add(listener)) result.add(listener);
+    if (seen.add(parsed.uri)) result.add(parsed.uri);
   }
   return result;
 }

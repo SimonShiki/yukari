@@ -21,7 +21,7 @@ Network sentinelNetwork() => Network()
   ..hostname = 'SENTINEL-hostname'
   ..ipv4 = '10.SENTINEL.0.7'
   ..ipv6 = 'SENTINEL::1'
-  ..listeners = [Uri.parse('tcp://SENTINEL-listener.example.com:11010')]
+  ..listeners = ['tcp://SENTINEL-listener.example.com:11010']
   ..mappedListeners = [Uri.parse('udp://SENTINEL-mapped.example.com:11010')]
   ..exitNodes = ['SENTINEL-exit']
   ..routes = ['SENTINEL-route']
@@ -318,7 +318,7 @@ void main() {
     final peer = selfPeersForShare(
       listenerNetwork(
         mapped: [Uri.parse('udp://198.51.100.7:11010')],
-        local: [Uri.parse('tcp://198.51.100.8:11010')],
+        local: ['tcp://198.51.100.8:11010'],
       ),
     ).firstOrNull;
 
@@ -332,9 +332,9 @@ void main() {
       listenerNetwork(
         mapped: [Uri.parse('tcp://198.51.100.7:11010')],
         local: [
-          Uri.parse('udp://198.51.100.7:11010'),
-          Uri.parse('tcp://198.51.100.7:11010'),
-          Uri.parse('wss://198.51.100.9:443'),
+          'udp://198.51.100.7:11010',
+          'tcp://198.51.100.7:11010',
+          'wss://198.51.100.9:443',
         ],
       ),
     ).firstOrNull;
@@ -354,7 +354,7 @@ void main() {
       'localhost',
     ]) {
       final network = listenerNetwork(
-        local: [Uri(scheme: 'tcp', host: host, port: 11010)],
+        local: [Uri(scheme: 'tcp', host: host, port: 11010).toString()],
       );
       expect(selfPeersForShare(network), isEmpty, reason: host);
     }
@@ -362,16 +362,23 @@ void main() {
     expect(selfPeersForShare(listenerNetwork()), isEmpty);
     expect(
       selfPeersForShare(
-        listenerNetwork(local: [Uri.parse('tcp://user:pass@198.51.100.7:1')]),
+        listenerNetwork(local: ['tcp://user:pass@198.51.100.7:1']),
       ),
       isEmpty,
       reason: 'a listener credential is never shared',
+    );
+    expect(
+      canOfferSelfPeer(
+        listenerNetwork(local: ['tcp://0.0.0.0:0', 'tcp://198.51.100.7:0']),
+      ),
+      isFalse,
+      reason: 'dynamic port 0 listeners cannot be dialed by peers',
     );
   });
 
   test('keeps the listener path a websocket peer needs', () {
     final peer = selfPeersForShare(
-      listenerNetwork(local: [Uri.parse('wss://198.51.100.7:443/ws')]),
+      listenerNetwork(local: ['wss://198.51.100.7:443/ws']),
     ).firstOrNull;
 
     expect(peer?.address, 'wss://198.51.100.7:443/ws');
@@ -383,7 +390,7 @@ void main() {
     final peer = selfPeersForShare(
       listenerNetwork(
         mapped: [Uri.parse('wss://198.51.100.7:443/ws')],
-        local: [Uri.parse('tcp://198.51.100.7:443')],
+        local: ['tcp://198.51.100.7:443'],
       ),
     ).firstOrNull;
 
@@ -393,7 +400,7 @@ void main() {
 
   test('shares a self peer the receiver reaches on the same path', () {
     final document = shareNetwork(
-      listenerNetwork(local: [Uri.parse('wss://198.51.100.7:443/ws')]),
+      listenerNetwork(local: ['wss://198.51.100.7:443/ws']),
       options: const ShareOptions(selfPeerMode: SelfPeerMode.append),
     );
 
@@ -408,7 +415,7 @@ void main() {
   test('carries the public key secure mode generated', () {
     final key = base64.encode(List<int>.filled(32, 7));
     final network = listenerNetwork(local: [])
-      ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
+      ..listeners = ['tcp://198.51.100.7:11010']
       ..secureMode = SecureMode(enabled: true, localPublicKey: ' $key ');
 
     expect(selfPeersForShare(network).firstOrNull?.publicKey, key);
@@ -429,7 +436,7 @@ void main() {
       SecureMode(enabled: true, localPublicKey: 'not a key!'),
     ]) {
       final network = listenerNetwork(local: [])
-        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
+        ..listeners = ['tcp://198.51.100.7:11010']
         ..secureMode = secureMode;
 
       final peer = selfPeersForShare(network).firstOrNull;
@@ -440,7 +447,7 @@ void main() {
 
   test('adds this device as an ordinary peer when asked', () {
     final network = listenerNetwork(
-      local: [Uri.parse('tcp://198.51.100.7:11010')],
+      local: ['tcp://198.51.100.7:11010'],
     );
 
     final document = shareNetwork(
@@ -461,7 +468,7 @@ void main() {
 
   test('does not add a peer the network already lists', () {
     final network = listenerNetwork(
-      local: [Uri.parse('tcp://relay.example.com:11010')],
+      local: ['tcp://relay.example.com:11010'],
     );
 
     final document = shareNetwork(
@@ -476,7 +483,7 @@ void main() {
 
   test('caps total peers at shareMaxPeers when appending self peers', () {
     final network = listenerNetwork(
-      local: [Uri.parse('tcp://198.51.100.7:11010')],
+      local: ['tcp://198.51.100.7:11010'],
     );
     network.nodes = [
       for (var index = 0; index < shareMaxPeers; index++)
@@ -504,7 +511,7 @@ void main() {
 
   test('shares no configs until the sender asks for them', () {
     final network =
-        listenerNetwork(local: [Uri.parse('tcp://198.51.100.7:11010')])
+        listenerNetwork(local: ['tcp://198.51.100.7:11010'])
           ..flags = (NetworkFlags()
             ..noTun = true
             ..dnsZone = 'home.example.com.');
@@ -642,8 +649,8 @@ void main() {
     final network = Network()
       ..networkName = 'alpha'
       ..listeners = [
-        Uri.parse('tcp://0.0.0.0:11010'),
-        Uri.parse('udp://0.0.0.0:11010'),
+        'tcp://0.0.0.0:11010',
+        'udp://0.0.0.0:11010',
       ]
       ..nodes = [
         Node(url: Uri.parse('tcp://relay1.example.com:11010'), name: 'r1'),
@@ -705,7 +712,7 @@ void main() {
 /// self peer is the only thing that varies.
 Network listenerNetwork({
   List<Uri> mapped = const [],
-  List<Uri> local = const [],
+  List<String> local = const [],
 }) => Network()
   ..networkName = 'alpha'
   ..mappedListeners = [...mapped]

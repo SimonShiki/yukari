@@ -95,12 +95,12 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     }
   }
   for (final listener in network.listeners) {
-    if (!isValidListenerUri(listener)) {
+    if (!isValidListenerString(listener)) {
       add('listeners', 'Invalid listener URI: $listener');
     }
   }
   for (final mapped in network.mappedListeners) {
-    if (!isValidListenerUri(mapped)) {
+    if (!isValidListenerUri(mapped, allowDynamicPort: false)) {
       add('mappedListeners', 'Invalid mapped listener URI: $mapped');
     }
   }

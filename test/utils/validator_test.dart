@@ -38,6 +38,8 @@ void main() {
     expect(validatePort('11010'), isNull);
     expect(validatePort(''), isNotNull);
     expect(validatePort('0'), isNotNull);
+    expect(validatePort('0', allowZero: true), isNull);
+    expect(validatePort('-1', allowZero: true), isNotNull);
     expect(validatePort('65536'), isNotNull);
     expect(validatePort('abc'), isNotNull);
     expect(validateIntRange('576', 'MTU', 576, 65535), isNull);

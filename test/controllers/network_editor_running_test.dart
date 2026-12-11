@@ -105,7 +105,7 @@ void main() {
     );
     controller.setListener(
       ListenerList.local,
-      Uri.parse('tcp://0.0.0.0:11010'),
+      'tcp://0.0.0.0:11010',
     );
     controller.setDnsZone(DnsZone(origin: 'corp.local'));
     expect(controller.hasPendingChanges.value, isTrue);

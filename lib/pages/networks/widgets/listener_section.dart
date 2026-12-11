@@ -1,6 +1,7 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 
 import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../l10n/l10n.dart';
@@ -29,15 +30,15 @@ class EditorListenerSection extends StatelessWidget {
   /// The listeners section is always open; the mapped listeners collapse.
   final bool collapsible;
 
-  Signal<List<Uri>> get _shown => list == ListenerList.local
-      ? controller.listeners
-      : controller.mappedListeners;
+  List<String> get _shown => list == ListenerList.local
+      ? controller.listeners.value
+      : [for (final u in controller.mappedListeners.value) u.toString()];
 
   @override
   Widget build(BuildContext context) => SignalBuilder(
     builder: (context) {
       final l10n = context.l10n;
-      final listeners = _shown.value;
+      final listeners = _shown;
       return FormSection(
         title: title,
         icon: Icons.podcasts,
@@ -54,8 +55,7 @@ class EditorListenerSection extends StatelessWidget {
             : (index) => _edit(context, listeners, index),
         semanticLabelBuilder: listeners.isEmpty
             ? null
-            : (index) =>
-                  l10n.networkEditListenerNamed(listeners[index].toString()),
+            : (index) => l10n.networkEditListenerNamed(listeners[index]),
         children: [
           if (listeners.isEmpty)
             EmptyListSegment(
@@ -69,20 +69,27 @@ class EditorListenerSection extends StatelessWidget {
     },
   );
 
-  Widget _row(BuildContext context, Uri listener) {
+  Widget _row(BuildContext context, String listener) {
     final colors = Theme.of(context).colorScheme;
     final conflict = list == ListenerList.local
         ? controller.localListenerConflict(listener, replacing: listener)
         : null;
-    final address = Text(
-      '${listener.scheme.toUpperCase()} • ${listener.host}:${listener.port}',
-    );
+    final parsed = parseListenerUri(listener);
+    final summary = parsed == null
+        ? listener
+        : switch (parsed.port) {
+            null => '${parsed.scheme.toUpperCase()} • ${parsed.host}',
+            0 =>
+              '${parsed.scheme.toUpperCase()} • ${parsed.host}:0 (${context.l10n.networkDynamicPortLabel})',
+            final port => '${parsed.scheme.toUpperCase()} • ${parsed.host}:$port',
+          };
+    final address = Text(summary);
     return ListEntrySegment(
       icon: Icons.podcasts,
       shape: Shapes.c9SidedCookie,
       color: colors.secondaryContainer,
       onColor: colors.onSecondaryContainer,
-      headline: listener.toString(),
+      headline: listener,
       supporting: conflict == null
           ? address
           : Column(
@@ -102,6 +109,7 @@ class EditorListenerSection extends StatelessWidget {
     final picked = await showListenerDialog(
       context,
       defaultPort: isLocal ? controller.nextLocalListenerPort() : 11010,
+      allowDynamicPort: isLocal,
       conflictCheck: isLocal
           ? (candidate) => controller.localListenerConflict(candidate)
           : null,
@@ -111,7 +119,7 @@ class EditorListenerSection extends StatelessWidget {
 
   Future<void> _edit(
     BuildContext context,
-    List<Uri> listeners,
+    List<String> listeners,
     int index,
   ) async {
     final previous = listeners[index];
@@ -119,6 +127,7 @@ class EditorListenerSection extends StatelessWidget {
     final picked = await showListenerDialog(
       context,
       listener: previous,
+      allowDynamicPort: isLocal,
       conflictCheck: isLocal
           ? (candidate) =>
                 controller.localListenerConflict(candidate, replacing: previous)

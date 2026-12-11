@@ -824,7 +824,7 @@ void main() {
               name: 'peer-a',
             ),
           ],
-          listeners: [Uri.parse('tcp://0.0.0.0:11010')],
+          listeners: ['tcp://0.0.0.0:11010'],
         ),
       }),
     );
@@ -951,13 +951,13 @@ void main() {
     await tester.runAsync(
       () => seedWith({
         'n1': seededNetwork(
-          listeners: [Uri.parse('tcp://0.0.0.0:11010')],
+          listeners: ['tcp://0.0.0.0:11010'],
         ),
         'n2': Network()
           ..networkName = 'beta'
           ..listeners = [
-            Uri.parse('tcp://0.0.0.0:11010'),
-            Uri.parse('tcp://0.0.0.0:11011'),
+            'tcp://0.0.0.0:11010',
+            'tcp://0.0.0.0:11011',
           ],
       }),
     );
@@ -999,7 +999,7 @@ void main() {
     await tester.runAsync(
       () => seedWith({
         'n1': seededNetwork(
-          listeners: [Uri.parse('quic://0.0.0.0:13013')],
+          listeners: ['quic://0.0.0.0:13013'],
         ),
       }),
     );
@@ -1023,6 +1023,6 @@ void main() {
       await saved.settled();
     });
     await tester.pumpAndSettle();
-    expect(controller.listeners.value, [Uri.parse('quic://0.0.0.0:11013')]);
+    expect(controller.listeners.value, ['quic://0.0.0.0:11013']);
   });
 }

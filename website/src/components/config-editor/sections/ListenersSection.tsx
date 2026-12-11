@@ -114,6 +114,7 @@ export function ListenersSection(props: ListenersSectionProps) {
             <ListenerDialog
                 open={dialogOpen}
                 editing={editing}
+                allowDynamicPort={props.list === 'listeners'}
                 onClose={() => setDialogOpen(false)}
                 onSave={(uri, uid) => upsertListener(props.list, uri, uid)}
             />

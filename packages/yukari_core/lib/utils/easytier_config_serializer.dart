@@ -20,7 +20,7 @@ String _serialize(Network network, {bool includeSecrets = true}) {
       if (includeSecrets && network.networkSecret != null)
         'network_secret': network.networkSecret,
     },
-    'listeners': network.listeners.map((value) => value.toString()).toList(),
+    'listeners': network.listeners,
     'mapped_listeners': network.mappedListeners
         .map((value) => value.toString())
         .toList(),

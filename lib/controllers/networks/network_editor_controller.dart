@@ -152,7 +152,7 @@ class NetworkEditorController {
   );
 
   /// The listeners, and the mapped listeners, for their list editors.
-  late final Signal<List<Uri>> listeners = signal(
+  late final Signal<List<String>> listeners = signal(
     working.value?.listeners ?? const [],
   );
   late final Signal<List<Uri>> mappedListeners = signal(

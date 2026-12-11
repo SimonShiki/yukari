@@ -260,7 +260,7 @@ void main() {
   });
 
   test('reports which extras a network can add', () async {
-    Network networkWith({List<Uri> listeners = const []}) => Network()
+    Network networkWith({List<String> listeners = const []}) => Network()
       ..networkName = 'alpha'
       ..listeners = [...listeners]
       ..nodes = [
@@ -273,10 +273,10 @@ void main() {
     await seedWith({
       'plain': networkWith(),
       'dialable': networkWith(
-        listeners: [Uri.parse('tcp://198.51.100.7:11010')],
+        listeners: ['tcp://198.51.100.7:11010'],
       ),
       'listed': networkWith(
-        listeners: [Uri.parse('tcp://relay.example.com:11010')],
+        listeners: ['tcp://relay.example.com:11010'],
       ),
       'configs': networkWith()..flags = (NetworkFlags()..noTun = true),
     });
@@ -311,7 +311,7 @@ void main() {
     await seedWith({
       'n1': Network()
         ..networkName = 'alpha'
-        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
+        ..listeners = ['tcp://198.51.100.7:11010']
         ..flags = (NetworkFlags()..noTun = true)
         ..nodes = [
           Node(
@@ -346,7 +346,7 @@ void main() {
     await seedWith({
       'n1': Network()
         ..networkName = 'alpha'
-        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
+        ..listeners = ['tcp://198.51.100.7:11010']
         ..flags = (NetworkFlags()
           ..noTun = true
           ..dnsZone = 'home.example.com.')
@@ -404,7 +404,7 @@ void main() {
     await seedWith({
       'n1': Network()
         ..networkName = 'gamma'
-        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')]
+        ..listeners = ['tcp://198.51.100.7:11010']
         ..nodes = [
           Node(
             url: Uri(scheme: 'tcp', host: 'relay.example.com', port: 11010),
@@ -554,10 +554,10 @@ void main() {
     await seedWith({
       'dialable': Network()
         ..networkName = 'host-dialable'
-        ..listeners = [Uri.parse('tcp://198.51.100.7:11010')],
+        ..listeners = ['tcp://198.51.100.7:11010'],
       'wildcard': Network()
         ..networkName = 'host-wildcard'
-        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+        ..listeners = ['tcp://0.0.0.0:11010'],
     });
 
     final dialable = resolveShareTarget(ShareKind.network, 'dialable');
@@ -588,7 +588,7 @@ void main() {
     await seedWith({
       'n1': Network()
         ..networkName = 'alpha'
-        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')]
+        ..listeners = ['tcp://0.0.0.0:11010']
         ..nodes = [
           Node(
             url: Uri(scheme: 'tcp', host: 'relay.example.com', port: 11010),

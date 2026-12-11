@@ -18,8 +18,8 @@ void main() {
       final a = Network()
         ..networkName = 'alpha'
         ..listeners = [
-          Uri.parse('tcp://0.0.0.0:11010'),
-          Uri.parse('ws://127.0.0.1:11010'),
+          'tcp://0.0.0.0:11010',
+          'ws://127.0.0.1:11010',
         ]
         ..flags = (NetworkFlags()..quicListenPort = 11012);
       final b = Network()
@@ -40,10 +40,31 @@ void main() {
       );
     });
 
+    test('ignores ephemeral port 0 listeners for conflict detection', () {
+      final a = Network()
+        ..networkName = 'alpha'
+        ..listeners = [
+          'tcp://0.0.0.0:0',
+          'tcp://0.0.0.0:0',
+        ];
+      final b = Network()
+        ..networkName = 'beta'
+        ..listeners = ['tcp://0.0.0.0:0'];
+
+      expect(
+        auditNetworkPortConflicts(
+          a,
+          networkId: 'id-a',
+          otherNetworks: {'id-a': a, 'id-b': b},
+        ),
+        isEmpty,
+      );
+    });
+
     test('auditAllPortConflicts deduplicates symmetric cross-network pairs', () {
       final a = Network()
         ..networkName = 'alpha'
-        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+        ..listeners = ['tcp://0.0.0.0:11010'];
       final b = Network()
         ..networkName = 'beta'
         ..socks5Proxy = Uri.parse('socks5://127.0.0.1:11010');

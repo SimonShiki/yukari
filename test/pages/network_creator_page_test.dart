@@ -102,7 +102,7 @@ void main() {
       () => seedWith({
         'n1': Network()
           ..networkName = 'alpha'
-          ..listeners = [Uri.parse('tcp://0.0.0.0:11010')],
+          ..listeners = ['tcp://0.0.0.0:11010'],
       }),
     );
     await pumpCreator(tester);

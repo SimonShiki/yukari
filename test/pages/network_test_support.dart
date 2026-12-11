@@ -100,7 +100,7 @@ Network seededNetwork({
   String? dhcpIpv4Cidr,
   String? ipv4,
   List<Node> nodes = const [],
-  List<Uri> listeners = const [],
+  List<String> listeners = const [],
   List<ProxyNetwork> proxyNetworks = const [],
   NetworkFlags? flags,
 }) => Network()

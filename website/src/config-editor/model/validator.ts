@@ -224,8 +224,8 @@ export function validateOptionalIntRange(
     return value.trim().length === 0 ? null : validateIntRange(value, label, min, max);
 }
 
-export function validatePort(value: string, portLabel = 'Port'): ValidationError | null {
-    return validateIntRange(value, portLabel, 1, 65535);
+export function validatePort(value: string, portLabel = 'Port', allowZero = false): ValidationError | null {
+    return validateIntRange(value, portLabel, allowZero ? 0 : 1, 65535);
 }
 
 export function validateHost(value: string): ValidationError | null {

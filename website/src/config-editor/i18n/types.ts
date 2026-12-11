@@ -153,6 +153,9 @@ export interface EditorAdvancedStrings {
     listenerHostHelper: string;
     listenerPort: string;
     listenerPortHelper: string;
+    listenerPortDynamicHelper: string;
+    listenerDynamicPort: string;
+    listenerDynamicPortSubtitle: string;
     quickAddTcp: string;
     quickAddUdp: string;
     routingTitle: string;

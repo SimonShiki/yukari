@@ -64,7 +64,7 @@ Future<NetworkMutationResult> createNetwork(
       nodes: [for (final raw in peers) _parseNode(raw)],
       listeners: listeners == null
           ? defaultListeners(current.values)
-          : [for (final raw in listeners) _parseUri(raw, 'listener')],
+          : [for (final raw in listeners) _parseListener(raw)],
       autoStart: autoStart,
       createdAt: now,
       updatedAt: now,
@@ -219,10 +219,10 @@ Future<NetworkMutationResult> updateNetwork(
 
     for (final raw in removeListeners) {
       final target = raw.trim();
-      updated.listeners.removeWhere((u) => u.toString() == target);
+      updated.listeners.removeWhere((u) => u == target);
     }
     for (final raw in addListeners) {
-      final uri = _parseUri(raw, 'listener');
+      final uri = _parseListener(raw);
       if (!updated.listeners.contains(uri)) {
         updated.listeners.add(uri);
       }
@@ -336,6 +336,11 @@ void _assertValid(
   if (!validation.valid) {
     throw ConfigValidationFailureException(validation);
   }
+}
+
+String _parseListener(String raw) {
+  _parseUri(raw, 'listener');
+  return raw.trim();
 }
 
 Uri _parseUri(String raw, String kind) {

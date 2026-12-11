@@ -18,10 +18,10 @@ void main() {
     dataDir = createTempDataDir();
     final netA = Network()
       ..networkName = 'alpha'
-      ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+      ..listeners = ['tcp://0.0.0.0:11010'];
     final netB = Network()
       ..networkName = 'beta'
-      ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+      ..listeners = ['tcp://0.0.0.0:11010'];
     final netPriv = Network()
       ..networkName = 'priv'
       ..credentialFile = '/etc/shadow';

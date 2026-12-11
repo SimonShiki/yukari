@@ -50,6 +50,19 @@ mtu = 1400
     );
   });
 
+  test('preserves dynamic port 0 listeners through TOML round-trip and EasyTier parseConfig', () {
+    final network = parseEasyTierConfig('''
+listeners = ["tcp://0.0.0.0:0", "udp://[::]:0"]
+
+[network_identity]
+network_name = "dynamic"
+''');
+    expect(network.listeners, ['tcp://0.0.0.0:0', 'udp://[::]:0']);
+    final toml = network.toEasyTierToml();
+    expect(parseEasyTierConfig(toml).listeners, ['tcp://0.0.0.0:0', 'udp://[::]:0']);
+    expect(() => ffi.parseConfig(toml), returnsNormally);
+  });
+
   test('round-trips full URLs without merging schemes or subpaths', () {
     final urls = [
       'http://localhost:11451/ws',

@@ -79,7 +79,7 @@ Network parseEasyTierConfig(String tomlContent) {
 
   if (config['listeners'] case final List<dynamic> listeners) {
     network.listeners = [
-      for (final item in listeners) Uri.parse(item.toString()),
+      for (final item in listeners) item.toString(),
     ];
   }
 

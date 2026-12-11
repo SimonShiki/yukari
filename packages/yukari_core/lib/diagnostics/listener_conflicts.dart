@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../models/models.dart';
+import 'validation_rules.dart';
 
 /// Default local listener port used by EasyTier.
 const int defaultListenerPort = 11010;
@@ -37,20 +38,22 @@ TransportFamily? transportFamilyOf(String scheme) =>
       _ => null,
     };
 
-int _effectivePort(Uri uri) {
-  if (uri.hasPort) return uri.port;
-  return switch (uri.scheme.toLowerCase()) {
+int _effectivePort(String scheme, int? port) {
+  if (port != null) return port;
+  return switch (scheme.toLowerCase()) {
     'ws' => 80,
     'wss' => 443,
     _ => 0,
   };
 }
 
-LocalBinding? bindingFromUri(Uri uri, {String? source}) {
-  final family = transportFamilyOf(uri.scheme);
-  final port = _effectivePort(uri);
+LocalBinding? bindingFromListener(String raw, {String? source}) {
+  final parsed = parseListenerUri(raw);
+  if (parsed == null) return null;
+  final family = transportFamilyOf(parsed.scheme);
+  final port = _effectivePort(parsed.scheme, parsed.port);
   if (family == null || port <= 0 || port > 65535) return null;
-  return LocalBinding(family, uri.host, port, source: source ?? uri.toString());
+  return LocalBinding(family, parsed.host, port, source: source ?? raw);
 }
 
 LocalBinding? _bindingFromSocket(
@@ -69,7 +72,7 @@ LocalBinding? _bindingFromSocket(
 
 List<LocalBinding> localBindingsOf(
   Network network, {
-  Uri? excludeOneListener,
+  String? excludeOneListener,
 }) {
   final result = <LocalBinding>[];
   var excluded = false;
@@ -80,7 +83,7 @@ List<LocalBinding> localBindingsOf(
       excluded = true;
       continue;
     }
-    if (bindingFromUri(listener, source: 'listener:$listener')
+    if (bindingFromListener(listener, source: 'listener:$listener')
         case final binding?) {
       result.add(binding);
     }
@@ -181,7 +184,7 @@ bool bindingsConflict(LocalBinding a, LocalBinding b) =>
 
 /// Default TCP + UDP listeners on `0.0.0.0` at the first port >= 11010
 /// that does not conflict with any binding in [existingNetworks].
-List<Uri> defaultListeners(Iterable<Network> existingNetworks) {
+List<String> defaultListeners(Iterable<Network> existingNetworks) {
   final existing = [for (final n in existingNetworks) ...localBindingsOf(n)];
   for (var port = defaultListenerPort; port <= 65535; port++) {
     final tcp = LocalBinding(
@@ -201,8 +204,8 @@ List<Uri> defaultListeners(Iterable<Network> existingNetworks) {
     );
     if (!conflict) {
       return [
-        Uri(scheme: 'tcp', host: defaultListenerHost, port: port),
-        Uri(scheme: 'udp', host: defaultListenerHost, port: port),
+        formatListenerUri('tcp', defaultListenerHost, port),
+        formatListenerUri('udp', defaultListenerHost, port),
       ];
     }
   }
@@ -228,12 +231,12 @@ int nextAvailableListenerPort(
 /// Returns the first conflict for [candidate] against [currentNetwork]
 /// (excluding one occurrence of [replacing]) and [otherNetworks], or null.
 ListenerConflict? findListenerConflict(
-  Uri candidate, {
+  String candidate, {
   required Network? currentNetwork,
   required Iterable<Network> otherNetworks,
-  Uri? replacing,
+  String? replacing,
 }) {
-  final binding = bindingFromUri(candidate);
+  final binding = bindingFromListener(candidate);
   if (binding == null) return null;
   if (currentNetwork != null) {
     final selfBindings = localBindingsOf(

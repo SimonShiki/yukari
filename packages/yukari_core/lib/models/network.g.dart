@@ -26,7 +26,7 @@ Network _$NetworkFromJson(Map<String, dynamic> json) => Network(
       : DnsConfig.fromJson(json['dns'] as Map<String, dynamic>),
   nodes: _nodesFromJson(json['nodes'] as List?),
   listeners: (json['listeners'] as List<dynamic>?)
-      ?.map((e) => Uri.parse(e as String))
+      ?.map((e) => e as String)
       .toList(),
   mappedListeners: (json['mappedListeners'] as List<dynamic>?)
       ?.map((e) => Uri.parse(e as String))
@@ -101,7 +101,7 @@ Map<String, dynamic> _$NetworkToJson(Network instance) => <String, dynamic>{
   'dhcpIpv6Cidr': instance.dhcpIpv6Cidr,
   'dns': instance.dns?.toJson(),
   'nodes': instance.nodes.map((e) => e.toJson()).toList(),
-  'listeners': instance.listeners.map((e) => e.toString()).toList(),
+  'listeners': instance.listeners,
   'mappedListeners': instance.mappedListeners.map((e) => e.toString()).toList(),
   'exitNodes': instance.exitNodes,
   'proxyNetworks': instance.proxyNetworks.map((e) => e.toJson()).toList(),

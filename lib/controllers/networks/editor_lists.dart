@@ -40,7 +40,7 @@ extension NetworkEditorLists on NetworkEditorController {
   ]);
 
   /// Localized conflict description for a local listener [candidate], or null.
-  String? localListenerConflict(Uri candidate, {Uri? replacing}) {
+  String? localListenerConflict(String candidate, {String? replacing}) {
     final conflict = findListenerConflict(
       candidate,
       currentNetwork: working.peek(),
@@ -55,28 +55,49 @@ extension NetworkEditorLists on NetworkEditorController {
   }
 
   /// Adds a listener, or replaces [previous] at its position.
-  void setListener(ListenerList list, Uri listener, {Uri? previous}) {
+  void setListener(ListenerList list, String listener, {String? previous}) {
     update((network) {
-      final values = [..._uris(network, list)];
-      final index = previous == null ? -1 : values.indexOf(previous);
-      if (index < 0) {
-        values.add(listener);
+      if (list == ListenerList.local) {
+        final values = [...network.listeners];
+        final index = previous == null ? -1 : values.indexOf(previous);
+        if (index < 0) {
+          values.add(listener);
+        } else {
+          values[index] = listener;
+        }
+        network.listeners = values;
       } else {
-        values[index] = listener;
+        final next = Uri.parse(listener);
+        final prevUri = previous == null ? null : Uri.parse(previous);
+        final values = [...network.mappedListeners];
+        final index = prevUri == null ? -1 : values.indexOf(prevUri);
+        if (index < 0) {
+          values.add(next);
+        } else {
+          values[index] = next;
+        }
+        network.mappedListeners = values;
       }
-      _write(network, list, values);
     });
     _syncShown(list);
   }
 
   /// Removes [listener] from [list].
-  void removeListener(ListenerList list, Uri listener) {
-    update(
-      (network) => _write(network, list, [
-        for (final value in _uris(network, list))
-          if (value != listener) value,
-      ]),
-    );
+  void removeListener(ListenerList list, String listener) {
+    update((network) {
+      if (list == ListenerList.local) {
+        network.listeners = [
+          for (final value in network.listeners)
+            if (value != listener) value,
+        ];
+      } else {
+        final target = Uri.parse(listener);
+        network.mappedListeners = [
+          for (final value in network.mappedListeners)
+            if (value != target) value,
+        ];
+      }
+    });
     _syncShown(list);
   }
 
@@ -122,19 +143,12 @@ extension NetworkEditorLists on NetworkEditorController {
     nodes.value = List.unmodifiable(working.peek()!.nodes);
   }
 
-  List<Uri> _uris(Network network, ListenerList list) =>
-      list == ListenerList.local ? network.listeners : network.mappedListeners;
-
-  void _write(Network network, ListenerList list, List<Uri> values) {
-    if (list == ListenerList.local) {
-      network.listeners = values;
-    } else {
-      network.mappedListeners = values;
-    }
-  }
-
   void _syncShown(ListenerList list) {
-    final target = list == ListenerList.local ? listeners : mappedListeners;
-    target.value = List.unmodifiable(_uris(working.peek()!, list));
+    final network = working.peek()!;
+    if (list == ListenerList.local) {
+      listeners.value = List.unmodifiable(network.listeners);
+    } else {
+      mappedListeners.value = List.unmodifiable(network.mappedListeners);
+    }
   }
 }

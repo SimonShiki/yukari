@@ -78,7 +78,7 @@ void main() {
     network.nodes.add(
       Node(name: 'peer', url: Uri.parse('tcp://example.com:11010')),
     );
-    network.listeners.add(Uri.parse('tcp://0.0.0.0:11010'));
+    network.listeners.add('tcp://0.0.0.0:11010');
     network.additionalFlags['k'] = 'v';
     network.additionalConfiguration['k'] = 'v';
     expect(network.nodes, hasLength(1));

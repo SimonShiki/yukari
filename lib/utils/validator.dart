@@ -90,8 +90,12 @@ String? validateIntRange(String value, String label, int min, int max) {
   return null;
 }
 
-String? validatePort(String value) =>
-    validateIntRange(value, l10n.value.networkPort, 1, 65535);
+String? validatePort(String value, {bool allowZero = false}) => validateIntRange(
+  value,
+  l10n.value.networkPort,
+  allowZero ? 0 : 1,
+  65535,
+);
 
 final _hostnamePattern = RegExp(
   r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.?$',

@@ -9,6 +9,17 @@ void main() {
     expect(validateNetworkFields(Network()), isEmpty);
   });
 
+  test('accepts port 0 on listeners but rejects port 0 on mappedListeners', () {
+    final withDynamicListener = Network()
+      ..listeners = ['tcp://0.0.0.0:0', 'udp://[::]:0'];
+    expect(validateNetworkFields(withDynamicListener), isEmpty);
+
+    final withDynamicMapped = Network()
+      ..mappedListeners = [Uri.parse('tcp://1.2.3.4:0')];
+    final issues = validateNetworkFields(withDynamicMapped);
+    expect(issues.map((e) => e.field), contains('mappedListeners'));
+  });
+
   test('reports invalid CIDR, MTU, DNS zone, private key and reserved keys', () {
     final invalid = Network()
       ..networkName = '  '

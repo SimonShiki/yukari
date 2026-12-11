@@ -168,23 +168,24 @@ void main() {
     await seedNetworks();
     final controller = NetworkEditorController(id: 'n1', showMessage: (_) {});
     addTearDown(controller.dispose);
-    final tcp = Uri.parse('tcp://0.0.0.0:11010');
-    final udp = Uri.parse('udp://0.0.0.0:11010');
+    const tcp = 'tcp://0.0.0.0:11010';
+    const udp = 'udp://0.0.0.0:11010';
+    final mappedUdp = Uri.parse(udp);
 
     controller.setListener(ListenerList.local, tcp);
     controller.setListener(ListenerList.local, udp);
     controller.setListener(ListenerList.mapped, udp);
     expect(controller.listeners.value, [tcp, udp]);
-    expect(controller.mappedListeners.value, [udp]);
+    expect(controller.mappedListeners.value, [mappedUdp]);
 
     controller.setListener(ListenerList.local, udp, previous: tcp);
     expect(controller.listeners.value, [udp, udp]);
 
     controller.removeListener(ListenerList.local, udp);
     expect(controller.listeners.value, isEmpty);
-    expect(controller.mappedListeners.value, [udp]);
+    expect(controller.mappedListeners.value, [mappedUdp]);
     await saved.settled();
-    expect((await persisted('n1')).mappedListeners, [udp]);
+    expect((await persisted('n1')).mappedListeners, [mappedUdp]);
   });
 
   test('adds picked bookmarks as peer copies', () async {

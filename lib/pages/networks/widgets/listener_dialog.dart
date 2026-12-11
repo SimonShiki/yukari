@@ -2,24 +2,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../../../utils/validator.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
+import '../../../widgets/form_section/form_segments.dart';
 import '../../../widgets/select_item/select_item.dart';
 
 /// Asks for one listener address; null when dismissed or still invalid.
-Future<Uri?> showListenerDialog(
+Future<String?> showListenerDialog(
   BuildContext context, {
-  Uri? listener,
+  String? listener,
   int defaultPort = 11010,
-  String? Function(Uri listener)? conflictCheck,
-}) => showDialog<Uri>(
+  bool allowDynamicPort = true,
+  String? Function(String listener)? conflictCheck,
+}) => showDialog<String>(
   context: context,
   useRootNavigator: false,
   builder: (context) => _ListenerDialog(
     listener: listener,
     defaultPort: defaultPort,
+    allowDynamicPort: allowDynamicPort,
     conflictCheck: conflictCheck,
   ),
 );
@@ -28,12 +32,14 @@ class _ListenerDialog extends StatefulWidget {
   const _ListenerDialog({
     this.listener,
     this.defaultPort = 11010,
+    this.allowDynamicPort = true,
     this.conflictCheck,
   });
 
-  final Uri? listener;
+  final String? listener;
   final int defaultPort;
-  final String? Function(Uri listener)? conflictCheck;
+  final bool allowDynamicPort;
+  final String? Function(String listener)? conflictCheck;
 
   @override
   State<_ListenerDialog> createState() => _ListenerDialogState();
@@ -43,18 +49,25 @@ class _ListenerDialogState extends State<_ListenerDialog> {
   final _formKey = GlobalKey<FormState>();
   final _portFieldKey = GlobalKey<FormFieldState<String>>();
   bool _submitted = false;
+  late final ParsedListenerUri? _initial = widget.listener == null
+      ? null
+      : parseListenerUri(widget.listener!);
+  late bool _dynamicPort = widget.allowDynamicPort && _initial?.port == 0;
+  late String _lastFixedPort = _dynamicPort
+      ? '${widget.defaultPort}'
+      : '${_initial?.port ?? widget.defaultPort}';
   late final _host = TextEditingController(
-    text: widget.listener?.host ?? '0.0.0.0',
+    text: _initial?.host ?? '0.0.0.0',
   );
   late final _port = TextEditingController(
-    text: '${widget.listener?.port ?? widget.defaultPort}',
+    text: _dynamicPort ? '0' : _lastFixedPort,
   );
-  late NodeProtocol _protocol = _schemeOf(widget.listener) ?? NodeProtocol.tcp;
+  late NodeProtocol _protocol = _schemeOf(_initial?.scheme) ?? NodeProtocol.tcp;
 
   /// The protocol an edited listener already uses, when it is one we offer.
-  static NodeProtocol? _schemeOf(Uri? listener) {
+  static NodeProtocol? _schemeOf(String? scheme) {
     for (final protocol in NodeProtocol.values) {
-      if (protocol.name == listener?.scheme) return protocol;
+      if (protocol.name == scheme) return protocol;
     }
     return null;
   }
@@ -72,32 +85,49 @@ class _ListenerDialogState extends State<_ListenerDialog> {
     }
   }
 
+  void _setDynamicPort(bool enabled) {
+    if (enabled == _dynamicPort) return;
+    if (enabled) {
+      final current = int.tryParse(_port.text.trim());
+      if (current != null && current >= 1 && current <= 65535) {
+        _lastFixedPort = '$current';
+      }
+      setState(() {
+        _dynamicPort = true;
+        _port.text = '0';
+      });
+      _portFieldKey.currentState?.validate();
+    } else {
+      setState(() {
+        _dynamicPort = false;
+        _port.text = _lastFixedPort;
+      });
+      _revalidatePort();
+    }
+  }
+
   String? _validatePort(String? value) {
-    if (_submitted) return null;
+    if (_submitted || _dynamicPort) return null;
     final text = value ?? '';
-    final portError = validatePort(text);
+    final portError = validatePort(text, allowZero: widget.allowDynamicPort);
     if (portError != null) return portError;
+    final port = int.parse(text.trim());
+    if (port == 0) return null;
     final check = widget.conflictCheck;
     if (check == null) return null;
     final host = _host.text.trim();
     if (validateHost(host) != null) return null;
-    return check(
-      Uri(
-        scheme: _protocol.name,
-        host: host,
-        port: int.parse(text.trim()),
-      ),
-    );
+    return check(formatListenerUri(_protocol.name, host, port));
   }
 
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _submitted = true;
     Navigator.of(context).pop(
-      Uri(
-        scheme: _protocol.name,
-        host: _host.text.trim(),
-        port: int.parse(_port.text.trim()),
+      formatListenerUri(
+        _protocol.name,
+        _host.text.trim(),
+        _dynamicPort ? 0 : int.parse(_port.text.trim()),
       ),
     );
   }
@@ -148,13 +178,29 @@ class _ListenerDialogState extends State<_ListenerDialog> {
                   onChanged: (_) => _revalidatePort(),
                   validator: (value) => validateHost(value ?? ''),
                 ),
+                if (widget.allowDynamicPort)
+                  Material(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchSegment(
+                      icon: Icons.shuffle_rounded,
+                      title: l10n.networkDynamicPort,
+                      subtitle: l10n.networkDynamicPortSubtitle,
+                      value: _dynamicPort,
+                      onChanged: _setDynamicPort,
+                    ),
+                  ),
                 TextFormField(
                   key: _portFieldKey,
                   controller: _port,
+                  enabled: !_dynamicPort,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: l10n.networkPort,
-                    helperText: l10n.networkPortHelper,
+                    helperText: widget.allowDynamicPort
+                        ? l10n.networkListenerPortHelper
+                        : l10n.networkPortHelper,
                     border: const OutlineInputBorder(),
                   ),
                   validator: _validatePort,

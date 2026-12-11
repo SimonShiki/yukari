@@ -66,6 +66,36 @@ void main() {
     expect(dupCode, CliExitCode.validationError);
   });
 
+  test('network create accepts dynamic port 0 listeners', () async {
+    final out = StringBuffer();
+    final backend = FakeCliBackend();
+
+    final code = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'dynamic-net',
+        '--listener',
+        'tcp://0.0.0.0:0',
+        '--listener',
+        'udp://0.0.0.0:0',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+      out: out,
+    );
+
+    expect(code, CliExitCode.ok);
+    final loaded = await NetworkStore.inDirectory(dataDir).load();
+    expect(
+      loaded.values.single.listeners.map((u) => u.toString()),
+      ['tcp://0.0.0.0:0', 'udp://0.0.0.0:0'],
+    );
+  });
+
   test('network update preserves secrets and enforces expectedUpdatedAt', () async {
     final privateKey32 = base64Encode(List<int>.filled(32, 9));
     final fixedTime = DateTime.utc(2026, 1, 1, 12, 0, 0);

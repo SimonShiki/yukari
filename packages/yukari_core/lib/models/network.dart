@@ -28,7 +28,7 @@ final class Network {
     this.dhcpIpv6Cidr,
     this.dns,
     List<Node>? nodes,
-    List<Uri>? listeners,
+    List<String>? listeners,
     List<Uri>? mappedListeners,
     List<String>? exitNodes,
     List<ProxyNetwork>? proxyNetworks,
@@ -112,7 +112,7 @@ final class Network {
   DnsConfig? dns;
   @JsonKey(fromJson: _nodesFromJson)
   List<Node> nodes;
-  List<Uri> listeners;
+  List<String> listeners;
   List<Uri> mappedListeners;
   List<String> exitNodes;
   List<ProxyNetwork> proxyNetworks;

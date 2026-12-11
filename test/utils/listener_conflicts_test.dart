@@ -12,10 +12,8 @@ void main() {
     });
 
     test('skips to 11011 when either tcp or udp 11010 is taken', () {
-      final onlyTcp = Network()
-        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
-      final onlyUdp = Network()
-        ..listeners = [Uri.parse('udp://0.0.0.0:11010')];
+      final onlyTcp = Network()..listeners = ['tcp://0.0.0.0:11010'];
+      final onlyUdp = Network()..listeners = ['udp://0.0.0.0:11010'];
       expect(
         defaultListeners([onlyTcp]).map((u) => u.toString()),
         ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
@@ -27,7 +25,7 @@ void main() {
     });
 
     test('skips ports used by ws/wss/quic/wg and other local bindings', () {
-      final wsNet = Network()..listeners = [Uri.parse('ws://127.0.0.1:11010')];
+      final wsNet = Network()..listeners = ['ws://127.0.0.1:11010'];
       final quicNet = Network()
         ..flags = (NetworkFlags()..quicListenPort = 11011);
       final vpnEnabled = Network()
@@ -76,13 +74,13 @@ void main() {
     test('detects same-network and other-network conflicts', () {
       final current = Network()
         ..networkName = 'alpha'
-        ..listeners = [Uri.parse('tcp://0.0.0.0:11010')];
+        ..listeners = ['tcp://0.0.0.0:11010'];
       final other = Network()
         ..networkName = 'beta'
-        ..listeners = [Uri.parse('udp://0.0.0.0:11011')];
+        ..listeners = ['udp://0.0.0.0:11011'];
 
       final selfConflict = findListenerConflict(
-        Uri.parse('ws://127.0.0.1:11010'),
+        'ws://127.0.0.1:11010',
         currentNetwork: current,
         otherNetworks: [other],
       );
@@ -90,7 +88,7 @@ void main() {
       expect(selfConflict!.networkName, isNull);
 
       final otherConflict = findListenerConflict(
-        Uri.parse('quic://192.168.1.10:11011'),
+        'quic://192.168.1.10:11011',
         currentNetwork: current,
         otherNetworks: [other],
       );
@@ -102,14 +100,14 @@ void main() {
       final other = Network()
         ..networkName = 'beta'
         ..listeners = [
-          Uri.parse('tcp://127.0.0.1:11010'),
-          Uri.parse('tcp://[::]:11012'),
+          'tcp://127.0.0.1:11010',
+          'tcp://[::]:11012',
         ];
 
       // Different transport family (UDP vs TCP) on same port/host does not conflict.
       expect(
         findListenerConflict(
-          Uri.parse('udp://127.0.0.1:11010'),
+          'udp://127.0.0.1:11010',
           currentNetwork: null,
           otherNetworks: [other],
         ),
@@ -119,7 +117,7 @@ void main() {
       // Different specific IPv4 addresses on same port/family do not conflict.
       expect(
         findListenerConflict(
-          Uri.parse('tcp://192.168.1.2:11010'),
+          'tcp://192.168.1.2:11010',
           currentNetwork: null,
           otherNetworks: [other],
         ),
@@ -129,7 +127,7 @@ void main() {
       // IPv6 wildcard [::] conflicts with IPv4 host on same port/family.
       expect(
         findListenerConflict(
-          Uri.parse('tcp://127.0.0.1:11012'),
+          'tcp://127.0.0.1:11012',
           currentNetwork: null,
           otherNetworks: [other],
         )?.networkName,
@@ -137,8 +135,26 @@ void main() {
       );
     });
 
+    test('ignores port 0 listeners for conflict checks', () {
+      final current = Network()
+        ..networkName = 'alpha'
+        ..listeners = ['tcp://0.0.0.0:0'];
+      final other = Network()
+        ..networkName = 'beta'
+        ..listeners = ['tcp://0.0.0.0:0'];
+
+      expect(
+        findListenerConflict(
+          'tcp://0.0.0.0:0',
+          currentNetwork: current,
+          otherNetworks: [other],
+        ),
+        isNull,
+      );
+    });
+
     test('replacing excludes only one matching listener occurrence', () {
-      final target = Uri.parse('tcp://0.0.0.0:11010');
+      const target = 'tcp://0.0.0.0:11010';
       final single = Network()..listeners = [target];
       expect(
         findListenerConflict(
