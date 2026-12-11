@@ -38,18 +38,22 @@ class YukariVpnService : VpnService() {
     private var networkName: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent == null) {
+            stopVpn()
+            return START_NOT_STICKY
+        }
         val previousName = networkName
-        networkName = intent?.getStringExtra(EXTRA_NETWORK_NAME) ?: "Yukari"
-        val addresses = intent?.getStringArrayExtra(EXTRA_ADDRESSES)
+        networkName = intent.getStringExtra(EXTRA_NETWORK_NAME) ?: "Yukari"
+        val addresses = intent.getStringArrayExtra(EXTRA_ADDRESSES)
             ?.filter { it.isNotBlank() }
             ?.toTypedArray()
             ?.takeIf { it.isNotEmpty() }
             ?: arrayOf("10.126.126.1/24")
-        val mtu = intent?.getIntExtra(EXTRA_MTU, 1420) ?: 1420
-        val routes = intent?.getStringArrayExtra(EXTRA_ROUTES) ?: arrayOf()
-        val dns = intent?.getStringExtra(EXTRA_DNS)
-        val appProxyMode = intent?.getStringExtra(EXTRA_APP_PROXY_MODE) ?: "all"
-        val appProxyPackages = intent?.getStringArrayExtra(EXTRA_APP_PROXY_PACKAGES)
+        val mtu = intent.getIntExtra(EXTRA_MTU, 1420)
+        val routes = intent.getStringArrayExtra(EXTRA_ROUTES) ?: arrayOf()
+        val dns = intent.getStringExtra(EXTRA_DNS)
+        val appProxyMode = intent.getStringExtra(EXTRA_APP_PROXY_MODE) ?: "all"
+        val appProxyPackages = intent.getStringArrayExtra(EXTRA_APP_PROXY_PACKAGES)
             ?.filter { it.isNotBlank() && it != packageName }
             ?.toTypedArray()
             ?: arrayOf()
@@ -78,8 +82,8 @@ class YukariVpnService : VpnService() {
             vpnInterface = nextInterface
             previousInterface?.close()
 
-            onTunFdReady?.invoke(nextInterface.fd)
             instance = this
+            onTunFdReady?.invoke(nextInterface.fd)
         } catch (e: Exception) {
             networkName = previousName
             if (previousInterface != null) {
@@ -94,13 +98,29 @@ class YukariVpnService : VpnService() {
             }
             onTunFailed?.invoke(e.message ?: "Could not establish the VPN")
             if (previousInterface == null) {
-                clearForegroundNotification()
-                stopSelf()
+                stopVpn()
                 return START_NOT_STICKY
             }
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    /** Tears down the TUN interface, foreground notification, and service. */
+    fun stopVpn() {
+        teardownVpn()
+        stopSelf()
+    }
+
+    private fun teardownVpn() {
+        try {
+            vpnInterface?.close()
+        } catch (_: Exception) {
+            // Best-effort close on teardown.
+        }
+        vpnInterface = null
+        instance = null
+        clearForegroundNotification()
     }
 
     /** Redraws the foreground notification with the running network's state. */
@@ -196,23 +216,19 @@ class YukariVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        vpnInterface?.close()
-        vpnInterface = null
-        instance = null
+        teardownVpn()
         super.onDestroy()
     }
 
     override fun onRevoke() {
-        vpnInterface?.close()
-        vpnInterface = null
-        instance = null
-        clearForegroundNotification()
+        teardownVpn()
         val revokeHandler = onVpnRevoked
         if (revokeHandler != null) {
             revokeHandler.invoke()
         } else if (TileStateStore.write(this, false, getString(R.string.tile_label))) {
             TileStateStore.requestUpdate(this)
         }
+        stopSelf()
         super.onRevoke()
     }
 }

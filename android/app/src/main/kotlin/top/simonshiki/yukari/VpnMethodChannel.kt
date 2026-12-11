@@ -116,6 +116,7 @@ class VpnMethodChannel(
                 }
             }
             "stopVpn" -> {
+                YukariVpnService.instance?.stopVpn()
                 activity.stopService(Intent(activity, YukariVpnService::class.java))
                 result.success(null)
             }
