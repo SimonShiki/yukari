@@ -515,7 +515,7 @@ void main() {
     expect(position.pixels, position.minScrollExtent);
   });
 
-  testWidgets('app bar edit button invokes onEdit callback when provided', (
+  testWidgets('edit fab invokes onEdit callback when provided', (
     tester,
   ) async {
     await tester.runAsync(seedNetworks);

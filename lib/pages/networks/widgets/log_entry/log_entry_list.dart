@@ -145,7 +145,7 @@ class _LogEntryListState extends State<LogEntryList> {
         ),
         Positioned(
           right: 16,
-          bottom: 16,
+          bottom: 88,
           child: ValueListenableBuilder(
             valueListenable: _showBackToTop,
             builder: (context, show, child) => AnimatedScale(

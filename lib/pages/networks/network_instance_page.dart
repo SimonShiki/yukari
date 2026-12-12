@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -116,14 +117,6 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         title: SignalBuilder(
           builder: (context) => Text(_controller.name.value),
         ),
-        actions: [
-          if (widget.onEdit != null || GoRouter.maybeOf(context) != null)
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: l10n.commonEdit,
-              onPressed: _edit,
-            ),
-        ],
         bottom: TabBar(
           controller: _tabs,
           tabs: [
@@ -132,6 +125,14 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
           ],
         ),
       ),
+      floatingActionButton:
+          widget.onEdit != null || GoRouter.maybeOf(context) != null
+          ? M3EFab(
+              tooltip: l10n.commonEdit,
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_outlined),
+            )
+          : null,
       body: TabBarView(
         controller: _tabs,
         children: [

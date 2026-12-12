@@ -59,7 +59,7 @@ class InstancePeersTab extends StatelessWidget {
                   (constraints.crossAxisExtent - 840) / 2,
                 );
                 return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16 + inset, 12, 16 + inset, 16),
+                  padding: EdgeInsets.fromLTRB(16 + inset, 12, 16 + inset, 96),
                   sliver: SliverM3ESegmentedList(
                     itemCount: peers.length,
                     itemBuilder: (context, index) =>
