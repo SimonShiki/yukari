@@ -17,10 +17,10 @@ final class SystemdService extends SystemService {
 
   /// Whether [name] is the EasyTier library the service loads from `lib`.
   ///
-  /// A local build names it `libeasytier_ffi.so`, a prebuilt download
-  /// `linux-<arch>-libeasytier_ffi.so`.
+  /// A local build names it `libyukari_ffi.so`, a prebuilt download
+  /// `linux-<arch>-libyukari_ffi.so`.
   static bool _isEasyTierLibrary(String name) =>
-      name.endsWith('libeasytier_ffi.so');
+      name.endsWith('libyukari_ffi.so');
 
   /// Where the copy the unit runs lives.
   final String root;

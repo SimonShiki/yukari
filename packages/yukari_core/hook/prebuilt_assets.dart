@@ -9,7 +9,7 @@ final Uri nativeVersionManifestUrl = Uri.parse(
   'https://github.com/SimonShiki/yukari/releases/download/natives/natives.json',
 );
 
-/// The Windows runtime libraries EasyTier loads next to `easytier_ffi.dll`.
+/// The Windows runtime libraries EasyTier loads next to `yukari_ffi.dll`.
 const List<String> windowsRuntimeLibraries = <String>[
   'Packet.dll',
   'wintun.dll',

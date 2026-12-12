@@ -59,7 +59,10 @@ network_name = "dynamic"
 ''');
     expect(network.listeners, ['tcp://0.0.0.0:0', 'udp://[::]:0']);
     final toml = network.toEasyTierToml();
-    expect(parseEasyTierConfig(toml).listeners, ['tcp://0.0.0.0:0', 'udp://[::]:0']);
+    expect(parseEasyTierConfig(toml).listeners, [
+      'tcp://0.0.0.0:0',
+      'udp://[::]:0',
+    ]);
     expect(() => ffi.parseConfig(toml), returnsNormally);
   });
 
@@ -220,7 +223,7 @@ future_flag = { enabled = true, names = ["one", "two"] }
     // Deprecated tld_dns_zone is omitted when [dns].domain is emitted.
     expect(toml, isNot(contains('tld_dns_zone')));
 
-    // Validate against the real EasyTier FFI parser (45a6b6f1).
+    // Validate against the real EasyTier FFI parser.
     ffi.parseConfig(toml);
 
     final roundTrip = parseEasyTierConfig(toml);

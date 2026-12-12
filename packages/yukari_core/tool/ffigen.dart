@@ -4,7 +4,7 @@ import 'package:ffigen/ffigen.dart';
 
 Future<void> main() async {
   final packageRoot = Platform.script.resolve('../');
-  final header = packageRoot.resolve('third_party/easytier/ffi.h');
+  final header = packageRoot.resolve('native/yukari_ffi/ffi.h');
   final generator = FfiGenerator(
     input: Input(
       entryPoints: [header],

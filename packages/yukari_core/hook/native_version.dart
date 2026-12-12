@@ -6,27 +6,41 @@ import 'package:crypto/crypto.dart';
 /// The suffix of the file that carries a library's version: `<library>.version`.
 const String versionSuffix = '.version';
 
-/// The SHA-1 fingerprint of the sources that build the EasyTier library for
-/// `platform`/`arch`.
-///
-/// `xmake.lua` pins the EasyTier revision, the Rust toolchain, the compiler and
-/// linker flags and the Android API level, which is what the library is built
-/// from. Hashing it instead of copying it around keeps the version files small,
-/// and lets a library carry the fingerprint of its sources.
-///
-/// Line endings are normalised, because a Windows checkout may have CRLF in
-/// `xmake.lua` while the published manifest was written from LF, and both have
-/// to name the same sources. What the toolchain of the machine adds (such as a
-/// cross compiler or an NDK) is not part of the fingerprint: it decides how the
-/// library is built, not which EasyTier it carries.
+Future<Map<String, String>> nativeSources(Uri packageRoot) async {
+  const crate = 'native/yukari_ffi';
+  final directory = Directory.fromUri(packageRoot.resolve('$crate/src/'));
+  final paths = [
+    'xmake.lua',
+    '$crate/Cargo.toml',
+    '$crate/build.rs',
+    '$crate/cbindgen.toml',
+  ];
+  await for (final file in directory.list(
+    recursive: true,
+    followLinks: false,
+  )) {
+    if (file is File && file.path.endsWith('.rs')) {
+      paths.add(file.uri.path.substring(packageRoot.path.length));
+    }
+  }
+  paths.sort();
+  return {
+    for (final path in paths)
+      path: await File.fromUri(packageRoot.resolve(path)).readAsString(),
+  };
+}
+
 String nativeFingerprint({
   required String platform,
   required String arch,
-  required String xmakeLua,
+  required Map<String, String> sources,
 }) {
-  final sources = xmakeLua.replaceAll('\r\n', '\n');
+  final inputs = {
+    for (final entry in sources.entries)
+      entry.key: entry.value.replaceAll('\r\n', '\n'),
+  };
   return sha1
-      .convert(utf8.encode('easytier-ffi $platform/$arch\n$sources'))
+      .convert(utf8.encode('yukari-ffi $platform/$arch\n${jsonEncode(inputs)}'))
       .toString();
 }
 

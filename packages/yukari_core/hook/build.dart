@@ -20,20 +20,19 @@ void main(List<String> args) async {
     final (platform, arch, libraryName) = target;
 
     final packageRoot = input.packageRoot;
-    // A library is identified by the fingerprint of the sources that built it,
-    // and xmake.lua is where those sources are pinned. Declaring that file and
-    // ffi.h as dependencies reruns the hook when either changes.
-    final sources = packageRoot.resolve('xmake.lua');
-    output.dependencies.add(sources);
-    output.dependencies.add(packageRoot.resolve('third_party/easytier/ffi.h'));
+    final sources = await nativeSources(packageRoot);
+    for (final path in sources.keys) {
+      output.dependencies.add(packageRoot.resolve(path));
+    }
+    output.dependencies.add(packageRoot.resolve('native/yukari_ffi/src/'));
+    output.dependencies.add(packageRoot.resolve('native/yukari_ffi/ffi.h'));
 
-    final xmakeLua = await File.fromUri(sources).readAsString();
     final fingerprint = nativeFingerprint(
       platform: platform,
       arch: arch,
-      xmakeLua: xmakeLua,
+      sources: sources,
     );
-    final easytier = easyTierRevision(xmakeLua);
+    final easytier = easyTierRevision(sources['xmake.lua']!);
     final localLibrary = File.fromUri(
       packageRoot.resolve('build/$platform/$arch/release/$libraryName'),
     );
@@ -97,19 +96,19 @@ void main(List<String> args) async {
 
 (String, String, String)? _target(OS os, Architecture architecture) {
   if (os == OS.windows && architecture == Architecture.x64) {
-    return ('windows', 'x64', 'easytier_ffi.dll');
+    return ('windows', 'x64', 'yukari_ffi.dll');
   }
   if (os == OS.linux && architecture == Architecture.x64) {
-    return ('linux', 'x86_64', 'libeasytier_ffi.so');
+    return ('linux', 'x86_64', 'libyukari_ffi.so');
   }
   if (os == OS.linux && architecture == Architecture.arm64) {
-    return ('linux', 'arm64', 'libeasytier_ffi.so');
+    return ('linux', 'arm64', 'libyukari_ffi.so');
   }
   if (os == OS.android && architecture == Architecture.arm64) {
-    return ('android', 'arm64-v8a', 'libeasytier_ffi.so');
+    return ('android', 'arm64-v8a', 'libyukari_ffi.so');
   }
   if (os == OS.android && architecture == Architecture.x64) {
-    return ('android', 'x86_64', 'libeasytier_ffi.so');
+    return ('android', 'x86_64', 'libyukari_ffi.so');
   }
   // EasyTier ships no 32-bit ARM Android build, but Flutter still runs this hook
   // for `android/arm` because that is one of its default Android target platforms,

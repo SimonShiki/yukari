@@ -17,7 +17,7 @@ void main() {
   /// the `service/lib` directory beside it, which holds the native libraries
   /// the service loads.
   Future<void> bundleApp({
-    String library = 'windows-x64-easytier_ffi.dll',
+    String library = 'windows-x64-yukari_ffi.dll',
   }) async {
     final serviceDir = await Directory(p.join(app.path, 'service')).create();
     final bin = await Directory(p.join(serviceDir.path, 'bin')).create();
@@ -51,7 +51,7 @@ void main() {
     expect(staged, p.join(service.root, 'bin', 'yukari_service.exe'));
     expect(await File(staged).readAsString(), 'service');
     expect(
-      await File(p.join(service.root, 'lib', 'windows-x64-easytier_ffi.dll'))
+      await File(p.join(service.root, 'lib', 'windows-x64-yukari_ffi.dll'))
           .readAsString(),
       'library',
     );
@@ -68,7 +68,7 @@ void main() {
       isFalse,
     );
     expect(
-      await File(p.join(service.root, 'lib', 'windows-x64-easytier_ffi.dll'))
+      await File(p.join(service.root, 'lib', 'windows-x64-yukari_ffi.dll'))
           .exists(),
       isTrue,
     );

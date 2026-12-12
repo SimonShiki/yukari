@@ -81,7 +81,7 @@ void main() {
     });
 
     test('copies the service where no one else may write it', () async {
-      bundle(['libdartaotyukari_service.so', 'libeasytier_ffi.so']);
+      bundle(['libdartaotyukari_service.so', 'libyukari_ffi.so']);
 
       final staged = await service.prepare(executable.path);
 
@@ -90,7 +90,7 @@ void main() {
       expect(File(staged).statSync().mode & 0x1FF, 0x1ED /* 0755 */);
       expect(
         stagedLibraries(),
-        unorderedEquals(['libdartaotyukari_service.so', 'libeasytier_ffi.so']),
+        unorderedEquals(['libdartaotyukari_service.so', 'libyukari_ffi.so']),
       );
     });
 
@@ -98,7 +98,7 @@ void main() {
       // Release builds bundle the prebuilt library under its asset name.
       bundle([
         'libdartaotyukari_service.so',
-        'linux-x86_64-libeasytier_ffi.so',
+        'linux-x86_64-libyukari_ffi.so',
       ]);
 
       await service.prepare(executable.path);
@@ -107,7 +107,7 @@ void main() {
         stagedLibraries(),
         unorderedEquals([
           'libdartaotyukari_service.so',
-          'linux-x86_64-libeasytier_ffi.so',
+          'linux-x86_64-libyukari_ffi.so',
         ]),
       );
     });
