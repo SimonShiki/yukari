@@ -14,8 +14,8 @@ const magicDnsServer = '100.100.100.101';
 
 /// The system DNS side of EasyTier Magic DNS.
 ///
-/// Windows (NRPT) and Linux (`systemd-resolved` over D-Bus) are configured
-/// natively by EasyTier, and Android app mode uses `VpnService`. The Android
+/// Windows (NRPT) and Linux (`systemd-resolved` over D-Bus or unmanaged
+/// `/etc/resolv.conf`) are configured natively by EasyTier, and Android app mode uses `VpnService`. The Android
 /// root service redirects the zone's own lookups into the tunnel instead; see
 /// `MagicDnsAndroid`.
 final class MagicDnsSystem {

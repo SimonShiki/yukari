@@ -90,7 +90,7 @@ package("yukari-ffi")
     set_homepage("https://github.com/EasyTier/EasyTier")
     set_license("LGPL-3.0")
     add_urls("https://github.com/EasyTier/EasyTier.git", {submodules = false})
-    add_versions(easytier_version, "5ba82b95dfe22dc0ae2d1cd5c702378c1fae2fc3")
+    add_versions(easytier_version, "92523c8597e3f85f2c4e09a579b6ee6218975e3c")
     add_deps("protobuf-tools 35.1", {host = true, private = true})
 
     if is_plat("windows") then

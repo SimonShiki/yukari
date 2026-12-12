@@ -241,6 +241,7 @@ PortForward _parsePortForward(Map<dynamic, dynamic> data) => PortForward(
   protocol: data['proto'].toString(),
   bindAddress: data['bind_addr'].toString(),
   destinationAddress: data['dst_addr'].toString(),
+  comment: data['comment']?.toString(),
 );
 
 VpnPortal _parseVpnPortal(Map<dynamic, dynamic> data) => VpnPortal(

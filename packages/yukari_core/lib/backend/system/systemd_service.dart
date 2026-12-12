@@ -66,7 +66,8 @@ final class SystemdService extends SystemService {
 
   /// The unit that runs [executable] with [arguments] as root on boot.
   ///
-  /// Root keeps only what EasyTier needs: TUN devices, routes and sockets,
+  /// `/etc` is writable for EasyTier's system DNS recovery and atomic
+  /// `/etc/resolv.conf` updates. Root keeps only what EasyTier needs: TUN devices, routes and sockets,
   /// network namespaces, reading the user's networks and handing the socket
   /// over to them. The rest of the system stays read-only to it.
   static String unit(String executable, List<String> arguments) =>
@@ -86,6 +87,7 @@ UMask=0077
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_CHOWN
 NoNewPrivileges=yes
 ProtectSystem=strict
+ReadWritePaths=/etc
 ProtectHome=read-only
 PrivateTmp=yes
 DevicePolicy=closed

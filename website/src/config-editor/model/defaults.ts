@@ -133,6 +133,7 @@ export function createDefaultEditorState(): EditorState {
         routesText: '',
         exitNodesText: '',
         portForwardsText: '',
+        portForwardComments: [],
         socks5Proxy: '',
         tcpWhitelistText: '',
         udpWhitelistText: '',

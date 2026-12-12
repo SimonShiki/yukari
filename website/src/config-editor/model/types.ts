@@ -57,6 +57,7 @@ export interface PortForward {
     protocol: 'tcp' | 'udp';
     bindAddress: string;
     destinationAddress: string;
+    comment?: string;
 }
 
 export interface VpnPortalClient {
@@ -195,6 +196,7 @@ export interface EditorState {
     routesText: string;
     exitNodesText: string;
     portForwardsText: string;
+    portForwardComments: PortForward[];
     socks5Proxy: string;
     tcpWhitelistText: string;
     udpWhitelistText: string;

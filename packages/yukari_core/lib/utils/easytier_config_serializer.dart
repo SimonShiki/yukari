@@ -48,6 +48,7 @@ String _serialize(Network network, {bool includeSecrets = true}) {
           'proto': forward.protocol,
           'bind_addr': forward.bindAddress,
           'dst_addr': forward.destinationAddress,
+          if (forward.comment?.isNotEmpty ?? false) 'comment': forward.comment,
         },
     ],
     'flags': _flags(

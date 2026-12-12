@@ -6,6 +6,7 @@ import {
     DNS_RECORD_TYPES,
     LOG_LEVELS,
     NODE_PROTOCOLS,
+    type PortForward,
     type CompressionAlgorithm,
     type DnsConfig,
     type DnsRecord,
@@ -504,16 +505,20 @@ export function parseEasyTierToml(tomlContent: string): ParsedTomlResult {
     const forwards = config.get('port_forward');
     if (Array.isArray(forwards)) {
         const lines: string[] = [];
+        state.portForwardComments = [];
         for (const item of forwards) {
             if (isPlainObject(item)) {
                 const proto = item.proto === 'udp' ? 'udp' : 'tcp';
+                const forward = {
+                    protocol: proto,
+                    bindAddress: asString(item.bind_addr),
+                    destinationAddress: asString(item.dst_addr),
+                    ...(typeof item.comment === 'string' ? { comment: item.comment } : {})
+                } as PortForward;
                 lines.push(
-                    formatPortForward({
-                        protocol: proto,
-                        bindAddress: asString(item.bind_addr),
-                        destinationAddress: asString(item.dst_addr)
-                    })
+                    formatPortForward(forward)
                 );
+                if (forward.comment) state.portForwardComments.push(forward);
             }
         }
         state.portForwardsText = lines.join('\n');
@@ -801,6 +806,7 @@ export function serializeEasyTierToml(state: EditorState): string {
         .map(parsePortForward)
         .filter((f): f is NonNullable<typeof f> => f !== null);
 
+    const oldForwards = [...state.portForwardComments];
     const configuration: Record<string, unknown> = {
         dhcp: state.dhcp && state.dhcpIpv4Cidr.trim() ? state.dhcpIpv4Cidr.trim() : state.dhcp,
         dhcpv6: state.dhcpv6 && state.dhcpIpv6Cidr.trim() ? state.dhcpIpv6Cidr.trim() : state.dhcpv6,
@@ -825,7 +831,15 @@ export function serializeEasyTierToml(state: EditorState): string {
         port_forward: portForwards.map(f => ({
             proto: f.protocol,
             bind_addr: f.bindAddress,
-            dst_addr: f.destinationAddress
+            dst_addr: f.destinationAddress,
+            ...(oldForwards.splice(oldForwards.findIndex(old =>
+                old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
+                old.bindAddress === f.bindAddress &&
+                old.destinationAddress === f.destinationAddress
+            ), 1)[0]?.comment ? { comment: state.portForwardComments.find(old =>
+                old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
+                old.bindAddress === f.bindAddress && old.destinationAddress === f.destinationAddress
+            )?.comment } : {})
         })),
         tcp_whitelist: splitLines(state.tcpWhitelistText),
         udp_whitelist: splitLines(state.udpWhitelistText),

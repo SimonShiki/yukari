@@ -22,11 +22,13 @@ final class PortForward {
     required this.protocol,
     required this.bindAddress,
     required this.destinationAddress,
+    this.comment,
   });
 
   String protocol;
   String bindAddress;
   String destinationAddress;
+  String? comment;
 
   factory PortForward.fromJson(Map<String, dynamic> json) =>
       _$PortForwardFromJson(json);
