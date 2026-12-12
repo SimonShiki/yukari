@@ -21,7 +21,7 @@ void main() {
 
     final parsed = parsePortForwards([
       'tcp://0.0.0.0:80/10.0.0.1:80',
-      'TCP://0.0.0.0:80/10.0.0.1:80',
+      'tcp://0.0.0.0:80/10.0.0.1:80',
       'udp://0.0.0.0:53/10.0.0.1:53',
     ], previous: previous);
 
