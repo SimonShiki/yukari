@@ -33,3 +33,34 @@ PortForward? parsePortForward(String line) {
           destinationAddress: match[3]!,
         );
 }
+
+/// Parses port-forward lines and carries comments from matching [previous]
+/// rules, consuming duplicate matches in order.
+List<PortForward> parsePortForwards(
+  Iterable<String> lines, {
+  Iterable<PortForward> previous = const [],
+}) {
+  final unmatched = [...previous];
+  return [
+    for (final forward in lines.map(parsePortForward).nonNulls)
+      _withPreviousComment(forward, unmatched),
+  ];
+}
+
+PortForward _withPreviousComment(
+  PortForward forward,
+  List<PortForward> previous,
+) {
+  final match = previous.indexWhere(
+    (candidate) =>
+        candidate.protocol.toLowerCase() == forward.protocol.toLowerCase() &&
+        candidate.bindAddress == forward.bindAddress &&
+        candidate.destinationAddress == forward.destinationAddress,
+  );
+  return PortForward(
+    protocol: forward.protocol,
+    bindAddress: forward.bindAddress,
+    destinationAddress: forward.destinationAddress,
+    comment: match < 0 ? null : previous.removeAt(match).comment,
+  );
+}

@@ -49,14 +49,14 @@ jobs:
         if: runner.os == 'Linux' && needs.changes.outputs.natives == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: linux-x86_64-libeasytier_ffi.so
+          name: linux-x86_64-libyukari_ffi.so
           path: packages/yukari_core/build/linux/x86_64/release
 
       - name: Download the Windows native library
         if: runner.os == 'Windows' && needs.changes.outputs.natives == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: windows-x64-easytier_ffi.dll
+          name: windows-x64-yukari_ffi.dll
           path: packages/yukari_core/build/windows/x64/release
 
       - name: Stamp the Linux native library
@@ -64,7 +64,7 @@ jobs:
         working-directory: packages/yukari_core
         run: |
           dart compile exe tool/native_version.dart -o "$RUNNER_TEMP/native-version"
-          "$RUNNER_TEMP/native-version" stamp linux x86_64 build/linux/x86_64/release/libeasytier_ffi.so
+          "$RUNNER_TEMP/native-version" stamp linux x86_64 build/linux/x86_64/release/libyukari_ffi.so
 
       - name: Stamp the Windows native library
         if: runner.os == 'Windows' && needs.changes.outputs.natives == 'true'
@@ -72,7 +72,7 @@ jobs:
         shell: pwsh
         run: |
           dart compile exe tool/native_version.dart -o "$env:RUNNER_TEMP/native-version.exe"
-          & "$env:RUNNER_TEMP/native-version.exe" stamp windows x64 build/windows/x64/release/easytier_ffi.dll
+          & "$env:RUNNER_TEMP/native-version.exe" stamp windows x64 build/windows/x64/release/yukari_ffi.dll
 
       - name: Generate localizations
         run: flutter gen-l10n
@@ -134,7 +134,7 @@ jobs:
               - '.github/workflows/ci.yml'
             natives:
               - 'packages/yukari_core/xmake.lua'
-              - 'packages/yukari_core/third_party/**'
+              - 'packages/yukari_core/native/**'
               - 'packages/yukari_core/hook/**'
               - 'packages/yukari_core/tool/native_version.dart'
               - '.github/actions/upload-native-asset/**'
@@ -161,32 +161,32 @@ jobs:
           - platform: windows
             arch: x64
             runner: windows-latest
-            library: easytier_ffi.dll
+            library: yukari_ffi.dll
             rust_targets: x86_64-pc-windows-msvc
 
           - platform: linux
             arch: x86_64
             runner: ubuntu-latest
-            library: libeasytier_ffi.so
+            library: libyukari_ffi.so
             rust_targets: x86_64-unknown-linux-gnu
 
           - platform: linux
             arch: arm64
             runner: ubuntu-26.04-arm
-            library: libeasytier_ffi.so
+            library: libyukari_ffi.so
             rust_targets: aarch64-unknown-linux-gnu
 
           - platform: android
             arch: arm64-v8a
             runner: ubuntu-latest
-            library: libeasytier_ffi.so
+            library: libyukari_ffi.so
             rust_targets: aarch64-linux-android
             ndk_version: r28c
 
           - platform: android
             arch: x86_64
             runner: ubuntu-latest
-            library: libeasytier_ffi.so
+            library: libyukari_ffi.so
             rust_targets: x86_64-linux-android
             ndk_version: r28c
 
@@ -284,58 +284,58 @@ jobs:
         run: |
           dart compile exe tool/native_version.dart -o "$RUNNER_TEMP/native-version"
           "$RUNNER_TEMP/native-version" manifest "$RUNNER_TEMP/natives.json" \
-            windows/x64=../../artifacts/windows-x64-easytier_ffi.dll/easytier_ffi.dll \
-            linux/x86_64=../../artifacts/linux-x86_64-libeasytier_ffi.so/libeasytier_ffi.so \
-            linux/arm64=../../artifacts/linux-arm64-libeasytier_ffi.so/libeasytier_ffi.so \
-            android/arm64-v8a=../../artifacts/android-arm64-v8a-libeasytier_ffi.so/libeasytier_ffi.so \
-            android/x86_64=../../artifacts/android-x86_64-libeasytier_ffi.so/libeasytier_ffi.so
+            windows/x64=../../artifacts/windows-x64-yukari_ffi.dll/yukari_ffi.dll \
+            linux/x86_64=../../artifacts/linux-x86_64-libyukari_ffi.so/libyukari_ffi.so \
+            linux/arm64=../../artifacts/linux-arm64-libyukari_ffi.so/libyukari_ffi.so \
+            android/arm64-v8a=../../artifacts/android-arm64-v8a-libyukari_ffi.so/libyukari_ffi.so \
+            android/x86_64=../../artifacts/android-x86_64-libyukari_ffi.so/libyukari_ffi.so
 
       - name: Upload Windows x64 library
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/windows-x64-easytier_ffi.dll/easytier_ffi.dll
-          asset_name: windows-x64-easytier_ffi.dll
+          file: artifacts/windows-x64-yukari_ffi.dll/yukari_ffi.dll
+          asset_name: windows-x64-yukari_ffi.dll
 
       - name: Upload Linux x86_64 library
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/linux-x86_64-libeasytier_ffi.so/libeasytier_ffi.so
-          asset_name: linux-x86_64-libeasytier_ffi.so
+          file: artifacts/linux-x86_64-libyukari_ffi.so/libyukari_ffi.so
+          asset_name: linux-x86_64-libyukari_ffi.so
 
       - name: Upload Linux arm64 library
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/linux-arm64-libeasytier_ffi.so/libeasytier_ffi.so
-          asset_name: linux-arm64-libeasytier_ffi.so
+          file: artifacts/linux-arm64-libyukari_ffi.so/libyukari_ffi.so
+          asset_name: linux-arm64-libyukari_ffi.so
 
       - name: Upload Android arm64-v8a library
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/android-arm64-v8a-libeasytier_ffi.so/libeasytier_ffi.so
-          asset_name: android-arm64-v8a-libeasytier_ffi.so
+          file: artifacts/android-arm64-v8a-libyukari_ffi.so/libyukari_ffi.so
+          asset_name: android-arm64-v8a-libyukari_ffi.so
 
       - name: Upload Android x86_64 library
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/android-x86_64-libeasytier_ffi.so/libeasytier_ffi.so
-          asset_name: android-x86_64-libeasytier_ffi.so
+          file: artifacts/android-x86_64-libyukari_ffi.so/libyukari_ffi.so
+          asset_name: android-x86_64-libyukari_ffi.so
 
       - name: Upload Windows Packet.dll
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/windows-x64-easytier_ffi.dll/Packet.dll
+          file: artifacts/windows-x64-yukari_ffi.dll/Packet.dll
           asset_name: Packet.dll
 
       - name: Upload Windows wintun.dll
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/windows-x64-easytier_ffi.dll/wintun.dll
+          file: artifacts/windows-x64-yukari_ffi.dll/wintun.dll
           asset_name: wintun.dll
 
       - name: Upload Windows WinDivert64.sys
         uses: ./.github/actions/upload-native-asset
         with:
-          file: artifacts/windows-x64-easytier_ffi.dll/WinDivert64.sys
+          file: artifacts/windows-x64-yukari_ffi.dll/WinDivert64.sys
           asset_name: WinDivert64.sys
 
       - name: Upload the native version manifest
@@ -372,14 +372,14 @@ jobs:
         if: needs.changes.outputs.natives == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: linux-x86_64-libeasytier_ffi.so
+          name: linux-x86_64-libyukari_ffi.so
           path: packages/yukari_core/build/linux/x86_64/release
 
       - name: Download the Linux arm64 library
         if: needs.changes.outputs.natives == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: linux-arm64-libeasytier_ffi.so
+          name: linux-arm64-libyukari_ffi.so
           path: packages/yukari_core/build/linux/arm64/release
 
       - name: Stamp the downloaded libraries
@@ -387,8 +387,8 @@ jobs:
         working-directory: packages/yukari_core
         run: |
           dart compile exe tool/native_version.dart -o "$RUNNER_TEMP/native-version"
-          "$RUNNER_TEMP/native-version" stamp linux x86_64 build/linux/x86_64/release/libeasytier_ffi.so
-          "$RUNNER_TEMP/native-version" stamp linux arm64 build/linux/arm64/release/libeasytier_ffi.so
+          "$RUNNER_TEMP/native-version" stamp linux x86_64 build/linux/x86_64/release/libyukari_ffi.so
+          "$RUNNER_TEMP/native-version" stamp linux arm64 build/linux/arm64/release/libyukari_ffi.so
 
       - name: Pack the service module
         run: tool/pack_service_module.sh

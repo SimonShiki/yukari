@@ -75,8 +75,10 @@ class AdvancedRoutingSection extends StatelessWidget {
           initialValue: network.portForwards.map(formatPortForward).join('\n'),
           validateLine: validatePortForward,
           onSaved: (lines) => controller.update(
-            (n) =>
-                n.portForwards = lines.map(parsePortForward).nonNulls.toList(),
+            (n) => n.portForwards = parsePortForwards(
+              lines,
+              previous: n.portForwards,
+            ),
           ),
         ),
       ],

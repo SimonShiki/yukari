@@ -64,13 +64,15 @@ void deleteNetworkInstances(List<String> names) {
 /// until one comes back with room to spare. Exported for tests.
 Map<String, String> readPairs(
   int Function(Pointer<native.KeyValuePair>, int) operation,
-  String operationName,
-) {
+  String operationName, {
+  void Function(Pointer<Char>) release = native.free_string,
+}) {
   const maxCapacity = 65536;
   for (var capacity = 16; capacity <= maxCapacity; capacity *= 2) {
     final pairs = calloc<native.KeyValuePair>(capacity);
+    var count = 0;
     try {
-      final count = operation(pairs, capacity);
+      count = operation(pairs, capacity);
       if (count < 0) {
         throw takeError(operationName, count);
       }
@@ -82,6 +84,10 @@ Map<String, String> readPairs(
               .toDartString(),
       };
     } finally {
+      for (var index = 0; index < count && index < capacity; index++) {
+        release(pairs[index].key);
+        release(pairs[index].value);
+      }
       calloc.free(pairs);
     }
   }

@@ -16,15 +16,15 @@ local android_api = "24"
 
 local build_targets = {
     windows = {
-        x64 = {triple = "x86_64-pc-windows-msvc", library = "easytier_ffi.dll"}
+        x64 = {triple = "x86_64-pc-windows-msvc", library = "yukari_ffi.dll"}
     },
     linux = {
-        x86_64 = {triple = "x86_64-unknown-linux-gnu", library = "libeasytier_ffi.so"},
-        arm64 = {triple = "aarch64-unknown-linux-gnu", library = "libeasytier_ffi.so"}
+        x86_64 = {triple = "x86_64-unknown-linux-gnu", library = "libyukari_ffi.so"},
+        arm64 = {triple = "aarch64-unknown-linux-gnu", library = "libyukari_ffi.so"}
     },
     android = {
-        ["arm64-v8a"] = {triple = "aarch64-linux-android", abi = "arm64-v8a", library = "libeasytier_ffi.so"},
-        x86_64 = {triple = "x86_64-linux-android", abi = "x86_64", library = "libeasytier_ffi.so"}
+        ["arm64-v8a"] = {triple = "aarch64-linux-android", abi = "arm64-v8a", library = "libyukari_ffi.so"},
+        x86_64 = {triple = "x86_64-linux-android", abi = "x86_64", library = "libyukari_ffi.so"}
     }
 }
 
@@ -66,8 +66,23 @@ package("protobuf-tools")
     end)
 package_end()
 
-package("easytier-ffi")
+local function native_sources()
+    local files = os.files("native/yukari_ffi/src/**.rs")
+    table.sort(files)
+    for _, name in ipairs({"Cargo.toml", "build.rs", "cbindgen.toml"}) do
+        table.insert(files, "native/yukari_ffi/" .. name)
+    end
+    table.insert(files, "xmake.lua")
+    local sources = {}
+    for _, file in ipairs(files) do
+        table.insert(sources, file .. hash.sha256(file))
+    end
+    return hash.strhash128(table.concat(sources))
+end
+
+package("yukari-ffi")
     set_kind("library")
+    add_configs("sources", {type = "string", default = native_sources()})
     add_configs("cargo_profile", {
         default = is_plat("android") and is_arch("arm64-v8a") and "mini" or "release",
         type = "string"
@@ -75,7 +90,7 @@ package("easytier-ffi")
     set_homepage("https://github.com/EasyTier/EasyTier")
     set_license("LGPL-3.0")
     add_urls("https://github.com/EasyTier/EasyTier.git", {submodules = false})
-    add_versions(easytier_version, "45a6b6f1769f95590a396f4962e58d654b6e0380")
+    add_versions(easytier_version, "92523c8597e3f85f2c4e09a579b6ee6218975e3c")
     add_deps("protobuf-tools 35.1", {host = true, private = true})
 
     if is_plat("windows") then
@@ -192,8 +207,23 @@ package("easytier-ffi")
             table.join2(cargo_args, {"ndk", "--target", config.abi, "--platform", android_api})
         end
 
+        local member = "easytier-contrib/yukari-ffi"
+        local root = path.join(os.projectdir(), "native", "yukari_ffi")
+        os.mkdir(member)
+        os.tryrm(path.join(member, "src"))
+        for _, name in ipairs({"Cargo.toml", "build.rs", "cbindgen.toml", "src"}) do
+            os.cp(path.join(root, name), member)
+        end
+        local manifest = io.readfile("Cargo.toml")
+        if not manifest:find('"' .. member .. '"', 1, true) then
+            local updated, count = manifest:gsub("(\nmembers%s*=%s*%[)", '%1\n    "' .. member .. '",', 1)
+            assert(count == 1, "EasyTier workspace members not found")
+            io.writefile("Cargo.toml", updated)
+        end
         local profile = package:config("cargo_profile")
-        table.join2(cargo_args, {"build", "--locked", "--profile", profile, "--lib", "--package", "easytier-ffi"})
+        envs.CARGO_PROFILE_RELEASE_PANIC = "unwind"
+        envs.CARGO_PROFILE_MINI_PANIC = "unwind"
+        table.join2(cargo_args, {"build", "--profile", profile, "--lib", "--package", "yukari-ffi"})
         if not package:is_plat("android") then
             table.join2(cargo_args, {"--target", config.triple})
         end
@@ -210,13 +240,13 @@ package("easytier-ffi")
     end)
 package_end()
 
-add_requires("easytier-ffi " .. easytier_version, {system = false})
+add_requires("yukari-ffi " .. easytier_version, {system = false})
 
-target("easytier_ffi")
+target("yukari_ffi")
     set_kind("shared")
-    add_packages("easytier-ffi")
+    add_packages("yukari-ffi")
     on_build(function (target)
-        local package = assert(target:pkg("easytier-ffi"))
+        local package = assert(target:pkg("yukari-ffi"))
         local source_dir = is_plat("windows") and "bin" or "lib"
         os.mkdir(path.directory(target:targetfile()))
         os.cp(path.join(package:installdir(), source_dir, path.filename(target:targetfile())), target:targetfile())

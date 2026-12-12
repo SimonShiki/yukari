@@ -64,7 +64,8 @@ Future<void> writeNativeVersionManifest(
       'usage: manifest <output.json> <platform>/<arch>=<library>...',
     );
   }
-  final xmakeLua = await _readXmakeLua(packageRoot);
+  final sources = await nativeSources(packageRoot);
+  final xmakeLua = sources['xmake.lua']!;
   final easytier = easyTierRevision(xmakeLua);
   final assets = <String, NativeVersion>{};
   for (final target in targets) {
@@ -86,7 +87,7 @@ Future<void> writeNativeVersionManifest(
       fingerprint: nativeFingerprint(
         platform: platform,
         arch: arch,
-        xmakeLua: xmakeLua,
+        sources: sources,
       ),
       easytier: easytier,
       platform: platform,
@@ -112,14 +113,15 @@ Future<void> stampNativeLibrary(Uri packageRoot, List<String> arguments) async {
   }
   final [platform, arch, path] = arguments;
   final library = File(path);
-  final xmakeLua = await _readXmakeLua(packageRoot);
+  final sources = await nativeSources(packageRoot);
+  final xmakeLua = sources['xmake.lua']!;
   _checkTarget(xmakeLua, platform, arch);
   final version = await nativeVersionOf(
     library: library,
     fingerprint: nativeFingerprint(
       platform: platform,
       arch: arch,
-      xmakeLua: xmakeLua,
+      sources: sources,
     ),
     easytier: easyTierRevision(xmakeLua),
     platform: platform,
@@ -150,6 +152,3 @@ void _checkTarget(String xmakeLua, String platform, String arch) {
     throw FormatException('xmake.lua does not build $platform/$arch');
   }
 }
-
-Future<String> _readXmakeLua(Uri packageRoot) =>
-    File.fromUri(packageRoot.resolve('xmake.lua')).readAsString();
