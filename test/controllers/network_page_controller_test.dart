@@ -1457,12 +1457,21 @@ void main() {
             .length,
         1,
       );
-      expect(messages, [
-        strings.controllerImportInvalid(
-          'second.toml',
-          strings.validationNetworkExists,
+      // Both files are read concurrently, so either may reach the queue first.
+      expect(messages, hasLength(1));
+      expect(
+        messages.single,
+        anyOf(
+          strings.controllerImportInvalid(
+            'first.toml',
+            strings.validationNetworkExists,
+          ),
+          strings.controllerImportInvalid(
+            'second.toml',
+            strings.validationNetworkExists,
+          ),
         ),
-      ]);
+      );
     });
 
     test('importFromFile reports oversized picked file with details', () async {
