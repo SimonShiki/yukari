@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:json_rpc_2/json_rpc_2.dart';
 import 'package:signals/signals.dart';
 
@@ -60,8 +62,27 @@ class ServiceBackend extends NetworkBackend {
   }
 
   @override
-  Future<Map<String, String>> collectInfos() async =>
-      (await _request('collect') as Map<String, Object?>).cast();
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
+    final raw = await _request('collect');
+    if (raw is! Map<String, Object?>) {
+      throw const FormatException('collect did not return a JSON object');
+    }
+    return <String, Map<String, Object?>>{
+      for (final MapEntry(:key, :value) in raw.entries)
+        key: switch (value) {
+          final Map<String, Object?> info => info,
+          final String encoded => switch (jsonDecode(encoded)) {
+            final Map<String, Object?> info => info,
+            _ => throw FormatException(
+              'collect entry "$key" did not decode to a JSON object',
+            ),
+          },
+          _ => throw FormatException(
+            'collect entry "$key" is not a JSON object',
+          ),
+        },
+    };
+  }
 
   @override
   Future<void> start(String id, Network network) =>

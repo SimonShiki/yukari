@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:yukari_core/backend/ipc/ipc_client.dart';
 import 'package:yukari_core/backend/ipc/ipc_endpoint.dart';
+import 'package:yukari_core/backend/ipc/ipc_server.dart';
 import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/backend/service_version.dart';
 import 'package:yukari_core/daemon/service_daemon.dart';
@@ -481,6 +482,26 @@ void main() {
       () => ServiceDaemon(store: store, backend: runtime),
       throwsA(isA<AssertionError>()),
     );
+  });
+
+  test('collectInfos accepts v13 JSON strings and rejects malformed entries', () async {
+    Future<void> serve(Object? Function() reply, {required bool valid}) async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = IpcServer(socket, methods: {'collect': (_) => reply()});
+      addTearDown(server.close);
+      final endpoint = IpcEndpoint(socket.address, socket.port);
+      final client = ServiceBackend(() async => endpoint);
+      addTearDown(client.dispose);
+      if (valid) {
+        final infos = await client.collectInfos();
+        expect(infos['n1'], {'running': true});
+      } else {
+        await expectLater(client.collectInfos(), throwsFormatException);
+      }
+    }
+
+    await serve(() => {'n1': '{"running":true}'}, valid: true);
+    await serve(() => {'n1': 123}, valid: false);
   });
 }
 

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:json_rpc_2/json_rpc_2.dart' show Parameters, RpcException;
@@ -277,8 +276,7 @@ final class ServiceDaemon {
     try {
       final info = (await backend.collectInfos())[id];
       if (info == null) return null;
-      final json = jsonDecode(info) as Map<String, Object?>;
-      final myNodeInfo = json['my_node_info'] as Map<String, Object?>?;
+      final myNodeInfo = info['my_node_info'] as Map<String, Object?>?;
       if (myNodeInfo == null) return null;
       return Peer.ipv4FromInet(myNodeInfo['virtual_ipv4']) ??
           Peer.ipv6FromInet(myNodeInfo['virtual_ipv6']);

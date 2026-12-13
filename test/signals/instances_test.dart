@@ -102,7 +102,7 @@ void main() {
   });
 
   test('a refresh updates the dashboard and the list together', () async {
-    var running = <String, Object?>{'n1': _info};
+    var running = <String, Map<String, Object?>>{'n1': _info};
     final backend = FakeBackend(collected: () => running);
     final home = HomeController(
       backend: backend,
@@ -159,7 +159,7 @@ class _GatedBackend extends FakeBackend {
   final Completer<void> gate;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     await gate.future;
     return super.collectInfos();
   }

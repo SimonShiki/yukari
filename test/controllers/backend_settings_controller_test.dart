@@ -345,7 +345,7 @@ class _UnreachableBackend extends FakeBackend {
   }
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     throw const ServiceUnavailableException('gone');
   }
 }

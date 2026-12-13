@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:signals/signals.dart';
 
 import '../models/models.dart';
@@ -21,7 +19,7 @@ abstract class NetworkBackend {
   Future<void> retry() async {}
 
   /// Raw EasyTier information of the running instances, keyed by network id.
-  Future<Map<String, String>> collectInfos();
+  Future<Map<String, Map<String, Object?>>> collectInfos();
 
   /// Starts the saved network [id], completing once the instance is up.
   ///
@@ -59,12 +57,9 @@ abstract class NetworkBackend {
 /// Matches EasyTier [infos], keyed by network id, to saved [networks].
 Map<String, Instance> hydrateInstances(
   Map<String, Network> networks,
-  Map<String, String> infos,
+  Map<String, Map<String, Object?>> infos,
 ) => {
   for (final MapEntry(:key, :value) in networks.entries)
     if (infos[key] case final info?)
-      key: Instance.fromJsonAndNetwork(
-        jsonDecode(info) as Map<String, Object?>,
-        value,
-      ),
+      key: Instance.fromJsonAndNetwork(info, value),
 };

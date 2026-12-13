@@ -37,7 +37,6 @@ class AndroidBackend extends FfiBackend {
 
   /// Active TUN-enabled members keyed by network id.
   final _tunMembers = <String, AndroidVpnMember>{};
-  final _lastAssignedInfo = <String, String>{};
   AndroidVpnConfig? _activeVpnConfig;
   int? _activeFd;
   bool _needsVpnRebuild = false;
@@ -123,7 +122,6 @@ class AndroidBackend extends FfiBackend {
 
       for (final id in ids) {
         _tunMembers.remove(id);
-        _lastAssignedInfo.remove(id);
       }
       if (_tunMembers.isEmpty) {
         await _vpn.stop();
@@ -155,7 +153,7 @@ class AndroidBackend extends FfiBackend {
   });
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     while (_revoking != null) {
       try {
         await _revoking;
@@ -169,7 +167,8 @@ class AndroidBackend extends FfiBackend {
   }
 
   /// Collects raw instance info from FFI. Overridable for tests.
-  Future<Map<String, String>> readNetworkInfos() => super.collectInfos();
+  Future<Map<String, Map<String, Object?>>> readNetworkInfos() =>
+      super.collectInfos();
 
   /// Stops TUN instances and clears VPN state after Android revokes the VPN.
   Future<void> handleVpnRevoked() {
@@ -177,7 +176,6 @@ class AndroidBackend extends FfiBackend {
     op = _runVpnOp(() async {
       final ids = _tunMembers.keys.toList();
       _tunMembers.clear();
-      _lastAssignedInfo.clear();
       _clearVpnState();
       if (ids.isEmpty) return;
       onRevoked?.call(ids);
@@ -209,7 +207,6 @@ class AndroidBackend extends FfiBackend {
         }
         await _stopVpnQuietly();
         _tunMembers.clear();
-        _lastAssignedInfo.clear();
         _clearVpnState();
       }
     });

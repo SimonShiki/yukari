@@ -79,15 +79,14 @@ final class Peer {
     }
 
     final peer = json['peer'] as Map<String, Object?>?;
-    final connections =
-        (peer?['conns'] as List<Object?>?)?.cast<Map<String, Object?>>() ??
-        const [];
-    final connection = connections.firstOrNull ?? const <String, Object?>{};
-    final stats = connection['stats'] as Map<String, Object?>?;
+    final connections = peer?['conns'] as List<Object?>? ?? const [];
+    Map<String, Object?> connection = const {};
     var fecActive = false;
     var fecRecovered = 0;
     final protocols = <NodeProtocol>{};
     for (final conn in connections) {
+      if (conn is! Map<String, Object?>) continue;
+      if (connection.isEmpty) connection = conn;
       if (conn['fec'] case final Map<String, Object?> fec) {
         if (fec['active'] == true) fecActive = true;
         fecRecovered += _int(fec['recovered']);
@@ -98,6 +97,7 @@ final class Peer {
         }
       }
     }
+    final stats = connection['stats'] as Map<String, Object?>?;
 
     return Peer(
       id: '${route['peer_id']}',

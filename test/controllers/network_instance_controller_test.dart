@@ -201,7 +201,7 @@ class _GatedBackend extends FakeBackend {
   final gate = Completer<void>();
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     await gate.future;
     return super.collectInfos();
   }
@@ -257,7 +257,7 @@ class _FlakyBackend extends FakeBackend {
   bool fail = false;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     if (fail) throw Exception('lost');
     return super.collectInfos();
   }

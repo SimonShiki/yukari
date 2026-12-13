@@ -12,7 +12,12 @@ Future<void> main() async {
     ),
     visitors: [
       Visitor(
-        func: (node) => node.isIncluded = true,
+        func: (node) {
+          node.isIncluded = true;
+          if (node.originalName == 'yukari_buf_free') {
+            node.isLeaf = true;
+          }
+        },
         struct: (node) => node.isIncluded = true,
         macroConstant: (node) => node.isIncluded = true,
         typealias: (node) => node.isIncluded = TypealiasInclude.always,

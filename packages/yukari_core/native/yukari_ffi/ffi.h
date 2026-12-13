@@ -7,38 +7,68 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-typedef struct KeyValuePair {
-  const char *key;
-  const char *value;
-} KeyValuePair;
+#define YUKARI_OK 0
+
+#define YUKARI_ERR_INVALID_ARG 1
+
+#define YUKARI_ERR_CONFIG 2
+
+#define YUKARI_ERR_NOT_FOUND 3
+
+#define YUKARI_ERR_AMBIGUOUS 4
+
+#define YUKARI_ERR_RUNTIME 5
+
+#define YUKARI_ERR_PANIC 6
+
+typedef int32_t YukariStatus;
+
+/**
+ * Borrowed UTF-8/byte slice passed from the caller for the duration of a call.
+ */
+typedef struct YukariStr {
+  const uint8_t *ptr;
+  size_t len;
+} YukariStr;
+
+/**
+ * Owned byte buffer allocated by `yukari_ffi` and released via `yukari_buf_free`.
+ */
+typedef struct YukariBuf {
+  const uint8_t *ptr;
+  size_t len;
+} YukariBuf;
+
+/**
+ * Unified return value for every FFI operation.
+ */
+typedef struct YukariResult {
+  YukariStatus status;
+  struct YukariBuf data;
+} YukariResult;
 
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
 
-int parse_config(const char *cfg_str);
+struct YukariResult yukari_parse_config(struct YukariStr cfg);
 
-int run_network_instance(const char *cfg_str);
+struct YukariResult yukari_start_instance(struct YukariStr cfg);
 
-int retain_network_instance(const char *const *inst_names, size_t length);
+struct YukariResult yukari_stop_instances(const struct YukariStr *names, size_t len);
 
-int delete_network_instance(const char *const *inst_names, size_t length);
+struct YukariResult yukari_stop_all_instances(void);
 
-int list_instance(struct KeyValuePair *infos, size_t max_length);
+struct YukariResult yukari_collect_infos(void);
 
-int collect_network_infos(struct KeyValuePair *infos, size_t max_length);
+struct YukariResult yukari_set_tun_fd(struct YukariStr inst_name, int32_t fd);
 
-int set_tun_fd(const char *inst_name, int fd);
+struct YukariResult yukari_call_json_rpc(struct YukariStr service_name,
+                                         struct YukariStr method_name,
+                                         struct YukariStr domain_name,
+                                         struct YukariStr payload_json);
 
-int call_json_rpc(const char *service_name,
-                  const char *method_name,
-                  const char *domain_name,
-                  const char *payload_json,
-                  const char **out_response_json);
-
-void get_error_msg(const char **out);
-
-void free_string(const char *s);
+void yukari_buf_free(struct YukariBuf buf);
 
 #ifdef __cplusplus
 }  // extern "C"

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -28,18 +27,16 @@ import '../system/instance_info.dart';
 class _HomeBackend extends FakeBackend {
   _HomeBackend({this.infos = const {}, this.gate});
 
-  Map<String, Object?> infos;
+  Map<String, Map<String, Object?>> infos;
 
   /// While set, [collectInfos] waits for it, holding the pre-refresh state.
   Completer<void>? gate;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     final pending = gate;
     if (pending != null) await pending.future;
-    return {
-      for (final entry in infos.entries) entry.key: jsonEncode(entry.value),
-    };
+    return infos;
   }
 }
 

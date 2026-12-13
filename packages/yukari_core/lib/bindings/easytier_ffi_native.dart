@@ -1,118 +1,197 @@
+import 'dart:convert';
 import 'dart:ffi';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
 
-EasyTierFfiException takeError(String operation, int code) {
-  return using((arena) {
-    final output = arena<Pointer<Char>>();
-    native.get_error_msg(output);
-    final pointer = output.value;
-    final message = pointer == nullptr
-        ? 'EasyTier did not return an error message'
-        : pointer.cast<Utf8>().toDartString();
-    if (pointer != nullptr) {
-      native.free_string(pointer);
-    }
-    return EasyTierFfiException(operation, message, code);
-  });
+final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
+final _jsonUtf8Encoder = JsonUtf8Encoder();
+final _emptyBytes = Uint8List(0).asUnmodifiableView();
+
+native.YukariStr _bytesSlice(
+  Arena arena,
+  List<int> bytes, {
+  bool nonNullWhenEmpty = false,
+}) {
+  final str = arena<native.YukariStr>();
+  if (bytes.isEmpty) {
+    str.ref
+      ..ptr = nonNullWhenEmpty ? arena<Uint8>(1) : nullptr
+      ..len = 0;
+    return str.ref;
+  }
+  final nativeBytes = arena<Uint8>(bytes.length);
+  nativeBytes.asTypedList(bytes.length).setAll(0, bytes);
+  str.ref
+    ..ptr = nativeBytes
+    ..len = bytes.length;
+  return str.ref;
 }
 
-void parseConfig(String config) {
-  final result = using((arena) {
-    final pointer = config.toNativeUtf8(allocator: arena);
-    return native.parse_config(pointer.cast());
-  });
-  if (result != 0) {
-    throw takeError('parse_config', result);
+native.YukariStr _utf8Slice(Arena arena, String value) =>
+    _bytesSlice(arena, utf8.encode(value));
+
+native.YukariStr _optionalUtf8Slice(Arena arena, String? value) {
+  if (value == null) {
+    final str = arena<native.YukariStr>();
+    str.ref
+      ..ptr = nullptr
+      ..len = 0;
+    return str.ref;
   }
+  return _bytesSlice(arena, utf8.encode(value), nonNullWhenEmpty: true);
+}
+
+/// Consumes a [native.YukariResult], decoding its immutable payload view or
+/// throwing [EasyTierFfiException] on failure, and always releasing [result.data].
+///
+/// Exported for tests.
+T consumeNativeResult<T>(
+  native.YukariResult result,
+  String operation,
+  T Function(Uint8List bytes) decode, {
+  void Function(native.YukariBuf) release = native.yukari_buf_free,
+}) {
+  final buf = result.data;
+  try {
+    if (buf.len > 0 && buf.ptr == nullptr) {
+      throw StateError('$operation returned a null buffer with length ${buf.len}');
+    }
+    final bytes = buf.len == 0
+        ? _emptyBytes
+        : buf.ptr.asTypedList(buf.len).asUnmodifiableView();
+    if (result.status != native.YUKARI_OK) {
+      final message = bytes.isEmpty
+          ? 'EasyTier did not return an error message'
+          : utf8.decode(bytes, allowMalformed: true);
+      throw EasyTierFfiException(operation, message, result.status);
+    }
+    return decode(bytes);
+  } finally {
+    release(buf);
+  }
+}
+
+void _consumeEmpty(native.YukariResult result, String operation) =>
+    consumeNativeResult<void>(result, operation, (_) {});
+
+/// Validates an EasyTier TOML [config] without starting an instance.
+void parseConfig(String config) {
+  using((arena) {
+    final result = native.yukari_parse_config(_utf8Slice(arena, config));
+    _consumeEmpty(result, 'yukari_parse_config');
+  });
 }
 
 /// Starts an instance from the TOML [config] in the background.
 void runNetworkInstance(String config) {
   using((arena) {
-    final result = native.run_network_instance(
-      config.toNativeUtf8(allocator: arena).cast(),
-    );
-    if (result != 0) {
-      throw takeError('run_network_instance', result);
-    }
+    final result = native.yukari_start_instance(_utf8Slice(arena, config));
+    _consumeEmpty(result, 'yukari_start_instance');
   });
 }
 
 /// Stops the instances named [names].
 void deleteNetworkInstances(List<String> names) {
   if (names.isEmpty) return;
-  final result = using((arena) {
-    final pointers = arena<Pointer<Char>>(names.length);
-    for (var index = 0; index < names.length; index++) {
-      pointers[index] = names[index].toNativeUtf8(allocator: arena).cast();
+  using((arena) {
+    final encoded = <Uint8List>[
+      for (final name in names) utf8.encode(name),
+    ];
+    var totalLength = 0;
+    for (final bytes in encoded) {
+      totalLength += bytes.length;
     }
-    return native.delete_network_instance(pointers, names.length);
+
+    final buffer = totalLength == 0 ? nullptr : arena<Uint8>(totalLength);
+    final bufferView = totalLength == 0
+        ? null
+        : buffer.asTypedList(totalLength);
+    final slices = arena<native.YukariStr>(names.length);
+
+    var offset = 0;
+    for (var i = 0; i < encoded.length; i++) {
+      final bytes = encoded[i];
+      if (bytes.isEmpty) {
+        slices[i]
+          ..ptr = nullptr
+          ..len = 0;
+      } else {
+        bufferView!.setAll(offset, bytes);
+        slices[i]
+          ..ptr = buffer + offset
+          ..len = bytes.length;
+        offset += bytes.length;
+      }
+    }
+
+    final result = native.yukari_stop_instances(slices, names.length);
+    _consumeEmpty(result, 'yukari_stop_instances');
   });
-  if (result != 0) {
-    throw takeError('delete_network_instance', result);
-  }
 }
 
-/// Every pair a list-style [operation] reports.
-///
-/// The native side clamps its answer to the capacity it is given, so a full
-/// buffer may have left pairs out: the call is repeated with twice the room
-/// until one comes back with room to spare. Exported for tests.
-Map<String, String> readPairs(
-  int Function(Pointer<native.KeyValuePair>, int) operation,
-  String operationName, {
-  void Function(Pointer<Char>) release = native.free_string,
-}) {
-  const maxCapacity = 65536;
-  for (var capacity = 16; capacity <= maxCapacity; capacity *= 2) {
-    final pairs = calloc<native.KeyValuePair>(capacity);
-    var count = 0;
-    try {
-      count = operation(pairs, capacity);
-      if (count < 0) {
-        throw takeError(operationName, count);
-      }
-      if (count >= capacity) continue;
-      return {
-        for (var index = 0; index < count; index++)
-          pairs[index].key.cast<Utf8>().toDartString(): pairs[index].value
-              .cast<Utf8>()
-              .toDartString(),
-      };
-    } finally {
-      for (var index = 0; index < count && index < capacity; index++) {
-        release(pairs[index].key);
-        release(pairs[index].value);
-      }
-      calloc.free(pairs);
+/// Stops all owned running instances.
+void stopAllNetworkInstances() {
+  final result = native.yukari_stop_all_instances();
+  _consumeEmpty(result, 'yukari_stop_all_instances');
+}
+
+/// Running instances' information as decoded JSON objects, keyed by instance name.
+Map<String, Map<String, Object?>> collectNetworkInfos() {
+  final result = native.yukari_collect_infos();
+  return consumeNativeResult(result, 'yukari_collect_infos', (bytes) {
+    if (bytes.isEmpty) return const <String, Map<String, Object?>>{};
+    final decoded = _utf8JsonDecoder.convert(bytes);
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException(
+        'yukari_collect_infos did not return a JSON object',
+      );
     }
-  }
-  throw StateError(
-    'The number of pairs exceeded the maximum capacity of $maxCapacity',
-  );
+    return <String, Map<String, Object?>>{
+      for (final MapEntry(:key, :value) in decoded.entries)
+        key: switch (value) {
+          final Map<String, Object?> info => info,
+          _ => throw FormatException(
+            'yukari_collect_infos entry "$key" is not a JSON object',
+          ),
+        },
+    };
+  });
 }
-
-/// Running instances' ids, keyed by instance name.
-Map<String, String> listInstances() =>
-    readPairs(native.list_instance, 'list_instance');
-
-/// Running instances' information as JSON, keyed by instance name.
-Map<String, String> collectNetworkInfos() =>
-    readPairs(native.collect_network_infos, 'collect_network_infos');
 
 /// Sets the TUN file descriptor of an Android network instance.
 ///
 /// Call it after the instance has started.
 void setTunFd(String instanceName, int fd) {
   using((arena) {
-    final namePointer = instanceName.toNativeUtf8(allocator: arena);
-    final result = native.set_tun_fd(namePointer.cast(), fd);
-    if (result != 0) {
-      throw takeError('set_tun_fd', result);
-    }
+    final result = native.yukari_set_tun_fd(
+      _utf8Slice(arena, instanceName),
+      fd,
+    );
+    _consumeEmpty(result, 'yukari_set_tun_fd');
+  });
+}
+
+/// Calls an EasyTier management JSON-RPC method and returns the decoded response.
+Object? callJsonRpc({
+  required String serviceName,
+  required String methodName,
+  String? domainName,
+  Object? payload = const <String, Object?>{},
+}) {
+  return using((arena) {
+    final result = native.yukari_call_json_rpc(
+      _utf8Slice(arena, serviceName),
+      _utf8Slice(arena, methodName),
+      _optionalUtf8Slice(arena, domainName),
+      _bytesSlice(arena, _jsonUtf8Encoder.convert(payload)),
+    );
+    return consumeNativeResult(result, 'yukari_call_json_rpc', (bytes) {
+      if (bytes.isEmpty) return null;
+      return _utf8JsonDecoder.convert(bytes);
+    });
   });
 }

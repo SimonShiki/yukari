@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -503,13 +501,13 @@ class _TestBackend extends FakeBackend {
   final int peerCount;
 
   @override
-  Future<Map<String, String>> collectInfos() async => {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async => {
     for (final id in started.keys)
-      id: jsonEncode({
+      id: {
         ...instanceInfo(
           peers: [for (var i = 0; i < peerCount; i++) instancePeer()],
         ),
         'running': true,
-      }),
+      },
   };
 }

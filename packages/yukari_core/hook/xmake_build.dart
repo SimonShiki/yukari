@@ -24,6 +24,7 @@ Future<Uri> buildLibraryWithXmake({
 
   final configureArgs = <String>[
     'f',
+    '-c',
     '-p',
     platform,
     '-a',

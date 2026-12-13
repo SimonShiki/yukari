@@ -17,9 +17,7 @@ macos-ne = ["easytier/macos-ne"]
 easytier = { workspace = true, default-features = true, features = ["tracing-log"] }
 easytier-core = { workspace = true, default-features = true }
 
-once_cell.workspace = true
 tokio = { workspace = true, default-features = true, features = ["rt-multi-thread"] }
-
 serde_json.workspace = true
 uuid.workspace = true
 

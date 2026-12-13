@@ -7,69 +7,91 @@ library;
 
 import 'dart:ffi' as ffi;
 
-@ffi.Native<
-  ffi.Int Function(
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Char>,
-    ffi.Pointer<ffi.Pointer<ffi.Char>>,
-  )
->()
-external int call_json_rpc(
-  ffi.Pointer<ffi.Char> service_name,
-  ffi.Pointer<ffi.Char> method_name,
-  ffi.Pointer<ffi.Char> domain_name,
-  ffi.Pointer<ffi.Char> payload_json,
-  ffi.Pointer<ffi.Pointer<ffi.Char>> out_response_json,
+@ffi.Native<ffi.Void Function(YukariBuf)>(isLeaf: true)
+external void yukari_buf_free(YukariBuf buf);
+
+@ffi.Native<YukariResult Function(YukariStr, YukariStr, YukariStr, YukariStr)>()
+external YukariResult yukari_call_json_rpc(
+  YukariStr service_name,
+  YukariStr method_name,
+  YukariStr domain_name,
+  YukariStr payload_json,
 );
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<KeyValuePair>, ffi.Size)>()
-external int collect_network_infos(
-  ffi.Pointer<KeyValuePair> infos,
-  int max_length,
+@ffi.Native<YukariResult Function()>()
+external YukariResult yukari_collect_infos();
+
+@ffi.Native<YukariResult Function(YukariStr)>()
+external YukariResult yukari_parse_config(YukariStr cfg);
+
+@ffi.Native<YukariResult Function(YukariStr, ffi.Int32)>()
+external YukariResult yukari_set_tun_fd(YukariStr inst_name, int fd);
+
+@ffi.Native<YukariResult Function(YukariStr)>()
+external YukariResult yukari_start_instance(YukariStr cfg);
+
+@ffi.Native<YukariResult Function()>()
+external YukariResult yukari_stop_all_instances();
+
+@ffi.Native<YukariResult Function(ffi.Pointer<YukariStr>, ffi.Size)>()
+external YukariResult yukari_stop_instances(
+  ffi.Pointer<YukariStr> names,
+  int len,
 );
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<ffi.Pointer<ffi.Char>>, ffi.Size)>()
-external int delete_network_instance(
-  ffi.Pointer<ffi.Pointer<ffi.Char>> inst_names,
-  int length,
-);
+const int YUKARI_ERR_AMBIGUOUS = 4;
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Char>)>()
-external void free_string(ffi.Pointer<ffi.Char> s);
+const int YUKARI_ERR_CONFIG = 2;
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
-external void get_error_msg(ffi.Pointer<ffi.Pointer<ffi.Char>> out);
+const int YUKARI_ERR_INVALID_ARG = 1;
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<KeyValuePair>, ffi.Size)>()
-external int list_instance(ffi.Pointer<KeyValuePair> infos, int max_length);
+const int YUKARI_ERR_NOT_FOUND = 3;
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<ffi.Char>)>()
-external int parse_config(ffi.Pointer<ffi.Char> cfg_str);
+const int YUKARI_ERR_PANIC = 6;
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<ffi.Pointer<ffi.Char>>, ffi.Size)>()
-external int retain_network_instance(
-  ffi.Pointer<ffi.Pointer<ffi.Char>> inst_names,
-  int length,
-);
+const int YUKARI_ERR_RUNTIME = 5;
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<ffi.Char>)>()
-external int run_network_instance(ffi.Pointer<ffi.Char> cfg_str);
+const int YUKARI_OK = 0;
 
-@ffi.Native<ffi.Int Function(ffi.Pointer<ffi.Char>, ffi.Int)>()
-external int set_tun_fd(ffi.Pointer<ffi.Char> inst_name, int fd);
+/// Owned byte buffer allocated by `yukari_ffi` and released via `yukari_buf_free`.
+final class YukariBuf extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint8> ptr;
 
-final class KeyValuePair extends ffi.Struct {
-  external ffi.Pointer<ffi.Char> key;
+  @ffi.Size()
+  external int len;
 
-  external ffi.Pointer<ffi.Char> value;
-
-  static ffi.Pointer<KeyValuePair> $allocate(
+  static ffi.Pointer<YukariBuf> $allocate(
     ffi.Allocator $allocator, {
-    required ffi.Pointer<ffi.Char> key,
-    required ffi.Pointer<ffi.Char> value,
-  }) => $allocator<KeyValuePair>()
-    ..ref.key = key
-    ..ref.value = value;
+    required ffi.Pointer<ffi.Uint8> ptr,
+    required int len,
+  }) => $allocator<YukariBuf>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+/// Unified return value for every FFI operation.
+final class YukariResult extends ffi.Struct {
+  @YukariStatus()
+  external int status;
+
+  external YukariBuf data;
+}
+
+typedef YukariStatus = ffi.Int32;
+typedef DartYukariStatus = int;
+
+/// Borrowed UTF-8/byte slice passed from the caller for the duration of a call.
+final class YukariStr extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint8> ptr;
+
+  @ffi.Size()
+  external int len;
+
+  static ffi.Pointer<YukariStr> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Uint8> ptr,
+    required int len,
+  }) => $allocator<YukariStr>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
 }

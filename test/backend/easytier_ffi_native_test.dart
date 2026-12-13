@@ -1,0 +1,209 @@
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yukari_core/bindings/easytier_ffi_exception.dart';
+import 'package:yukari_core/bindings/easytier_ffi_native.dart';
+import 'package:yukari_core/bindings/generated/easytier.g.dart' as native;
+
+native.YukariResult _makeResult(
+  Arena arena, {
+  required int status,
+  required Uint8List bytes,
+}) {
+  final result = arena<native.YukariResult>();
+  if (bytes.isEmpty) {
+    result.ref
+      ..status = status
+      ..data.ptr = nullptr
+      ..data.len = 0;
+  } else {
+    final ptr = arena<Uint8>(bytes.length);
+    ptr.asTypedList(bytes.length).setAll(0, bytes);
+    result.ref
+      ..status = status
+      ..data.ptr = ptr
+      ..data.len = bytes.length;
+  }
+  return result.ref;
+}
+
+void main() {
+  group('consumeNativeResult', () {
+    test('decodes empty OK buffer and calls release', () {
+      var freed = 0;
+      using((arena) {
+        final result = _makeResult(
+          arena,
+          status: native.YUKARI_OK,
+          bytes: Uint8List(0),
+        );
+        final value = consumeNativeResult<String>(
+          result,
+          'op',
+          (bytes) => bytes.isEmpty ? 'empty' : 'non-empty',
+          release: (_) => freed++,
+        );
+        expect(value, 'empty');
+      });
+      expect(freed, 1);
+    });
+
+    test('passes an unmodifiable zero-copy view and frees on success', () {
+      var freed = 0;
+      using((arena) {
+        final payload = utf8.encode('{"ok":true}');
+        final result = _makeResult(
+          arena,
+          status: native.YUKARI_OK,
+          bytes: payload,
+        );
+        final decoded = consumeNativeResult<Object?>(
+          result,
+          'op',
+          (bytes) {
+            expect(() => bytes[0] = 0, throwsUnsupportedError);
+            return jsonDecode(utf8.decode(bytes));
+          },
+          release: (_) => freed++,
+        );
+        expect(decoded, {'ok': true});
+      });
+      expect(freed, 1);
+    });
+
+    test('throws EasyTierFfiException with status code and frees buffer', () {
+      var freed = 0;
+      using((arena) {
+        final result = _makeResult(
+          arena,
+          status: native.YUKARI_ERR_CONFIG,
+          bytes: utf8.encode('bad toml'),
+        );
+        expect(
+          () => consumeNativeResult<void>(
+            result,
+            'yukari_parse_config',
+            (_) {},
+            release: (_) => freed++,
+          ),
+          throwsA(
+            isA<EasyTierFfiException>()
+                .having((e) => e.operation, 'operation', 'yukari_parse_config')
+                .having((e) => e.code, 'code', native.YUKARI_ERR_CONFIG)
+                .having((e) => e.message, 'message', 'bad toml'),
+          ),
+        );
+      });
+      expect(freed, 1);
+    });
+
+    test('frees buffer when decode throws', () {
+      var freed = 0;
+      using((arena) {
+        final result = _makeResult(
+          arena,
+          status: native.YUKARI_OK,
+          bytes: utf8.encode('payload'),
+        );
+        expect(
+          () => consumeNativeResult<void>(
+            result,
+            'op',
+            (_) => throw const FormatException('bad'),
+            release: (_) => freed++,
+          ),
+          throwsFormatException,
+        );
+      });
+      expect(freed, 1);
+    });
+
+    test('fails closed on null pointer with non-zero length', () {
+      var freed = 0;
+      using((arena) {
+        final result = arena<native.YukariResult>();
+        result.ref
+          ..status = native.YUKARI_OK
+          ..data.ptr = nullptr
+          ..data.len = 12;
+        expect(
+          () => consumeNativeResult<void>(
+            result.ref,
+            'op',
+            (_) {},
+            release: (_) => freed++,
+          ),
+          throwsStateError,
+        );
+      });
+      expect(freed, 1);
+    });
+  });
+
+  group('yukari_ffi native calls', () {
+    test('parseConfig validates TOML and reports YUKARI_ERR_CONFIG', () {
+      expect(() => parseConfig('instance_name = "ok"\n'), returnsNormally);
+      expect(
+        () => parseConfig('invalid = ['),
+        throwsA(
+          isA<EasyTierFfiException>().having(
+            (e) => e.code,
+            'code',
+            native.YUKARI_ERR_CONFIG,
+          ),
+        ),
+      );
+    });
+
+    test('callJsonRpc returns logger config and rejects unexposed services', () {
+      final response = callJsonRpc(
+        serviceName: 'api.logger.LoggerRpcService',
+        methodName: 'get_logger_config',
+      );
+      expect(response, isA<Map<String, Object?>>());
+      expect((response as Map<String, Object?>).containsKey('level'), isTrue);
+
+      expect(
+        () => callJsonRpc(
+          serviceName: 'api.manage.WebClientService',
+          methodName: 'list_network_instance',
+        ),
+        throwsA(
+          isA<EasyTierFfiException>().having(
+            (e) => e.code,
+            'code',
+            native.YUKARI_ERR_RUNTIME,
+          ),
+        ),
+      );
+    });
+
+    test('setTunFd reports YUKARI_ERR_NOT_FOUND for unknown instance', () {
+      expect(
+        () => setTunFd('no-such-instance', 7),
+        throwsA(
+          isA<EasyTierFfiException>().having(
+            (e) => e.code,
+            'code',
+            native.YUKARI_ERR_NOT_FOUND,
+          ),
+        ),
+      );
+    });
+
+    test('start, collectNetworkInfos, and stopAllNetworkInstances', () {
+      final name = 'ffi-native-test-${DateTime.now().microsecondsSinceEpoch}';
+      addTearDown(stopAllNetworkInstances);
+
+      runNetworkInstance('instance_name = "$name"\nflags.no_tun = true\n');
+      final infos = collectNetworkInfos();
+      expect(infos.containsKey(name), isTrue);
+
+      stopAllNetworkInstances();
+      expect(collectNetworkInfos().containsKey(name), isFalse);
+    });
+  });
+}

@@ -1,10 +1,12 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use easytier::instance::factory::{
     NativeInstanceManager, NativeProcessManagement, native_instance_manager_with_runtime,
     native_process_management,
 };
 use tokio::runtime::{Builder, Runtime};
+
+use crate::error::FfiError;
 
 pub(crate) struct FfiContext {
     pub(crate) runtime: Runtime,
@@ -13,36 +15,51 @@ pub(crate) struct FfiContext {
 }
 
 impl FfiContext {
-    fn new() -> Self {
+    fn try_new() -> Result<Self, String> {
         let runtime = Builder::new_multi_thread()
             .enable_all()
             .build()
-            .expect("tokio runtime for easytier-ffi");
+            .map_err(|err| format!("failed to build tokio runtime for yukari_ffi: {err}"))?;
         let manager = Arc::new(native_instance_manager_with_runtime(
             runtime.handle().clone(),
         ));
         let process_management = native_process_management(manager.clone(), Arc::new(()));
-        Self {
+        Ok(Self {
             runtime,
             manager,
             process_management,
-        }
+        })
     }
 }
 
-static FFI_CONTEXT: once_cell::sync::Lazy<FfiContext> = once_cell::sync::Lazy::new(FfiContext::new);
+static FFI_CONTEXT: OnceLock<Result<FfiContext, String>> = OnceLock::new();
 
-pub(crate) fn ffi_context() -> &'static FfiContext {
-    &FFI_CONTEXT
+pub(crate) fn ffi_context() -> Result<&'static FfiContext, FfiError> {
+    match FFI_CONTEXT.get_or_init(FfiContext::try_new) {
+        Ok(context) => Ok(context),
+        Err(message) => Err(FfiError::runtime(message.clone())),
+    }
 }
 
-pub(crate) fn resolve_instance_id_by_name(inst_name: &str) -> Result<Option<uuid::Uuid>, String> {
+pub(crate) fn is_ambiguous_instance_error(message: &str) -> bool {
+    message.contains("instances match")
+}
+
+pub(crate) fn resolve_instance_id_by_name(inst_name: &str) -> Result<Option<uuid::Uuid>, FfiError> {
+    let context = ffi_context()?;
     easytier_core::management::resolve_optional_instance_by_name(
-        ffi_context().manager.as_ref(),
+        context.manager.as_ref(),
         inst_name,
     )
     .map(|instance| instance.map(|instance| instance.instance_id()))
-    .map_err(|error| error.to_string())
+    .map_err(|error| {
+        let message = error.to_string();
+        if is_ambiguous_instance_error(&message) {
+            FfiError::ambiguous(message)
+        } else {
+            FfiError::runtime(message)
+        }
+    })
 }
 
 #[cfg(test)]

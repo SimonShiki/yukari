@@ -135,7 +135,7 @@ void main() {
   });
 
   test('measures traffic rates between two refreshes', () async {
-    final infos = <String, Object?>{
+    final infos = <String, Map<String, Object?>>{
       'n1': instanceInfo(peers: [instancePeer(rx: 1000, tx: 2000)]),
     };
     final home = controller(backend: FakeBackend(collected: () => infos));
@@ -283,7 +283,7 @@ void main() {
   });
 
   test('start refreshes now and when a network is saved', () async {
-    final infos = <String, Object?>{'n1': instanceInfo()};
+    final infos = <String, Map<String, Object?>>{'n1': instanceInfo()};
     final home = controller(backend: FakeBackend(collected: () => infos));
 
     home.setActive(true);

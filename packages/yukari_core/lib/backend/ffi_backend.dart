@@ -15,8 +15,6 @@ import 'privilege.dart';
 /// The app uses it directly, and the background service serves it to the
 /// app over IPC. FFI calls run on helper isolates.
 class FfiBackend extends NetworkBackend {
-  /// Serializes list-style calls, as each frees the previous call's result.
-  Future<void> _listing = Future.value();
   bool _disposed = false;
 
   @override
@@ -26,8 +24,8 @@ class FfiBackend extends NetworkBackend {
   final ReadonlySignal<BackendStatus> status = signal(BackendStatus.ready);
 
   @override
-  Future<Map<String, String>> collectInfos() =>
-      _list(native.collectNetworkInfos);
+  Future<Map<String, Map<String, Object?>>> collectInfos() =>
+      Isolate.run(native.collectNetworkInfos);
 
   /// EasyTier starts the instance in the background and returns, or throws
   /// when it rejects the configuration or the id is already running.
@@ -51,6 +49,11 @@ class FfiBackend extends NetworkBackend {
       ? Future.value()
       : Isolate.run(() => native.deleteNetworkInstances(ids));
 
+  /// Stops all running owned instances. Overridable, so an in-process
+  /// backend can be exercised without the EasyTier library.
+  Future<void> stopAllInstances() =>
+      Isolate.run(native.stopAllNetworkInstances);
+
   @override
   Future<TunAccess> tunAccess(Network network) async =>
       network.flags.noTun || canCreateTun()
@@ -68,17 +71,11 @@ class FfiBackend extends NetworkBackend {
     if (_disposed) return;
     _disposed = true;
     try {
-      await stop((await _list(native.listInstances)).keys.toList());
+      await stopAllInstances();
     } finally {
       // A stop that throws must not leak the status signal.
       status.dispose();
     }
-  }
-
-  Future<Map<String, String>> _list(Map<String, String> Function() read) {
-    final result = _listing.then((_) => Isolate.run(read));
-    _listing = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
   }
 }
 

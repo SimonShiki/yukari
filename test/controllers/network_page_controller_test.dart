@@ -1501,7 +1501,7 @@ class _GatedCollectBackend extends FakeBackend {
   final bool fail;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     await gate.future;
     if (fail) throw Exception('boom');
     return super.collectInfos();
@@ -1516,7 +1516,7 @@ class _FlakyCollectBackend extends FakeBackend {
   int collects = 0;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     if (++collects <= failures) throw Exception('unreachable');
     return super.collectInfos();
   }

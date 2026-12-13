@@ -7,10 +7,11 @@ extension _AndroidBackendOperations on AndroidBackend {
     return next;
   }
 
-  Future<void> _reconcileAssignedAddresses(Map<String, String> infos) async {
+  Future<void> _reconcileAssignedAddresses(
+    Map<String, Map<String, Object?>> infos,
+  ) async {
     if (_tunMembers.isEmpty) return;
     var changed = false;
-    final seenInfo = <String, String>{};
     final updated = <String, AndroidVpnMember>{};
     for (final entry in _tunMembers.entries) {
       final info = infos[entry.key];
@@ -19,11 +20,6 @@ extension _AndroidBackendOperations on AndroidBackend {
         updated[entry.key] = entry.value;
         continue;
       }
-      if (_lastAssignedInfo[entry.key] == info) {
-        updated[entry.key] = entry.value;
-        continue;
-      }
-      seenInfo[entry.key] = info;
       final parsed = parseAssignedAddresses(info);
       final ipv4 = parsed.ipv4 ?? entry.value.assignedIpv4;
       final ipv6 = parsed.ipv6 ?? entry.value.assignedIpv6;
@@ -39,7 +35,6 @@ extension _AndroidBackendOperations on AndroidBackend {
       }
     }
     if (!changed) {
-      _lastAssignedInfo.addAll(seenInfo);
       if (!_needsVpnRebuild) return;
       final desiredConfig = buildAndroidVpnConfig(
         _tunMembers.values,
@@ -58,7 +53,6 @@ extension _AndroidBackendOperations on AndroidBackend {
     }
 
     final nextMembers = <String, AndroidVpnMember>{};
-    final conflicts = <String>{};
     for (final entry in updated.entries) {
       final conflict = findVpnRouteConflict(nextMembers.values, entry.value);
       if (conflict == null) {
@@ -66,13 +60,11 @@ extension _AndroidBackendOperations on AndroidBackend {
         continue;
       }
 
-      conflicts.add(entry.key);
       final previous = _tunMembers[entry.key]!;
       if (findVpnRouteConflict(nextMembers.values, previous) != null) {
         nextMembers
           ..clear()
           ..addAll(_tunMembers);
-        conflicts.addAll(updated.keys);
         break;
       }
       nextMembers[entry.key] = previous;
@@ -81,21 +73,13 @@ extension _AndroidBackendOperations on AndroidBackend {
       nextMembers.values,
       appProxy: _appProxy(),
     );
-    final cacheableInfo = {
-      for (final entry in seenInfo.entries)
-        if (!conflicts.contains(entry.key)) entry.key: entry.value,
-    };
-    if (nextConfig == _activeVpnConfig) {
-      _lastAssignedInfo.addAll(cacheableInfo);
-      return;
-    }
+    if (nextConfig == _activeVpnConfig) return;
 
     try {
       await _rebuildVpn(nextConfig);
       _tunMembers
         ..clear()
         ..addAll(nextMembers);
-      _lastAssignedInfo.addAll(cacheableInfo);
     } catch (_) {
       // The next collection retries while the assigned address still differs.
     }

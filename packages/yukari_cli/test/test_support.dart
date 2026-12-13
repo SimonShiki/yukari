@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:signals/signals.dart';
@@ -39,13 +38,11 @@ final class FakeCliBackend extends NetworkBackend {
   final ReadonlySignal<BackendStatus> status = signal(BackendStatus.ready);
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     if (unavailable) {
       throw const ServiceUnavailableException('connection refused');
     }
-    return {
-      for (final entry in rawInfos.entries) entry.key: jsonEncode(entry.value),
-    };
+    return rawInfos;
   }
 
   @override

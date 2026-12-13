@@ -1,303 +1,219 @@
+use std::{sync::mpsc, time::Duration};
+
+use easytier::common::config::{ConfigFileControl, ConfigLoader as _, TomlConfigLoader};
+use serde_json::Value;
+use uuid::Uuid;
+
 use crate::{
+    error::guard_result,
     state::{ffi_context, find_instance_id_by_name},
     *,
 };
-use easytier::common::config::{ConfigFileControl, ConfigLoader as _, TomlConfigLoader};
-use serde_json::Value;
-use std::{
-    ffi::{CStr, CString, c_char},
-    sync::mpsc,
-    time::Duration,
-};
-use uuid::Uuid;
 
-#[test]
-fn test_parse_config() {
-    let cfg_str = r#"
-            inst_name = "test"
-            network = "test_network"
-        "#;
-    let cstr = std::ffi::CString::new(cfg_str).unwrap();
-    unsafe {
-        assert_eq!(parse_config(cstr.as_ptr()), 0);
+fn str_arg(value: &str) -> YukariStr {
+    YukariStr {
+        ptr: value.as_ptr(),
+        len: value.len(),
+    }
+}
+
+fn null_str() -> YukariStr {
+    YukariStr {
+        ptr: std::ptr::null(),
+        len: 0,
+    }
+}
+
+fn take_result_bytes(result: YukariResult) -> Result<Vec<u8>, (YukariStatus, String)> {
+    let bytes = if result.data.len == 0 || result.data.ptr.is_null() {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(result.data.ptr, result.data.len) }.to_vec()
+    };
+    unsafe { yukari_buf_free(result.data) };
+    if result.status == YUKARI_OK {
+        Ok(bytes)
+    } else {
+        Err((
+            result.status,
+            String::from_utf8_lossy(&bytes).into_owned(),
+        ))
     }
 }
 
 #[test]
-fn test_run_network_instance() {
-    let cfg_str = r#"
-            inst_name = "test"
-            network = "test_network"
-        "#;
-    let cstr = std::ffi::CString::new(cfg_str).unwrap();
-    unsafe {
-        assert_eq!(run_network_instance(cstr.as_ptr()), 0);
-    }
-}
+fn parse_config_validates_toml_utf8_and_null_pointers() {
+    let valid = r#"
+        inst_name = "test"
+        network = "test_network"
+    "#;
+    assert!(take_result_bytes(unsafe { yukari_parse_config(str_arg(valid)) }).is_ok());
 
-fn take_last_error() -> Option<String> {
-    unsafe {
-        let mut error_ptr: *const c_char = std::ptr::null();
-        get_error_msg(&mut error_ptr);
-        if error_ptr.is_null() {
-            None
-        } else {
-            let error = CStr::from_ptr(error_ptr).to_string_lossy().into_owned();
-            free_string(error_ptr);
-            Some(error)
-        }
-    }
-}
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_parse_config(str_arg("invalid = [")) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_CONFIG);
+    assert!(msg.contains("failed to parse config"));
 
-fn free_key_value_pairs(infos: &[KeyValuePair]) {
-    for info in infos {
-        free_string(info.key);
-        free_string(info.value);
-    }
-}
+    let invalid_utf8 = YukariStr {
+        ptr: [0xff, 0xfe].as_ptr(),
+        len: 2,
+    };
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_parse_config(invalid_utf8) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("not valid UTF-8"));
 
-#[test]
-fn list_instance_returns_instance_names_and_ids() {
-    let instance_id = Uuid::new_v4();
-    let instance_name = format!("list-instance-{}", instance_id);
-    let cfg = TomlConfigLoader::default();
-    cfg.set_id(instance_id);
-    cfg.set_inst_name(instance_name.clone());
-    ffi_context()
-        .manager
-        .run_network_instance(cfg, ConfigFileControl::STATIC_CONFIG)
-        .unwrap();
-
-    let mut infos = vec![
-        KeyValuePair {
-            key: std::ptr::null(),
-            value: std::ptr::null(),
-        };
-        16
-    ];
-    let count = unsafe { list_instance(infos.as_mut_ptr(), infos.len()) };
-    assert!(count > 0);
-
-    let mut found = false;
-    for info in infos.iter().take(count as usize) {
-        let key = unsafe { CStr::from_ptr(info.key) }.to_string_lossy();
-        let value = unsafe { CStr::from_ptr(info.value) }.to_string_lossy();
-        if key == instance_name {
-            assert_eq!(value, instance_id.to_string());
-            found = true;
-        }
-    }
-
-    free_key_value_pairs(&infos[..count as usize]);
-    ffi_context()
-        .runtime
-        .block_on(
-            ffi_context()
-                .manager
-                .delete_network_instances([instance_id]),
-        )
-        .unwrap();
-    assert!(found);
+    let null_nonzero = YukariStr {
+        ptr: std::ptr::null(),
+        len: 4,
+    };
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_parse_config(null_nonzero) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("cfg is null"));
 }
 
 #[test]
-fn list_instance_allows_zero_length() {
-    assert_eq!(unsafe { list_instance(std::ptr::null_mut(), 0) }, 0);
-}
+fn start_collect_stop_and_stop_all_lifecycle() {
+    let id_a = Uuid::new_v4();
+    let id_b = Uuid::new_v4();
+    let name_a = format!("yukari-ffi-a-{id_a}");
+    let name_b = format!("yukari-ffi-b-{id_b}");
+    let cfg_a = format!("instance_name = \"{name_a}\"\nflags.no_tun = true\n");
+    let cfg_b = format!("instance_name = \"{name_b}\"\nflags.no_tun = true\n");
 
-#[test]
-fn list_instance_rejects_null_output_pointer() {
-    assert_eq!(unsafe { list_instance(std::ptr::null_mut(), 1) }, -1);
-    assert!(take_last_error().unwrap().contains("infos is null"));
-}
+    assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_a)) }).is_ok());
+    assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_b)) }).is_ok());
 
-#[test]
-fn call_json_rpc_returns_logger_response() {
-    let service = CString::new("api.logger.LoggerRpcService").unwrap();
-    let method = CString::new("get_logger_config").unwrap();
-    let payload = CString::new("{}").unwrap();
-    let mut response_ptr: *const c_char = std::ptr::null();
+    let collected_bytes = take_result_bytes(yukari_collect_infos()).unwrap();
+    let collected: Value = serde_json::from_slice(&collected_bytes).unwrap();
+    let obj = collected.as_object().unwrap();
+    assert!(obj.contains_key(&name_a));
+    assert!(obj.contains_key(&name_b));
 
-    assert_eq!(
-        unsafe {
-            call_json_rpc(
-                service.as_ptr(),
-                method.as_ptr(),
-                std::ptr::null(),
-                payload.as_ptr(),
-                &mut response_ptr,
-            )
-        },
-        0
+    let stop_a = [str_arg(&name_a)];
+    assert!(
+        take_result_bytes(unsafe { yukari_stop_instances(stop_a.as_ptr(), stop_a.len()) }).is_ok()
     );
-    assert!(!response_ptr.is_null());
-    let response = unsafe { CStr::from_ptr(response_ptr) }
-        .to_string_lossy()
-        .into_owned();
-    free_string(response_ptr);
-    let response: Value = serde_json::from_str(&response).unwrap();
+    assert!(find_instance_id_by_name(&name_a).is_none());
+    assert!(find_instance_id_by_name(&name_b).is_some());
+
+    assert!(take_result_bytes(yukari_stop_all_instances()).is_ok());
+    assert!(find_instance_id_by_name(&name_b).is_none());
+}
+
+#[test]
+fn set_tun_fd_reports_not_found_for_missing_instance() {
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_set_tun_fd(str_arg("missing-instance"), 7) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_NOT_FOUND);
+    assert!(msg.contains("instance not found"));
+}
+
+#[test]
+fn call_json_rpc_returns_logger_response_and_rejects_bad_inputs() {
+    let bytes = take_result_bytes(unsafe {
+        yukari_call_json_rpc(
+            str_arg("api.logger.LoggerRpcService"),
+            str_arg("get_logger_config"),
+            null_str(),
+            str_arg("{}"),
+        )
+    })
+    .unwrap();
+    let response: Value = serde_json::from_slice(&bytes).unwrap();
     assert!(response.get("level").is_some());
-}
 
-#[test]
-fn call_json_rpc_rejects_instance_management_service() {
-    let service = CString::new("api.manage.WebClientService").unwrap();
-    let method = CString::new("list_network_instance").unwrap();
-    let payload = CString::new("{}").unwrap();
-    let mut response_ptr: *const c_char = std::ptr::null();
-
-    assert_eq!(
-        unsafe {
-            call_json_rpc(
-                service.as_ptr(),
-                method.as_ptr(),
-                std::ptr::null(),
-                payload.as_ptr(),
-                &mut response_ptr,
-            )
-        },
-        -1
-    );
-    assert!(response_ptr.is_null());
-    assert!(take_last_error().unwrap().contains("not exposed"));
-}
-
-#[test]
-fn call_json_rpc_rejects_malformed_payload_json() {
-    let service = CString::new("api.logger.LoggerRpcService").unwrap();
-    let method = CString::new("get_logger_config").unwrap();
-    let payload = CString::new("{").unwrap();
-    let mut response_ptr: *const c_char = std::ptr::null();
-
-    assert_eq!(
-        unsafe {
-            call_json_rpc(
-                service.as_ptr(),
-                method.as_ptr(),
-                std::ptr::null(),
-                payload.as_ptr(),
-                &mut response_ptr,
-            )
-        },
-        -1
-    );
-    assert!(response_ptr.is_null());
-    assert!(
-        take_last_error()
-            .unwrap()
-            .contains("failed to parse payload_json")
-    );
-}
-
-#[test]
-fn call_json_rpc_rejects_null_output_pointer() {
-    let service = CString::new("api.logger.LoggerRpcService").unwrap();
-    let method = CString::new("get_logger_config").unwrap();
-    let payload = CString::new("{}").unwrap();
-
-    assert_eq!(
-        unsafe {
-            call_json_rpc(
-                service.as_ptr(),
-                method.as_ptr(),
-                std::ptr::null(),
-                payload.as_ptr(),
-                std::ptr::null_mut(),
-            )
-        },
-        -1
-    );
-    assert!(
-        take_last_error()
-            .unwrap()
-            .contains("out_response_json is null")
-    );
-}
-
-#[test]
-fn find_instance_id_by_name_resolves_uncommitted_manager_instance_name() {
-    let instance_id = Uuid::new_v4();
-    let inst_name = format!("test-{}", instance_id);
-    let cfg = TomlConfigLoader::default();
-    cfg.set_id(instance_id);
-    cfg.set_inst_name(inst_name.clone());
-    ffi_context()
-        .manager
-        .run_network_instance(cfg, ConfigFileControl::STATIC_CONFIG)
-        .unwrap();
-
-    assert_eq!(find_instance_id_by_name(&inst_name), Some(instance_id));
-    ffi_context()
-        .runtime
-        .block_on(
-            ffi_context()
-                .manager
-                .delete_network_instances([instance_id]),
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_call_json_rpc(
+            str_arg("api.manage.WebClientService"),
+            str_arg("list_network_instance"),
+            null_str(),
+            str_arg("{}"),
         )
-        .unwrap();
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_RUNTIME);
+    assert!(msg.contains("not exposed"));
+
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_call_json_rpc(
+            str_arg("api.logger.LoggerRpcService"),
+            str_arg("get_logger_config"),
+            null_str(),
+            str_arg("{"),
+        )
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("failed to parse payload_json"));
 }
 
 #[test]
-fn delete_network_instance_removes_only_named_instances() {
-    let keep_id = Uuid::new_v4();
-    let delete_id = Uuid::new_v4();
-    let keep_name = format!("keep-{}", keep_id);
-    let delete_name = format!("delete-{}", delete_id);
+fn stop_instances_validates_inputs_and_rejects_ambiguous_names() {
+    assert!(take_result_bytes(unsafe { yukari_stop_instances(std::ptr::null(), 0) }).is_ok());
 
-    for (id, name) in [
-        (keep_id, keep_name.clone()),
-        (delete_id, delete_name.clone()),
-    ] {
-        let cfg = TomlConfigLoader::default();
-        cfg.set_id(id);
-        cfg.set_inst_name(name.clone());
-        ffi_context()
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_stop_instances(std::ptr::null(), 1) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("names is null"));
+
+    let bad_item = [YukariStr {
+        ptr: std::ptr::null(),
+        len: 1,
+    }];
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_stop_instances(bad_item.as_ptr(), bad_item.len()) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+
+    let duplicate_name = format!("duplicate-{}", Uuid::new_v4());
+    let instance_ids = [Uuid::new_v4(), Uuid::new_v4()];
+    let context = ffi_context().unwrap();
+    for instance_id in instance_ids {
+        let config = TomlConfigLoader::default();
+        config.set_id(instance_id);
+        config.set_inst_name(duplicate_name.clone());
+        context
             .manager
-            .run_network_instance(cfg, ConfigFileControl::STATIC_CONFIG)
+            .run_network_instance(config, ConfigFileControl::STATIC_CONFIG)
             .unwrap();
     }
 
-    let delete_name = CString::new(delete_name.clone()).unwrap();
-    let inst_names = [delete_name.as_ptr()];
-    assert_eq!(
-        unsafe { delete_network_instance(inst_names.as_ptr(), inst_names.len()) },
-        0
+    let names = [str_arg(&duplicate_name)];
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_stop_instances(names.as_ptr(), names.len()) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_AMBIGUOUS);
+    assert!(msg.contains("2 instances match"));
+    assert!(
+        instance_ids
+            .iter()
+            .all(|id| context.manager.instance(*id).is_some())
     );
 
-    assert_eq!(find_instance_id_by_name(&keep_name), Some(keep_id));
-    assert!(find_instance_id_by_name(delete_name.to_str().unwrap()).is_none());
-
-    ffi_context()
+    context
         .runtime
-        .block_on(ffi_context().manager.delete_network_instances([keep_id]))
+        .block_on(
+            context
+                .process_management
+                .delete_owned_network_instances(instance_ids.to_vec()),
+        )
         .unwrap();
-}
-
-#[test]
-fn retain_and_delete_network_instance_reject_invalid_name_pointers() {
-    assert_eq!(unsafe { retain_network_instance(std::ptr::null(), 1) }, -1);
-    assert_eq!(unsafe { delete_network_instance(std::ptr::null(), 1) }, -1);
-
-    let inst_names = [std::ptr::null()];
-    assert_eq!(
-        unsafe { retain_network_instance(inst_names.as_ptr(), inst_names.len()) },
-        -1
-    );
-    assert_eq!(
-        unsafe { delete_network_instance(inst_names.as_ptr(), inst_names.len()) },
-        -1
-    );
 }
 
 #[test]
 fn ffi_process_management_uses_manager_mutation_lock() {
-    let manager_guard = ffi_context().manager.mutation_lock().blocking_lock_owned();
+    let context = ffi_context().unwrap();
+    let manager_guard = context.manager.mutation_lock().blocking_lock_owned();
     let (done_tx, done_rx) = mpsc::channel();
     let waiter = std::thread::spawn(move || {
-        ffi_context()
+        let context = ffi_context().unwrap();
+        context
             .runtime
             .block_on(
-                ffi_context()
+                context
                     .process_management
                     .delete_owned_network_instances(Vec::new()),
             )
@@ -312,38 +228,17 @@ fn ffi_process_management_uses_manager_mutation_lock() {
 }
 
 #[test]
-fn delete_network_instance_rejects_an_ambiguous_name() {
-    let duplicate_name = format!("duplicate-{}", Uuid::new_v4());
-    let instance_ids = [Uuid::new_v4(), Uuid::new_v4()];
-    for instance_id in instance_ids {
-        let config = TomlConfigLoader::default();
-        config.set_id(instance_id);
-        config.set_inst_name(duplicate_name.clone());
-        ffi_context()
-            .manager
-            .run_network_instance(config, ConfigFileControl::STATIC_CONFIG)
-            .unwrap();
+fn buf_free_ignores_empty_and_null_and_guard_preserves_panic_message() {
+    unsafe {
+        yukari_buf_free(YukariBuf::empty());
+        yukari_buf_free(YukariBuf {
+            ptr: [1u8, 2, 3].as_ptr(),
+            len: 0,
+        });
     }
 
-    let duplicate_name = CString::new(duplicate_name).unwrap();
-    let names = [duplicate_name.as_ptr()];
-    assert_eq!(
-        unsafe { delete_network_instance(names.as_ptr(), names.len()) },
-        -1
-    );
-    assert!(take_last_error().unwrap().contains("2 instances match"));
-    assert!(
-        instance_ids
-            .iter()
-            .all(|id| ffi_context().manager.instance(*id).is_some())
-    );
-
-    ffi_context()
-        .runtime
-        .block_on(
-            ffi_context()
-                .process_management
-                .delete_owned_network_instances(instance_ids.to_vec()),
-        )
-        .unwrap();
+    let (status, msg) =
+        take_result_bytes(guard_result(|| panic!("boom in ffi"))).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_PANIC);
+    assert!(msg.contains("boom in ffi"));
 }

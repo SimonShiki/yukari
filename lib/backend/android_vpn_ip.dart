@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -33,22 +32,18 @@ String ipNetworkCidr(String cidr) {
   return '${bitsToAddress(network, isV4: isV4).address}/${parsed.prefix}';
 }
 
-/// Extracts EasyTier's assigned virtual addresses from its info JSON.
-({String? ipv4, String? ipv6}) parseAssignedAddresses(String infoJson) {
-  try {
-    final decoded = jsonDecode(infoJson);
-    if (decoded is! Map<String, Object?>) return (ipv4: null, ipv6: null);
-    final myNodeInfo = decoded['my_node_info'];
-    if (myNodeInfo is! Map<String, Object?>) return (ipv4: null, ipv6: null);
-    final ipv4 = Peer.ipv4CidrFromInet(myNodeInfo['virtual_ipv4']);
-    final ipv6 = Peer.ipv6CidrFromInet(myNodeInfo['virtual_ipv6']);
-    return (
-      ipv4: ipv4 == null ? null : ensureCidr(ipv4, defaultPrefix: 24),
-      ipv6: ipv6 == null ? null : ensureCidr(ipv6, defaultPrefix: 64),
-    );
-  } catch (_) {
-    return (ipv4: null, ipv6: null);
-  }
+/// Extracts EasyTier's assigned virtual addresses from its info map.
+({String? ipv4, String? ipv6}) parseAssignedAddresses(
+  Map<String, Object?> info,
+) {
+  final myNodeInfo = info['my_node_info'];
+  if (myNodeInfo is! Map<String, Object?>) return (ipv4: null, ipv6: null);
+  final ipv4 = Peer.ipv4CidrFromInet(myNodeInfo['virtual_ipv4']);
+  final ipv6 = Peer.ipv6CidrFromInet(myNodeInfo['virtual_ipv6']);
+  return (
+    ipv4: ipv4 == null ? null : ensureCidr(ipv4, defaultPrefix: 24),
+    ipv6: ipv6 == null ? null : ensureCidr(ipv6, defaultPrefix: 64),
+  );
 }
 
 String bootstrapDhcpIpv4(String? cidr) => _bootstrapDhcpIp(

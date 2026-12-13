@@ -3,100 +3,63 @@ mod error;
 mod instance_api;
 mod json_rpc;
 mod state;
-mod strings;
 mod types;
 
 #[cfg(test)]
 mod tests;
 
-pub use types::KeyValuePair;
-
-use std::ffi::{c_char, c_int};
+pub use types::{
+    YUKARI_ERR_AMBIGUOUS, YUKARI_ERR_CONFIG, YUKARI_ERR_INVALID_ARG, YUKARI_ERR_NOT_FOUND,
+    YUKARI_ERR_PANIC, YUKARI_ERR_RUNTIME, YUKARI_OK, YukariBuf, YukariResult, YukariStatus,
+    YukariStr,
+};
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn parse_config(cfg_str: *const c_char) -> c_int {
-    crate::error::guard(-1, || unsafe { instance_api::parse_config(cfg_str) })
+pub unsafe extern "C" fn yukari_parse_config(cfg: YukariStr) -> YukariResult {
+    crate::error::guard_result(|| unsafe { instance_api::parse_config(cfg) })
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn run_network_instance(cfg_str: *const c_char) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        instance_api::run_network_instance(cfg_str)
+pub unsafe extern "C" fn yukari_start_instance(cfg: YukariStr) -> YukariResult {
+    crate::error::guard_result(|| unsafe { instance_api::start_instance(cfg) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_stop_instances(
+    names: *const YukariStr,
+    len: usize,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe { instance_api::stop_instances(names, len) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn yukari_stop_all_instances() -> YukariResult {
+    crate::error::guard_result(instance_api::stop_all_instances)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn yukari_collect_infos() -> YukariResult {
+    crate::error::guard_result(instance_api::collect_infos)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_set_tun_fd(inst_name: YukariStr, fd: i32) -> YukariResult {
+    crate::error::guard_result(|| unsafe { instance_api::set_tun_fd(inst_name, fd) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_call_json_rpc(
+    service_name: YukariStr,
+    method_name: YukariStr,
+    domain_name: YukariStr,
+    payload_json: YukariStr,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe {
+        json_rpc::call_json_rpc(service_name, method_name, domain_name, payload_json)
     })
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn retain_network_instance(
-    inst_names: *const *const c_char,
-    length: usize,
-) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        instance_api::retain_network_instance(inst_names, length)
-    })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn delete_network_instance(
-    inst_names: *const *const c_char,
-    length: usize,
-) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        instance_api::delete_network_instance(inst_names, length)
-    })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn list_instance(infos: *mut KeyValuePair, max_length: usize) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        instance_api::list_instance(infos, max_length)
-    })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn collect_network_infos(
-    infos: *mut KeyValuePair,
-    max_length: usize,
-) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        instance_api::collect_network_infos(infos, max_length)
-    })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn set_tun_fd(inst_name: *const c_char, fd: c_int) -> c_int {
-    crate::error::guard(-1, || unsafe { instance_api::set_tun_fd(inst_name, fd) })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn call_json_rpc(
-    service_name: *const c_char,
-    method_name: *const c_char,
-    domain_name: *const c_char,
-    payload_json: *const c_char,
-    out_response_json: *mut *const c_char,
-) -> c_int {
-    crate::error::guard(-1, || unsafe {
-        json_rpc::call_json_rpc(
-            service_name,
-            method_name,
-            domain_name,
-            payload_json,
-            out_response_json,
-        )
-    })
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_error_msg(out: *mut *const c_char) {
-    crate::error::guard((), || {
-        if out.is_null() {
-            return;
-        }
-        unsafe { error::get_error_msg(out) }
-    })
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn free_string(s: *const c_char) {
-    crate::error::guard((), || error::free_string(s))
+pub unsafe extern "C" fn yukari_buf_free(buf: YukariBuf) {
+    crate::error::guard_void(|| unsafe { buf.free() })
 }

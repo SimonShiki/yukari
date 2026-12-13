@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/models.dart';
@@ -9,7 +7,7 @@ class FakeBackend extends NetworkBackend {
   FakeBackend({this.collected});
 
   /// EasyTier information by network id; defaults to the started ones.
-  final Map<String, Object?> Function()? collected;
+  final Map<String, Map<String, Object?>> Function()? collected;
   final started = <String, Network>{};
   final stopped = <String>[];
   Object? startError;
@@ -22,15 +20,11 @@ class FakeBackend extends NetworkBackend {
   final ReadonlySignal<BackendStatus> status = signal(BackendStatus.ready);
 
   @override
-  Future<Map<String, String>> collectInfos() async => {
-    for (final MapEntry(:key, :value)
-        in (collected?.call() ??
-                {
-                  for (final id in started.keys) id: {'running': true},
-                })
-            .entries)
-      key: jsonEncode(value),
-  };
+  Future<Map<String, Map<String, Object?>>> collectInfos() async =>
+      collected?.call() ??
+      {
+        for (final id in started.keys) id: {'running': true},
+      };
 
   @override
   Future<void> start(String id, Network network) async {
@@ -62,7 +56,7 @@ class CountingBackend extends FakeBackend {
   int collects = 0;
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     collects++;
     if (failCollect) throw Exception('boom');
     return super.collectInfos();

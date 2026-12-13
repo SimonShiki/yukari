@@ -24,7 +24,7 @@ final class ServiceLikeBackend extends FakeBackend {
   Future<void> _wait() => Future<void>.delayed(delay);
 
   @override
-  Future<Map<String, String>> collectInfos() async {
+  Future<Map<String, Map<String, Object?>>> collectInfos() async {
     await _wait();
     if (collectFailures > 0) {
       collectFailures--;

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/backend/android_backend.dart';
@@ -98,7 +97,7 @@ class _TestAndroidBackend extends AndroidBackend {
   final ran = <String>[];
   final deleted = <String>[];
   final tunCalls = <(String, int)>[];
-  Map<String, Object?> collected = const {};
+  Map<String, Map<String, Object?>> collected = const {};
   int? failNextAttachFd;
   Future<void> Function()? beforeDelete;
 
@@ -115,9 +114,11 @@ class _TestAndroidBackend extends AndroidBackend {
   }
 
   @override
-  Future<Map<String, String>> readNetworkInfos() async => {
-    for (final entry in collected.entries) entry.key: jsonEncode(entry.value),
-  };
+  Future<void> stopAllInstances() async {}
+
+  @override
+  Future<Map<String, Map<String, Object?>>> readNetworkInfos() async =>
+      collected;
 
   @override
   Future<void> setTunFd(String id, int fd) async {
@@ -414,25 +415,23 @@ void main() {
     );
 
     test('parseAssignedAddresses reads protobuf JSON shapes', () {
-      final parsed = parseAssignedAddresses(
-        jsonEncode({
-          'my_node_info': {
-            'virtual_ipv4': {
-              'address': {'addr': 176061954},
-              'network_length': 24,
-            },
-            'virtual_ipv6': {
-              'address': {
-                'part1': 0xfd000000,
-                'part2': 0,
-                'part3': 0,
-                'part4': 2,
-              },
-              'network_length': 64,
-            },
+      final parsed = parseAssignedAddresses({
+        'my_node_info': {
+          'virtual_ipv4': {
+            'address': {'addr': 176061954},
+            'network_length': 24,
           },
-        }),
-      );
+          'virtual_ipv6': {
+            'address': {
+              'part1': 0xfd000000,
+              'part2': 0,
+              'part3': 0,
+              'part4': 2,
+            },
+            'network_length': 64,
+          },
+        },
+      });
       expect(parsed.ipv4, '10.126.126.2/24');
       expect(parsed.ipv6, 'fd00::2/64');
     });
