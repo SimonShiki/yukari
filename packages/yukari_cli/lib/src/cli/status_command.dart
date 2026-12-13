@@ -19,6 +19,9 @@ final class StatusCommand extends Command<int> {
 
   @override
   Future<int> run() async {
+    if (argResults!.rest.isNotEmpty) {
+      usageException('Unexpected arguments: ${argResults!.rest.join(' ')}');
+    }
     final env = _ctx.buildEnvironment(this);
     final status = await getStatus(env);
     if (_ctx.isJson(this)) {

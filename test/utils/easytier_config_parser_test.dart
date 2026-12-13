@@ -298,5 +298,25 @@ future_option = true
       () => parseEasyTierConfig('[dns]\ndomain = 123'),
       throwsFormatException,
     );
+    expect(
+      () => parseEasyTierConfig('''
+[[managed_credentials]]
+credential_id = "c1"
+expiry_unix = 100
+'''),
+      throwsFormatException,
+    );
+    expect(
+      () => parseEasyTierConfig('dhcp = 123'),
+      throwsFormatException,
+    );
+    expect(
+      () => parseEasyTierConfig('[flags]\nmtu = "bad"'),
+      throwsFormatException,
+    );
+    expect(
+      () => parseEasyTierConfig('[[peer]]\nuri = "not-a-peer"'),
+      throwsFormatException,
+    );
   });
 }

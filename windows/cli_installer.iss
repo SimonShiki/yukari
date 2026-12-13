@@ -27,6 +27,69 @@ WizardStyle=modern
 OutputDir={#OutputPath}
 OutputBaseFilename=yukari-cli-{#AppVersion}-windows-x64-setup
 InfoAfterFile=..\packages\yukari_cli\packaging\post_install.txt
+ChangesEnvironment=yes
 
 [Files]
 Source: "{#SourcePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Code]
+const
+  EnvKey = 'Environment';
+
+procedure AddToUserPath(const BinDir: string);
+var
+  CurrentPath: string;
+  UpperPath, UpperEntry: string;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, EnvKey, 'Path', CurrentPath) then
+    CurrentPath := '';
+  UpperPath := ';' + Uppercase(CurrentPath) + ';';
+  UpperEntry := ';' + Uppercase(BinDir) + ';';
+  if Pos(UpperEntry, UpperPath) > 0 then
+    exit;
+  if (CurrentPath <> '') and (CurrentPath[Length(CurrentPath)] <> ';') then
+    CurrentPath := CurrentPath + ';';
+  RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvKey, 'Path', CurrentPath + BinDir);
+end;
+
+procedure RemoveFromUserPath(const BinDir: string);
+var
+  CurrentPath, Entry, ResultPath: string;
+  P: Integer;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, EnvKey, 'Path', CurrentPath) then
+    exit;
+  ResultPath := '';
+  while CurrentPath <> '' do
+  begin
+    P := Pos(';', CurrentPath);
+    if P > 0 then
+    begin
+      Entry := Copy(CurrentPath, 1, P - 1);
+      Delete(CurrentPath, 1, P);
+    end else
+    begin
+      Entry := CurrentPath;
+      CurrentPath := '';
+    end;
+    if (Entry <> '') and (CompareText(Entry, BinDir) <> 0) then
+    begin
+      if ResultPath <> '' then
+        ResultPath := ResultPath + ';';
+      ResultPath := ResultPath + Entry;
+    end;
+  end;
+  RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvKey, 'Path', ResultPath);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    AddToUserPath(ExpandConstant('{app}\bin'));
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveFromUserPath(ExpandConstant('{app}\bin'));
+end;

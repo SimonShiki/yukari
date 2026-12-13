@@ -75,7 +75,11 @@ Network parseConfigInput({
           item,
     ];
   }
-  return Network.fromJson(normalizedMap);
+  final network = Network.fromJson(normalizedMap);
+  if (!allowRedactedJson) {
+    _rejectRedactedUriCredentials(network);
+  }
+  return network;
 }
 
 void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
@@ -95,6 +99,15 @@ void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
       );
     }
   }
+  if (json['secureMode'] case final Map<String, Object?> secureMode) {
+    if (secureMode['hasPrivateKey'] == true &&
+        secureMode['localPrivateKey'] == null) {
+      throw const ConfigInputException(
+        'Refusing to apply redacted JSON: secureMode.hasPrivateKey is true '
+        'but "localPrivateKey" is missing.',
+      );
+    }
+  }
   if (json['managedCredentials'] case final List<Object?> creds) {
     for (final item in creds) {
       if (item is Map && !item.containsKey('secret')) {
@@ -104,6 +117,54 @@ void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
         );
       }
     }
+  }
+}
+
+void _rejectRedactedUriCredentials(Network network) {
+  bool isRedacted(Uri? uri) => uri != null && uri.userInfo == '***';
+  if (isRedacted(network.socks5Proxy) ||
+      network.nodes.any((n) => isRedacted(n.url)) ||
+      network.mappedListeners.any(isRedacted) ||
+      network.listeners.any((l) => isRedacted(Uri.tryParse(l)))) {
+    throw const ConfigInputException(
+      'Refusing to apply redacted URI credentials ("***@"). Export with '
+      '--include-secrets or replace with real credentials.',
+    );
+  }
+}
+
+/// Rejects redacted TOML input: checks placeholder URI credentials (`***@`),
+/// and for existing targets refuses to silently strip secrets stored on
+/// [existing] unless re-supplied (pass `--include-secrets` on export).
+void assertTomlDoesNotStripSecrets(Network parsed, Network? existing) {
+  _rejectRedactedUriCredentials(parsed);
+  if (existing == null) return;
+  if ((existing.networkSecret?.isNotEmpty ?? false) &&
+      (parsed.networkSecret == null || parsed.networkSecret!.isEmpty)) {
+    throw const ConfigInputException(
+      'Refusing to apply TOML without "network_identity.network_secret" to '
+      'a network that has a secret. Export with --include-secrets or use '
+      '"network update" to patch fields without wiping secrets.',
+    );
+  }
+  if ((existing.vpnPortal?.wireguardPrivateKey?.isNotEmpty ?? false) &&
+      parsed.vpnPortal != null &&
+      (parsed.vpnPortal!.wireguardPrivateKey == null ||
+          parsed.vpnPortal!.wireguardPrivateKey!.isEmpty)) {
+    throw const ConfigInputException(
+      'Refusing to apply TOML without '
+      '"vpn_portal_config.wireguard_private_key" to a network that has a '
+      'VPN portal private key.',
+    );
+  }
+  if ((existing.secureMode?.localPrivateKey?.isNotEmpty ?? false) &&
+      parsed.secureMode != null &&
+      (parsed.secureMode!.localPrivateKey == null ||
+          parsed.secureMode!.localPrivateKey!.isEmpty)) {
+    throw const ConfigInputException(
+      'Refusing to apply TOML without "secure_mode.local_private_key" to a '
+      'network that has a secure mode private key.',
+    );
   }
 }
 

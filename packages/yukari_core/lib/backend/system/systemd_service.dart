@@ -88,6 +88,7 @@ CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_ADM
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/etc
+ReadOnlyPaths=-/etc/systemd -/etc/sudoers.d -/etc/cron.d -/etc/cron.daily -/etc/cron.hourly -/etc/cron.weekly -/etc/cron.monthly -/etc/pam.d -/etc/ssh -/etc/ssl/private
 ProtectHome=read-only
 PrivateTmp=yes
 DevicePolicy=closed

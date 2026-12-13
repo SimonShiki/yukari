@@ -1,11 +1,24 @@
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/daemon/network_policy.dart';
 import 'package:yukari_core/models/instance.dart';
+import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/views/network_resolver.dart';
 import 'package:yukari_core/views/network_views.dart';
 
 import '../environment.dart';
 import '../errors.dart';
+
+Future<Map<String, Instance>> _collectBestEffort(
+  NetworkBackend backend,
+  Map<String, Network> networks,
+) async {
+  try {
+    return await backend.collect(networks);
+  } on ServiceUnavailableException {
+    return const {};
+  }
+}
 
 /// Lists all saved networks merged with current running instance state.
 Future<List<NetworkListItemView>> listNetworks(
@@ -14,7 +27,7 @@ Future<List<NetworkListItemView>> listNetworks(
 }) async {
   Future<List<NetworkListItemView>> run(NetworkBackend activeBackend) async {
     final networks = await env.store().load();
-    final instances = await activeBackend.collect(networks);
+    final instances = await _collectBestEffort(activeBackend, networks);
     return [
       for (final entry in networks.entries)
         NetworkListItemView.fromEntry(
@@ -40,7 +53,7 @@ Future<NetworkInspectView> inspectNetwork(
   Future<NetworkInspectView> run(NetworkBackend activeBackend) async {
     final networks = await env.store().load();
     final resolved = resolveNetwork(networks, query);
-    final instances = await activeBackend.collect({
+    final instances = await _collectBestEffort(activeBackend, {
       resolved.id: resolved.network,
     });
     return NetworkInspectView.fromEntry(
@@ -119,11 +132,21 @@ Future<List<String>> stopNetworks(
           if (entry.value.status != InstanceStatus.stopped) entry.key,
       ];
     } else {
+      final resolvedIds = <String>[];
       final seen = <String>{};
+      for (final query in queries) {
+        final resolved = resolveNetwork(networks, query);
+        if (seen.add(resolved.id)) resolvedIds.add(resolved.id);
+      }
+      final subset = <String, Network>{
+        for (final id in resolvedIds) id: networks[id]!,
+      };
+      final instances = await activeBackend.collect(subset);
       ids = [
-        for (final query in queries)
-          if (seen.add(resolveNetwork(networks, query).id))
-            resolveNetwork(networks, query).id,
+        for (final id in resolvedIds)
+          if ((instances[id]?.status ?? InstanceStatus.stopped) !=
+              InstanceStatus.stopped)
+            id,
       ];
     }
     if (ids.isNotEmpty) {

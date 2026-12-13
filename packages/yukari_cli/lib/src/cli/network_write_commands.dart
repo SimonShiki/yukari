@@ -144,7 +144,10 @@ final class NetworkUpdateCommand extends Command<int> {
     if (_ctx.isJson(this)) {
       _ctx.writeJson(res.toJson());
     } else if (!_ctx.isQuiet(this)) {
-      _ctx.out.writeln('Updated ${res.network.networkName} (${res.id}).');
+      final note = res.restartRequired
+          ? ' (restart the running network to apply changes)'
+          : '';
+      _ctx.out.writeln('Updated ${res.network.networkName} (${res.id}).$note');
     }
     return CliExitCode.ok;
   }

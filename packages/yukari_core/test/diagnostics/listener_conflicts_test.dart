@@ -74,5 +74,29 @@ void main() {
       expect(conflicts.single.networkId, 'a');
       expect(conflicts.single.conflictWithNetworkId, 'b');
     });
+
+    test('detects localhost/IPv4-mapped conflicts, trailing dot DNS, and redacts source URIs', () {
+      final a = Network()
+        ..networkName = 'alpha'
+        ..socks5Proxy = Uri.parse('socks5://user:pass@localhost:11010')
+        ..listeners = ['tcp://host.local.:11011'];
+      final b = Network()
+        ..networkName = 'beta'
+        ..listeners = [
+          'tcp://[::ffff:127.0.0.1]:11010',
+          'tcp://host.local:11011',
+        ];
+
+      final conflicts = auditAllPortConflicts({'a': a, 'b': b});
+      expect(conflicts, hasLength(2));
+      expect(
+        conflicts.every((c) => !c.source.contains('pass')),
+        isTrue,
+      );
+      expect(
+        conflicts.any((c) => c.source.contains('***')),
+        isTrue,
+      );
+    });
   });
 }

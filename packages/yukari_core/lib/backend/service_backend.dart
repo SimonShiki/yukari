@@ -33,12 +33,19 @@ final class ServiceUnavailableException implements Exception {
 /// announcing each attempt, so a service that is down does not make the pages
 /// that show it flicker.
 class ServiceBackend extends NetworkBackend {
-  ServiceBackend(this._locate) {
-    _connect().ignore();
+  ServiceBackend(
+    this._locate, {
+    bool autoConnect = true,
+    this.requestTimeout = const Duration(seconds: 10),
+  }) {
+    if (autoConnect) {
+      _connect().ignore();
+    }
   }
 
   /// Finds the running service; see [IpcEndpoint.locate].
   final Future<IpcEndpoint> Function() _locate;
+  final Duration requestTimeout;
 
   final _status = signal(BackendStatus.connecting);
   Client? _client;
@@ -115,7 +122,7 @@ class ServiceBackend extends NetworkBackend {
   }
 
   Future<Object?> _request(String method, [Object? params]) async =>
-      (await _connect()).sendRequest(method, params);
+      (await _connect()).sendRequest(method, params).timeout(requestTimeout);
 
   Future<Client> _connect() {
     if (_disposed) return Future.error(StateError('Backend disposed'));
@@ -128,7 +135,9 @@ class ServiceBackend extends NetworkBackend {
   Future<Client> _open() async {
     final Client client;
     try {
-      client = await connectIpc(await _locate());
+      final endpoint = await _locate();
+      if (_disposed) throw StateError('Backend disposed');
+      client = await connectIpc(endpoint);
     } catch (error) {
       // The backend may have been disposed while locating the service, and
       // its status signal was disposed with it.

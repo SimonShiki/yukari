@@ -28,9 +28,14 @@ String resolveDefaultDataDir({
   switch (os) {
     case 'linux':
       final xdgDataHome = env['XDG_DATA_HOME'];
+      final home = env['HOME'];
       final base = (xdgDataHome != null && xdgDataHome.isNotEmpty)
           ? xdgDataHome
-          : p.posix.join(env['HOME'] ?? '', '.local', 'share');
+          : (home != null && home.isNotEmpty)
+          ? p.posix.join(home, '.local', 'share')
+          : throw StateError(
+              'Cannot resolve Linux data directory: neither XDG_DATA_HOME nor HOME is set; pass --data-dir.',
+            );
       final primary = p.posix.join(base, linuxApplicationId);
       if (exists(primary)) return primary;
       final legacy = p.posix.join(base, linuxLegacyDirectoryName);
@@ -38,13 +43,24 @@ String resolveDefaultDataDir({
       return primary;
     case 'windows':
       final appData = env['APPDATA'];
+      final userProfile = env['USERPROFILE'];
       final base = (appData != null && appData.isNotEmpty)
           ? appData
-          : p.windows.join(env['USERPROFILE'] ?? '', 'AppData', 'Roaming');
+          : (userProfile != null && userProfile.isNotEmpty)
+          ? p.windows.join(userProfile, 'AppData', 'Roaming')
+          : throw StateError(
+              'Cannot resolve Windows data directory: neither APPDATA nor USERPROFILE is set; pass --data-dir.',
+            );
       return p.windows.join(base, windowsCompanyName, windowsProductName);
     case 'macos':
+      final home = env['HOME'];
+      if (home == null || home.isEmpty) {
+        throw StateError(
+          'Cannot resolve macOS data directory: HOME is not set; pass --data-dir.',
+        );
+      }
       return p.posix.join(
-        env['HOME'] ?? '',
+        home,
         'Library',
         'Application Support',
         linuxApplicationId,

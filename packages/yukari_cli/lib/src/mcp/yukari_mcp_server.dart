@@ -67,7 +67,7 @@ final class YukariMcpServer extends MCPServer with ToolsSupport {
     try {
       return await run();
     } catch (error) {
-      environment.logError('MCP tool error: $error');
+      environment.logError('MCP tool error: ${safeErrorMessage(error)}');
       return CallToolResult(
         isError: true,
         content: [TextContent(text: jsonEncode(errorPayload(error)))],

@@ -11,26 +11,49 @@ final _hostnamePattern = RegExp(
   r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.?$',
 );
 
+final _allNumericLabelsPattern = RegExp(r'^\d+(?:\.\d+)*\.?$');
+
 final _dnsOwnerLabelPattern = RegExp(
   r'^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?$',
 );
 
+final _decimalDigitsPattern = RegExp(r'^\d+$');
+
+int? _parseDecimalInt(String value) =>
+    _decimalDigitsPattern.hasMatch(value) ? int.tryParse(value) : null;
+
 bool isValidPort(int? port) => port != null && port >= 1 && port <= 65535;
 
-bool isValidListenerPort(int? port) => port != null && port >= 0 && port <= 65535;
+bool isValidListenerPort(int? port) =>
+    port != null && port >= 0 && port <= 65535;
+
+bool isValidIp(String value) => InternetAddress.tryParse(value) != null;
+
+bool isValidHostname(String value) => value.trim().length <= 32;
+
+bool isValidIntRange(String value, int min, int max) {
+  final number = int.tryParse(value.trim());
+  return number != null && number >= min && number <= max;
+}
 
 bool isValidHost(String value) {
   final host = value.trim();
   if (host.isEmpty) return false;
-  return InternetAddress.tryParse(host) != null ||
-      _hostnamePattern.hasMatch(host);
+  if (InternetAddress.tryParse(host) != null) return true;
+  if (!_hostnamePattern.hasMatch(host)) return false;
+  if (_allNumericLabelsPattern.hasMatch(host)) return false;
+  final normalized = host.endsWith('.')
+      ? host.substring(0, host.length - 1)
+      : host;
+  if (normalized.isEmpty || normalized.length > 253) return false;
+  return normalized.split('.').every((label) => label.length <= 63);
 }
 
 bool isValidCidr(String value, InternetAddressType type) {
   if (value.isEmpty) return true;
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
   final maxPrefix = type == InternetAddressType.IPv4 ? 32 : 128;
   return address?.type == type &&
       prefix != null &&
@@ -41,7 +64,7 @@ bool isValidCidr(String value, InternetAddressType type) {
 int? ipv4NetworkPrefix(String value) {
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
   if (address?.type == InternetAddressType.IPv4 &&
       prefix != null &&
       prefix >= 0 &&
@@ -55,7 +78,7 @@ int? ipv4NetworkPrefix(String value) {
 int? ipv6NetworkPrefix(String value) {
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
   if (address?.type == InternetAddressType.IPv6 &&
       prefix != null &&
       prefix >= 0 &&
@@ -113,7 +136,7 @@ bool isValidDnsRecordValue(String value, DnsRecordType type) {
 bool _validDnsRdata(String value, DnsRecordType type) {
   bool dnsName(String text) => text == '.' || isValidDnsZoneText(text);
   bool number(String text, [int max = 4294967295]) {
-    final parsed = int.tryParse(text);
+    final parsed = _parseDecimalInt(text);
     return parsed != null && parsed >= 0 && parsed <= max;
   }
 
@@ -150,6 +173,9 @@ bool _validDnsRdata(String value, DnsRecordType type) {
 }
 
 bool isValidStunServer(String value) {
+  if (value.isEmpty || RegExp(r'\s').hasMatch(value) || value.endsWith(':')) {
+    return false;
+  }
   final url = Uri.tryParse('stun://$value');
   return url != null &&
       url.path.isEmpty &&
@@ -165,14 +191,14 @@ bool isValidSocketAddress(String value) {
       .firstMatch(value.trim());
   if (match == null) return false;
   final address = InternetAddress.tryParse(match[1] ?? match[3] ?? '');
-  final port = int.tryParse(match[2] ?? match[4] ?? '');
+  final port = _parseDecimalInt(match[2] ?? match[4] ?? '');
   return address != null &&
       (address.type == InternetAddressType.IPv6) == (match[1] != null) &&
       isValidPort(port);
 }
 
 bool isValidPortRange(String value) {
-  final ports = value.split('-').map(int.tryParse).toList();
+  final ports = value.split('-').map(_parseDecimalInt).toList();
   if (ports.isEmpty ||
       ports.length > 2 ||
       ports.any((port) => !isValidPort(port))) {
@@ -192,10 +218,15 @@ bool isValidPrivateKey(String value) {
 
 bool isValidSocks5Proxy(String value) {
   if (value.isEmpty) return true;
+  if (RegExp(r'\s').hasMatch(value)) return false;
   final url = Uri.tryParse(value);
   return url != null &&
       url.scheme == 'socks5' &&
+      url.hasAuthority &&
       isValidHost(url.host) &&
+      url.path.isEmpty &&
+      !url.hasQuery &&
+      !url.hasFragment &&
       url.hasPort &&
       isValidPort(url.port);
 }
@@ -217,7 +248,11 @@ bool isValidPortForward(String value) {
 }
 
 final _listenerPortPattern = RegExp(
-  r'^[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@?#]+@)?(?:\[[^\]]+\]|[^:/?#]+):(\d+)(?=[/?#]|$)',
+  r'^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^\]]+\]|[^:/?#]+):(\d+)(?=[/?#]|$)',
+);
+
+final _listenerEmptyPortPattern = RegExp(
+  r'^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^\]]+\]|[^:/?#]+):(?=[/?#]|$)',
 );
 
 typedef ParsedListenerUri = ({
@@ -232,10 +267,12 @@ typedef ParsedListenerUri = ({
 ParsedListenerUri? parseListenerUri(String value) {
   final trimmed = value.trim();
   if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) return null;
+  if (_listenerEmptyPortPattern.hasMatch(trimmed)) return null;
   final uri = Uri.tryParse(trimmed);
   if (uri == null ||
       !uri.hasScheme ||
       !uri.hasAuthority ||
+      uri.userInfo.isNotEmpty ||
       uri.host.isEmpty ||
       uri.hasFragment) {
     return null;
@@ -243,9 +280,12 @@ ParsedListenerUri? parseListenerUri(String value) {
   final scheme = uri.scheme.toLowerCase();
   final supported = NodeProtocol.values.any((p) => p.name == scheme);
   if (!supported || !isValidHost(uri.host)) return null;
+  if (scheme != 'ws' && scheme != 'wss') {
+    if (uri.path.isNotEmpty || uri.hasQuery) return null;
+  }
   final portMatch = _listenerPortPattern.firstMatch(trimmed);
   if (portMatch != null) {
-    final port = int.tryParse(portMatch.group(1)!);
+    final port = _parseDecimalInt(portMatch.group(1)!);
     if (!isValidListenerPort(port)) return null;
     return (scheme: scheme, host: uri.host, port: port, uri: uri);
   }
@@ -273,9 +313,19 @@ bool isValidListenerString(String value, {bool allowDynamicPort = true}) {
 }
 
 bool isValidListenerUri(Uri uri, {bool allowDynamicPort = true}) {
+  if (!uri.hasScheme ||
+      !uri.hasAuthority ||
+      uri.userInfo.isNotEmpty ||
+      uri.host.isEmpty ||
+      uri.hasFragment) {
+    return false;
+  }
   final scheme = uri.scheme.toLowerCase();
   final supported = NodeProtocol.values.any((p) => p.name == scheme);
   if (!supported || !isValidHost(uri.host)) return false;
+  if (scheme != 'ws' && scheme != 'wss') {
+    if (uri.path.isNotEmpty || uri.hasQuery) return false;
+  }
   if (uri.hasPort) {
     return allowDynamicPort ? isValidListenerPort(uri.port) : isValidPort(uri.port);
   }

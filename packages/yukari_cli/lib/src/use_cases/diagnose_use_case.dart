@@ -159,10 +159,15 @@ Future<DiagnoseReport> diagnoseConnectivity(
 
     String? natPublicAddress;
     String? natType;
+    String? natProbeError;
     if (probeNat) {
-      final probe = await env.probeNat();
-      natPublicAddress = probe.publicAddress;
-      natType = probe.natType.name;
+      try {
+        final probe = await env.probeNat();
+        natPublicAddress = probe.publicAddress;
+        natType = probe.natType.name;
+      } catch (error) {
+        natProbeError = error.toString();
+      }
     }
 
     final findings = <String>[
@@ -175,6 +180,7 @@ Future<DiagnoseReport> diagnoseConnectivity(
         'Detected ${failedInstances.length} failed instance(s).',
       if (relayPeers > 0)
         '$relayPeers of $totalRemote remote peer(s) are using relay.',
+      if (natProbeError != null) 'STUN NAT probe failed: $natProbeError',
     ];
 
     return DiagnoseReport(

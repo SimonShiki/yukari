@@ -503,6 +503,28 @@ void main() {
     await serve(() => {'n1': '{"running":true}'}, valid: true);
     await serve(() => {'n1': 123}, valid: false);
   });
+
+  test('ServiceBackend with autoConnect=false defers _locate and dispose stops _open', () async {
+    var locateCalls = 0;
+    final gate = Completer<IpcEndpoint>();
+    final lazy = ServiceBackend(
+      () {
+        locateCalls++;
+        return gate.future;
+      },
+      autoConnect: false,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(locateCalls, 0);
+
+    final pending = lazy.collectInfos();
+    await Future<void>.delayed(Duration.zero);
+    expect(locateCalls, 1);
+
+    await lazy.dispose();
+    gate.complete(IpcEndpoint(InternetAddress.loopbackIPv4, 1));
+    await expectLater(pending, throwsA(isA<ServiceUnavailableException>()));
+  });
 }
 
 /// A network with Magic DNS on.

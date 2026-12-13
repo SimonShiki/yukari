@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../models/models.dart';
+import '../utils/redact_uri.dart';
 import 'validation_rules.dart';
 
 /// Default local listener port used by EasyTier.
@@ -28,7 +29,7 @@ final class LocalBinding {
   final int port;
   final String source;
 
-  String get formatted => '${family.name}://$host:$port';
+  String get formatted => formatListenerUri(family.name, host, port);
 }
 
 TransportFamily? transportFamilyOf(String scheme) =>
@@ -83,7 +84,10 @@ List<LocalBinding> localBindingsOf(
       excluded = true;
       continue;
     }
-    if (bindingFromListener(listener, source: 'listener:$listener')
+    if (bindingFromListener(
+          listener,
+          source: 'listener:${redactUriString(listener)}',
+        )
         case final binding?) {
       result.add(binding);
     }
@@ -117,7 +121,7 @@ List<LocalBinding> localBindingsOf(
         TransportFamily.tcp,
         socks.host,
         socks.port,
-        source: 'socks5_proxy:$socks',
+        source: 'socks5_proxy:${redactUriCredentials(socks)}',
       ),
     );
   }
@@ -146,11 +150,39 @@ String _stripBrackets(String host) {
 
 bool _isAllZero(InternetAddress ip) => ip.rawAddress.every((b) => b == 0);
 
+InternetAddress? _parseConflictAddress(String raw) {
+  final ip = InternetAddress.tryParse(raw);
+  if (ip == null) return null;
+  if (ip.type == InternetAddressType.IPv6) {
+    final bytes = ip.rawAddress;
+    // Unwrap IPv4-mapped IPv6 (`::ffff:a.b.c.d`) so it matches IPv4 bindings.
+    final isV4Mapped =
+        bytes.length == 16 &&
+        bytes.take(10).every((b) => b == 0) &&
+        bytes[10] == 0xff &&
+        bytes[11] == 0xff;
+    if (isV4Mapped) {
+      return InternetAddress.fromRawAddress(bytes.sublist(12));
+    }
+  }
+  return ip;
+}
+
+String _normalizeHostName(String host) {
+  final lower = host.toLowerCase();
+  return lower.endsWith('.') ? lower.substring(0, lower.length - 1) : lower;
+}
+
+bool _isLocalhost(String host, InternetAddress? ip) {
+  if (ip != null) return ip.isLoopback;
+  return _normalizeHostName(host) == 'localhost';
+}
+
 bool _hostsConflict(String a, String b) {
   final normA = _stripBrackets(a);
   final normB = _stripBrackets(b);
-  final ipA = InternetAddress.tryParse(normA);
-  final ipB = InternetAddress.tryParse(normB);
+  final ipA = _parseConflictAddress(normA);
+  final ipB = _parseConflictAddress(normB);
 
   final v6WildA =
       ipA != null && ipA.type == InternetAddressType.IPv6 && _isAllZero(ipA);
@@ -173,8 +205,11 @@ bool _hostsConflict(String a, String b) {
           (i) => i,
         ).every((i) => ipA.rawAddress[i] == ipB.rawAddress[i]);
   }
+  if (_isLocalhost(normA, ipA) && _isLocalhost(normB, ipB)) {
+    return true;
+  }
   if (ipA == null && ipB == null) {
-    return normA.toLowerCase() == normB.toLowerCase();
+    return _normalizeHostName(normA) == _normalizeHostName(normB);
   }
   return false;
 }

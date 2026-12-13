@@ -39,7 +39,7 @@ Future<ConfigValidationResult> validateConfigContent(
         ValidationIssue(
           category: 'syntax',
           field: normalizedFormat,
-          message: 'Failed to parse $normalizedFormat: $error',
+          message: 'Failed to parse $normalizedFormat: ${safeErrorMessage(error)}',
         ),
       ],
       conflicts: const [],
@@ -78,17 +78,24 @@ Future<ConfigValidationResult> validateCliTarget(
   YukariEnvironment env,
   String target, {
   String? format,
+  String? targetNetwork,
 }) async {
   final file = File(target);
   if (await file.exists()) {
     final content = await file.readAsString();
     final inferred =
         format ?? (target.toLowerCase().endsWith('.json') ? 'json' : 'toml');
-    return validateConfigContent(env, format: inferred, content: content);
+    return validateConfigContent(
+      env,
+      format: inferred,
+      content: content,
+      targetNetwork: targetNetwork,
+    );
   }
 
   final looksLikeFile =
       target.contains(Platform.pathSeparator) ||
+      (Platform.isWindows && target.contains('/')) ||
       target.toLowerCase().endsWith('.toml') ||
       target.toLowerCase().endsWith('.json');
 

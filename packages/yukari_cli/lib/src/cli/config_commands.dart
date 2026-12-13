@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -26,11 +27,16 @@ final class ConfigCommand extends Command<int> {
 
 final class _ConfigValidateCommand extends Command<int> {
   _ConfigValidateCommand(this._ctx) {
-    argParser.addOption(
-      'format',
-      allowed: const ['toml', 'json'],
-      help: 'Config format when validating a file or stdin.',
-    );
+    argParser
+      ..addOption(
+        'format',
+        allowed: const ['toml', 'json'],
+        help: 'Config format when validating a file or stdin.',
+      )
+      ..addOption(
+        'target-network',
+        help: 'Existing network ID or name to exclude from self-conflicts.',
+      );
   }
 
   final CliContext _ctx;
@@ -43,29 +49,36 @@ final class _ConfigValidateCommand extends Command<int> {
       'Validate config syntax, fields, port conflicts, and security policy.';
 
   @override
-  String get invocation => '${super.invocation} [file | <network>]';
+  String get invocation => '${super.invocation} [file | - | <network>]';
 
   @override
   Future<int> run() async {
     final rest = argResults!.rest;
     final format = argResults!.option('format');
+    final targetNetwork = argResults!.option('target-network');
     final env = _ctx.buildEnvironment(this);
     final ConfigValidationResult result;
 
-    if (rest.isEmpty) {
-      if (stdin.hasTerminal) {
-        usageException('Expected a file path, <network>, or piped stdin.');
+    if (rest.isEmpty || (rest.length == 1 && rest.single == '-')) {
+      if (rest.isEmpty && stdin.hasTerminal) {
+        usageException('Expected a file path, "-", <network>, or piped stdin.');
       }
-      final content = await stdin.transform(const SystemEncoding().decoder).join();
+      final content = await stdin.transform(utf8.decoder).join();
       result = await validateConfigContent(
         env,
         format: format ?? 'toml',
         content: content,
+        targetNetwork: targetNetwork,
       );
     } else if (rest.length == 1) {
-      result = await validateCliTarget(env, rest.single, format: format);
+      result = await validateCliTarget(
+        env,
+        rest.single,
+        format: format,
+        targetNetwork: targetNetwork,
+      );
     } else {
-      usageException('Expected at most one [file | <network>] argument.');
+      usageException('Expected at most one [file | - | <network>] argument.');
     }
 
     if (_ctx.isJson(this)) {
@@ -238,7 +251,12 @@ final class _ConfigApplyCommand extends Command<int> {
     if (_ctx.isJson(this)) {
       _ctx.writeJson(res.toJson());
     } else if (!_ctx.isQuiet(this)) {
-      _ctx.out.writeln('Applied config to ${res.network.networkName} (${res.id}).');
+      final note = res.restartRequired
+          ? ' (restart the running network to apply changes)'
+          : '';
+      _ctx.out.writeln(
+        'Applied config to ${res.network.networkName} (${res.id}).$note',
+      );
     }
     return CliExitCode.ok;
   }
@@ -249,7 +267,7 @@ Future<({String format, String content})> _readConfigSource(
   String? formatOption,
 }) async {
   if (pathOrDash == '-') {
-    final content = await stdin.transform(const SystemEncoding().decoder).join();
+    final content = await stdin.transform(utf8.decoder).join();
     return (format: formatOption ?? 'toml', content: content);
   }
   final file = File(pathOrDash);

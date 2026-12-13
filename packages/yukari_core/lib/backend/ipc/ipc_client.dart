@@ -35,15 +35,18 @@ Future<Client> connectIpc(
 
 /// The version the service at [endpoint] runs, or null when it cannot be
 /// reached; see `serviceVersion`.
-Future<int?> runningServiceVersion(IpcEndpoint endpoint) async {
+Future<int?> runningServiceVersion(
+  IpcEndpoint endpoint, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
   final Client client;
   try {
-    client = await connectIpc(endpoint);
+    client = await connectIpc(endpoint, timeout: timeout);
   } catch (_) {
     return null;
   }
   try {
-    return await client.sendRequest('version') as int;
+    return await client.sendRequest('version').timeout(timeout) as int;
   } on RpcException catch (error) {
     // Services from before versions existed lack the method.
     if (error.code == error_code.METHOD_NOT_FOUND) return 0;

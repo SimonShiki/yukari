@@ -6,6 +6,7 @@ import '../models/node.dart';
 import '../utils/dns_name.dart';
 import '../utils/easytier_config_serializer.dart';
 import '../utils/line_formats.dart';
+import '../utils/redact_uri.dart';
 import 'validation_rules.dart';
 
 /// A structured configuration validation issue.
@@ -69,7 +70,10 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     );
   }
   if (!isValidSocks5Proxy(network.socks5Proxy?.toString() ?? '')) {
-    add('socks5Proxy', 'Invalid SOCKS5 proxy URL: ${network.socks5Proxy}');
+    final safeProxy = network.socks5Proxy == null
+        ? null
+        : redactUriCredentials(network.socks5Proxy!);
+    add('socks5Proxy', 'Invalid SOCKS5 proxy URL: $safeProxy');
   }
 
   final flags = network.flags;
@@ -82,6 +86,24 @@ List<ValidationIssue> validateNetworkFields(Network network) {
   if (flags.quicListenPort case final quicPort? when !isValidPort(quicPort)) {
     add('flags.quicListenPort', 'QUIC listen port must be between 1 and 65535');
   }
+  if (flags.foreignRelayBpsLimit case final limit? when limit < 1) {
+    add(
+      'flags.foreignRelayBpsLimit',
+      'Foreign relay bandwidth limit must be at least 1 bps',
+    );
+  }
+  if (flags.instanceReceiveBpsLimit case final limit? when limit < 1) {
+    add(
+      'flags.instanceReceiveBpsLimit',
+      'Instance receive bandwidth limit must be at least 1 bps',
+    );
+  }
+  if (flags.socketMark case final mark? when mark < 0 || mark > 0xffffffff) {
+    add(
+      'flags.socketMark',
+      'Socket mark must be between 0 and 4294967295',
+    );
+  }
 
   if (!isValidDnsZoneText(network.effectiveDnsDomain)) {
     add('dns.domain', 'Invalid Magic DNS domain: ${network.effectiveDnsDomain}');
@@ -91,17 +113,20 @@ List<ValidationIssue> validateNetworkFields(Network network) {
   for (final node in network.nodes) {
     final urlText = node.url.toString().trim();
     if (!isValidNodeUrl(urlText, node.url) || !isValidHost(node.url.host)) {
-      add('nodes', 'Invalid peer URL: ${node.url}');
+      add('nodes', 'Invalid peer URL: ${redactUriCredentials(node.url)}');
     }
   }
   for (final listener in network.listeners) {
     if (!isValidListenerString(listener)) {
-      add('listeners', 'Invalid listener URI: $listener');
+      add('listeners', 'Invalid listener URI: ${redactUriString(listener)}');
     }
   }
   for (final mapped in network.mappedListeners) {
     if (!isValidListenerUri(mapped, allowDynamicPort: false)) {
-      add('mappedListeners', 'Invalid mapped listener URI: $mapped');
+      add(
+        'mappedListeners',
+        'Invalid mapped listener URI: ${redactUriCredentials(mapped)}',
+      );
     }
   }
   for (final proxy in network.proxyNetworks) {
@@ -150,11 +175,40 @@ List<ValidationIssue> validateNetworkFields(Network network) {
   if (!isValidPrivateKey(network.secureMode?.localPrivateKey ?? '')) {
     add('secureMode.localPrivateKey', 'Private key must be 32-byte base64');
   }
+  for (final cred in network.managedCredentials) {
+    if (cred.id.trim().isEmpty) {
+      add('managedCredentials.id', 'Managed credential ID cannot be empty');
+    }
+    if (cred.secret.trim().isEmpty) {
+      add(
+        'managedCredentials.secret',
+        'Managed credential secret cannot be empty',
+      );
+    }
+    if (cred.expiryUnix < 0) {
+      add(
+        'managedCredentials.expiryUnix',
+        'Managed credential expiryUnix must be non-negative',
+      );
+    }
+    for (final cidr in cred.allowedProxyCidrs) {
+      if (cidr.isEmpty ||
+          (!isValidCidr(cidr, InternetAddressType.IPv4) &&
+              !isValidCidr(cidr, InternetAddressType.IPv6))) {
+        add(
+          'managedCredentials.allowedProxyCidrs',
+          'Invalid allowed proxy CIDR: $cidr',
+        );
+      }
+    }
+  }
 
   try {
     network.toEasyTierToml(includeSecrets: false);
   } on StateError catch (error) {
     add('additionalConfiguration', error.message);
+  } on Object catch (error) {
+    add('additionalConfiguration', 'TOML serialization failed: $error');
   }
 
   return issues;

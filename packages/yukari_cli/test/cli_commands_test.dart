@@ -222,4 +222,85 @@ network_name = "candidate"
     expect(out.toString(), isEmpty);
     expect(err.toString(), isNotEmpty);
   });
+
+  test('offline list/inspect, diagnose probeNat failure, status args, --json handling, and FormatException sanitization', () async {
+    final offlineBackend = FakeCliBackend(unavailable: true);
+
+    final listOut = StringBuffer();
+    final listCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'list'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: listOut,
+    );
+    expect(listCode, CliExitCode.ok);
+    expect(
+      (jsonDecode(listOut.toString()) as Map<String, Object?>)['networks'],
+      hasLength(3),
+    );
+
+    final inspectOut = StringBuffer();
+    final inspectCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'inspect', 'alpha'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: inspectOut,
+    );
+    expect(inspectCode, CliExitCode.ok);
+    expect((jsonDecode(inspectOut.toString()) as Map)['status'], 'stopped');
+
+    final diagOut = StringBuffer();
+    final diagCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'diagnose', '--probe-nat'],
+      environmentBuilder: (dir) => testEnvironment(
+        dataDir: dir ?? dataDir,
+        backend: FakeCliBackend(rawInfos: {'id-a': sampleInstanceJson()}),
+        probeNat: () => Future.error(const SocketException('network unreachable')),
+      ),
+      out: diagOut,
+    );
+    expect(diagCode, CliExitCode.ok);
+    final diagJson = jsonDecode(diagOut.toString()) as Map<String, Object?>;
+    expect(
+      (diagJson['findings'] as List).join('\n'),
+      contains('STUN NAT probe failed'),
+    );
+
+    final statusExtraCode = await runYukariCli(
+      ['--data-dir', dataDir, 'status', 'unexpected'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: StringBuffer(),
+      err: StringBuffer(),
+    );
+    expect(statusExtraCode, CliExitCode.usageError);
+
+    final jsonUsageOut = StringBuffer();
+    final jsonUsageCode = await runYukariCli(
+      ['--json', 'status', '--no-such-flag'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: jsonUsageOut,
+      err: StringBuffer(),
+    );
+    expect(jsonUsageCode, CliExitCode.usageError);
+    expect((jsonDecode(jsonUsageOut.toString()) as Map)['code'], 'usage_error');
+
+    final dataDirEdgeOut = StringBuffer();
+    final dataDirEdgeErr = StringBuffer();
+    await runYukariCli(
+      ['--data-dir', '--json', 'status'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: dataDirEdgeOut,
+      err: dataDirEdgeErr,
+    );
+    expect(dataDirEdgeOut.toString().trim(), isNot(startsWith('{')));
+
+    final sanitized = safeErrorMessage(
+      const FormatException('bad syntax', 'SECRET_SHOULD_NOT_LEAK', 4),
+    );
+    expect(sanitized, isNot(contains('SECRET_SHOULD_NOT_LEAK')));
+    expect(sanitized, contains('bad syntax'));
+  });
 }

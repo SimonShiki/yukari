@@ -25,6 +25,7 @@ PortForward _$PortForwardFromJson(Map<String, dynamic> json) => PortForward(
   protocol: json['protocol'] as String,
   bindAddress: json['bindAddress'] as String,
   destinationAddress: json['destinationAddress'] as String,
+  comment: json['comment'] as String?,
 );
 
 Map<String, dynamic> _$PortForwardToJson(PortForward instance) =>
@@ -32,6 +33,7 @@ Map<String, dynamic> _$PortForwardToJson(PortForward instance) =>
       'protocol': instance.protocol,
       'bindAddress': instance.bindAddress,
       'destinationAddress': instance.destinationAddress,
+      'comment': instance.comment,
     };
 
 VpnPortalClient _$VpnPortalClientFromJson(Map<String, dynamic> json) =>

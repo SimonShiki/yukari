@@ -1,3 +1,4 @@
+import 'package:args/command_runner.dart' show UsageException;
 import 'package:json_rpc_2/json_rpc_2.dart' show RpcException;
 import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/storage/network_store.dart';
@@ -53,8 +54,22 @@ final class ConfigValidationFailureException implements Exception {
       : result.issues.map((i) => '[${i.category}] ${i.field}: ${i.message}').join('; ');
 }
 
+/// Returns an error message stripped of any [FormatException.source] text,
+/// preventing secret leakage when parsing configs fails.
+String safeErrorMessage(Object error) => switch (error) {
+  FormatException e =>
+    e.offset == null ? e.message : '${e.message} (at offset ${e.offset})',
+  _ => error.toString(),
+};
+
 /// Maps [error] to a structured, secret-free JSON error payload.
 Map<String, Object?> errorPayload(Object error) => switch (error) {
+  UsageException e => {
+    'ok': false,
+    'code': 'usage_error',
+    'message': e.message,
+    'usage': e.usage,
+  },
   ServiceUnavailableException e => {
     'ok': false,
     'code': 'service_unavailable',
@@ -104,6 +119,6 @@ Map<String, Object?> errorPayload(Object error) => switch (error) {
   _ => {
     'ok': false,
     'code': 'internal_error',
-    'message': error.toString(),
+    'message': safeErrorMessage(error),
   },
 };

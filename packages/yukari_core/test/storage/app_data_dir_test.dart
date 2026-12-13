@@ -51,4 +51,28 @@ void main() {
       '/Users/alice/Library/Application Support/top.simonshiki.yukari',
     );
   });
+
+  test('fails closed when required environment variables are missing', () {
+    expect(
+      () => resolveDefaultDataDir(
+        operatingSystem: 'linux',
+        environment: const {},
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => resolveDefaultDataDir(
+        operatingSystem: 'windows',
+        environment: const {},
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => resolveDefaultDataDir(
+        operatingSystem: 'macos',
+        environment: const {},
+      ),
+      throwsStateError,
+    );
+  });
 }

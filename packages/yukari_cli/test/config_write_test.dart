@@ -267,5 +267,128 @@ network_secret = "IMPORT_SECRET"
       out: StringBuffer(),
     );
     expect(applyCode, CliExitCode.validationError);
+
+    final redactedSecureFile = p.join(dataDir, 'redacted-secure.json');
+    await File(redactedSecureFile).writeAsString(
+      jsonEncode({
+        'networkName': 'imported',
+        'networkSecret': 'IMPORT_SECRET',
+        'secureMode': {'enabled': true, 'hasPrivateKey': true},
+      }),
+    );
+    final secureApplyCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'apply', 'imported', redactedSecureFile],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(secureApplyCode, CliExitCode.validationError);
+
+    final secretlessTomlFile = p.join(dataDir, 'secretless.toml');
+    await File(secretlessTomlFile).writeAsString('''
+[network_identity]
+network_name = "imported"
+''');
+    final secretlessApplyCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'apply', 'imported', secretlessTomlFile],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(secretlessApplyCode, CliExitCode.validationError);
+
+    final redactedUriToml = p.join(dataDir, 'redacted-uri.toml');
+    await File(redactedUriToml).writeAsString('''
+socks5_proxy = "socks5://***@127.0.0.1:1080"
+[network_identity]
+network_name = "no-secret"
+''');
+    final redactedUriCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'import', redactedUriToml],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(redactedUriCode, CliExitCode.validationError);
+  });
+
+  test('create normalizes empty fields, rejects invalid id, and delete respects expectedUpdatedAt before stopping', () async {
+    final blankOut = StringBuffer();
+    final blankIdCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'create', 'net-one', '--id', '  '],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: blankOut,
+    );
+    expect(blankIdCode, CliExitCode.validationError);
+
+    final createOut = StringBuffer();
+    final createCode = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'net-one',
+        '--id',
+        'id-1',
+        '--hostname',
+        '  ',
+        '--ipv4',
+        '',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: createOut,
+    );
+    expect(createCode, CliExitCode.ok);
+    final created = jsonDecode(createOut.toString()) as Map<String, Object?>;
+    final config = created['config'] as Map<String, Object?>;
+    expect(config['hostname'], isNull);
+    expect(config['ipv4'], isNull);
+
+    final collideCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'create', 'net-two', '--id', 'net-one'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(collideCode, CliExitCode.validationError);
+
+    final backend = FakeCliBackend(
+      rawInfos: {'id-1': sampleInstanceJson(running: true)},
+    );
+    final staleDeleteCode = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'delete',
+        'net-one',
+        '--stop',
+        '--expected-updated-at',
+        '2000-01-01T00:00:00Z',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+      out: StringBuffer(),
+    );
+    expect(staleDeleteCode, CliExitCode.validationError);
+    expect(backend.stopped, isEmpty);
+
+    final updateOut = StringBuffer();
+    final updateCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'update', 'net-one', '--mtu', '1360'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+      out: updateOut,
+    );
+    expect(updateCode, CliExitCode.ok);
+    expect(
+      (jsonDecode(updateOut.toString()) as Map<String, Object?>)['restartRequired'],
+      isTrue,
+    );
   });
 }

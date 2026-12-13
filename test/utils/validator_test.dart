@@ -284,4 +284,12 @@ void main() {
     expect(validateNetwork(Network()..routes = ['10.0.0.1/8']), isNotNull);
     expect(validateNetwork(Network()..udpWhitelist = ['x']), isNotNull);
   });
+
+  test('rejects strict validation edge cases shared with core', () {
+    expect(validateCidr('10.0.0.0/-1', InternetAddressType.IPv4), isNotNull);
+    expect(validateCidr('10.0.0.0/+24', InternetAddressType.IPv4), isNotNull);
+    expect(validateHost('123.456'), isNotNull);
+    expect(validateStunServer('stun.example.com:'), isNotNull);
+    expect(validateSocks5Proxy('socks5://127.0.0.1:1080/path'), isNotNull);
+  });
 }

@@ -60,14 +60,12 @@ Future<int> runYukariCli(
         ..addCommand(DiagnoseCommand(context))
         ..addCommand(McpCommand(context));
 
-  final jsonMode = args.contains('--json');
+  final jsonMode = _detectJsonMode(args);
   try {
     final code = await runner.run(args);
     return code ?? CliExitCode.ok;
   } on UsageException catch (error) {
-    errSink
-      ..writeln(error.message)
-      ..writeln(error.usage);
+    _reportError(error, jsonMode: jsonMode, out: outSink, err: errSink);
     return CliExitCode.usageError;
   } on ServiceUnavailableException catch (error) {
     _reportError(error, jsonMode: jsonMode, out: outSink, err: errSink);
@@ -93,6 +91,31 @@ Future<int> runYukariCli(
   }
 }
 
+bool _detectJsonMode(List<String> args) {
+  var jsonFlag = false;
+  var skipNext = false;
+  for (final arg in args) {
+    if (skipNext) {
+      skipNext = false;
+      continue;
+    }
+    if (arg == '--') break;
+    if (arg == '--data-dir') {
+      skipNext = true;
+      continue;
+    }
+    if (arg == '--json') {
+      jsonFlag = true;
+      continue;
+    }
+    if (!arg.startsWith('-')) {
+      if (arg == 'mcp') return false;
+      break;
+    }
+  }
+  return jsonFlag;
+}
+
 void _reportError(
   Object error, {
   required bool jsonMode,
@@ -101,7 +124,11 @@ void _reportError(
 }) {
   if (jsonMode) {
     out.writeln(encodeJsonOutput(errorPayload(error)));
+  } else if (error is UsageException) {
+    err
+      ..writeln(error.message)
+      ..writeln(error.usage);
   } else {
-    err.writeln(error);
+    err.writeln(safeErrorMessage(error));
   }
 }

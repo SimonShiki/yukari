@@ -19,11 +19,13 @@ final class NetworkMutationResult {
     required this.id,
     required this.action,
     required this.network,
+    this.restartRequired = false,
   });
 
   final String id;
   final String action;
   final Network network;
+  final bool restartRequired;
 
   Map<String, Object?> toJson() => {
     'ok': true,
@@ -35,6 +37,7 @@ final class NetworkMutationResult {
         network.networkSecret != null && network.networkSecret!.isNotEmpty,
     'createdAt': network.createdAt.toUtc().toIso8601String(),
     'updatedAt': network.updatedAt.toUtc().toIso8601String(),
+    'restartRequired': restartRequired,
     'config': redactNetworkJson(network),
   };
 }
@@ -55,11 +58,15 @@ Future<NetworkMutationResult> createNetwork(
   final result = await env.writableStore().mutate((current) {
     final targetId = _resolveNewId(current, id);
     final now = DateTime.now().toUtc();
+    final trimmedHostname = hostname?.trim();
+    final trimmedIpv4 = ipv4?.trim();
     final network = Network(
       networkName: networkName.trim(),
       networkSecret: secret,
-      hostname: hostname?.trim(),
-      ipv4: ipv4?.trim(),
+      hostname: (trimmedHostname == null || trimmedHostname.isEmpty)
+          ? null
+          : trimmedHostname,
+      ipv4: (trimmedIpv4 == null || trimmedIpv4.isEmpty) ? null : trimmedIpv4,
       dhcp: dhcp,
       nodes: [for (final raw in peers) _parseNode(raw)],
       listeners: listeners == null
@@ -99,7 +106,10 @@ Future<NetworkMutationResult> importNetworkConfig(
   } on ConfigInputException {
     rethrow;
   } catch (error) {
-    throw ConfigInputException('Failed to parse $format: $error');
+    throw ConfigInputException('Failed to parse $format: ${safeErrorMessage(error)}');
+  }
+  if (format.trim().toLowerCase() == 'toml') {
+    assertTomlDoesNotStripSecrets(parsed, null);
   }
 
   if (nameOverride != null) parsed.networkName = nameOverride.trim();
@@ -129,6 +139,7 @@ Future<NetworkMutationResult> applyNetworkConfig(
   required String format,
   required String content,
   DateTime? expectedUpdatedAt,
+  NetworkBackend? backend,
 }) async {
   final Network parsed;
   try {
@@ -140,13 +151,16 @@ Future<NetworkMutationResult> applyNetworkConfig(
   } on ConfigInputException {
     rethrow;
   } catch (error) {
-    throw ConfigInputException('Failed to parse $format: $error');
+    throw ConfigInputException('Failed to parse $format: ${safeErrorMessage(error)}');
   }
 
   final isToml = format.trim().toLowerCase() == 'toml';
   final result = await env.writableStore().mutate((current) {
     final resolved = resolveNetwork(current, query);
     _checkConcurrency(resolved, expectedUpdatedAt);
+    if (isToml) {
+      assertTomlDoesNotStripSecrets(parsed, resolved.network);
+    }
     parsed
       ..createdAt = resolved.network.createdAt
       ..updatedAt = DateTime.now().toUtc();
@@ -165,7 +179,19 @@ Future<NetworkMutationResult> applyNetworkConfig(
       network: parsed,
     );
   });
-  return result.value;
+  final saved = result.value;
+  final restartRequired = await _isNetworkRunning(
+    env,
+    saved.id,
+    saved.network,
+    backend: backend,
+  );
+  return NetworkMutationResult(
+    id: saved.id,
+    action: saved.action,
+    network: saved.network,
+    restartRequired: restartRequired,
+  );
 }
 
 /// Applies a partial, secret-preserving update to a saved network.
@@ -186,6 +212,7 @@ Future<NetworkMutationResult> updateNetwork(
   bool? disableP2p,
   bool? acceptDns,
   DateTime? expectedUpdatedAt,
+  NetworkBackend? backend,
 }) async {
   final result = await env.writableStore().mutate((current) {
     final resolved = resolveNetwork(current, query);
@@ -246,10 +273,21 @@ Future<NetworkMutationResult> updateNetwork(
       network: updated,
     );
   });
-  return result.value;
+  final saved = result.value;
+  final restartRequired = await _isNetworkRunning(
+    env,
+    saved.id,
+    saved.network,
+    backend: backend,
+  );
+  return NetworkMutationResult(
+    id: saved.id,
+    action: saved.action,
+    network: saved.network,
+    restartRequired: restartRequired,
+  );
 }
 
-/// Deletes a saved network, optionally stopping a running instance first.
 Future<({String id, String networkName, bool stoppedBeforeDelete})>
 deleteNetwork(
   YukariEnvironment env,
@@ -258,40 +296,39 @@ deleteNetwork(
   DateTime? expectedUpdatedAt,
   NetworkBackend? backend,
 }) async {
-  final initial = await env.store().load();
-  final target = resolveNetwork(initial, query);
-  _checkConcurrency(target, expectedUpdatedAt);
-
-  var stoppedBeforeDelete = false;
-  Future<void> ensureNotRunning(NetworkBackend activeBackend) async {
-    try {
-      final instances = await activeBackend.collect({target.id: target.network});
-      final instance = instances[target.id];
-      if (instance != null && instance.status != InstanceStatus.stopped) {
-        if (!stopIfRunning) {
-          throw ConfigInputException(
-            'Network "${target.network.networkName}" (${target.id}) is '
-            'currently ${instance.status.name}; stop it first or pass '
-            '--stop / stopIfRunning: true.',
-          );
-        }
-        await activeBackend.stop([target.id]);
-        stoppedBeforeDelete = true;
-      }
-    } on ServiceUnavailableException {
-      // Service is offline, so no instance is running via IPC.
-    }
-  }
-
-  if (backend != null) {
-    await ensureNotRunning(backend);
-  } else {
-    await env.withBackend(ensureNotRunning);
-  }
-
-  final result = await env.writableStore().mutate((current) {
-    final resolved = resolveNetwork(current, target.id);
+  final result = await env.writableStore().mutate((current) async {
+    final resolved = resolveNetwork(current, query);
     _checkConcurrency(resolved, expectedUpdatedAt);
+
+    var stoppedBeforeDelete = false;
+    Future<void> ensureNotRunning(NetworkBackend activeBackend) async {
+      try {
+        final instances = await activeBackend.collect({
+          resolved.id: resolved.network,
+        });
+        final instance = instances[resolved.id];
+        if (instance != null && instance.status != InstanceStatus.stopped) {
+          if (!stopIfRunning) {
+            throw ConfigInputException(
+              'Network "${resolved.network.networkName}" (${resolved.id}) is '
+              'currently ${instance.status.name}; stop it first or pass '
+              '--stop / stopIfRunning: true.',
+            );
+          }
+          await activeBackend.stop([resolved.id]);
+          stoppedBeforeDelete = true;
+        }
+      } on ServiceUnavailableException {
+        // Service is offline, so no instance is running via IPC.
+      }
+    }
+
+    if (backend != null) {
+      await ensureNotRunning(backend);
+    } else {
+      await env.withBackend(ensureNotRunning);
+    }
+
     current.remove(resolved.id);
     return (
       id: resolved.id,
@@ -302,10 +339,43 @@ deleteNetwork(
   return result.value;
 }
 
+Future<bool> _isNetworkRunning(
+  YukariEnvironment env,
+  String id,
+  Network network, {
+  NetworkBackend? backend,
+}) async {
+  try {
+    Future<bool> check(NetworkBackend activeBackend) async {
+      final instances = await activeBackend.collect({id: network});
+      final instance = instances[id];
+      return instance != null && instance.status != InstanceStatus.stopped;
+    }
+
+    return backend != null ? await check(backend) : await env.withBackend(check);
+  } on ServiceUnavailableException {
+    return false;
+  }
+}
+
 String _resolveNewId(Map<String, Network> current, String? id) {
-  final candidate = (id == null || id.trim().isEmpty) ? _uuid.v4() : id.trim();
+  if (id == null) return _uuid.v4();
+  final candidate = id.trim();
+  if (candidate.isEmpty) {
+    throw const ConfigInputException('Network ID cannot be blank.');
+  }
+  if (RegExp(r'[\x00-\x1f/\\]').hasMatch(candidate)) {
+    throw const ConfigInputException(
+      'Network ID cannot contain control characters or path separators.',
+    );
+  }
   if (current.containsKey(candidate)) {
     throw ConfigInputException('Network ID "$candidate" already exists.');
+  }
+  if (current.values.any((n) => n.networkName.trim() == candidate)) {
+    throw ConfigInputException(
+      'Network ID "$candidate" collides with an existing network name.',
+    );
   }
   return candidate;
 }

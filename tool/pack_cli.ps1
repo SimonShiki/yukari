@@ -29,16 +29,11 @@ try {
 }
 
 $bundle = Join-Path $raw "bundle"
-New-Item -ItemType Directory -Force -Path (Join-Path $dist "cli\bin"), (Join-Path $dist "cli\lib") | Out-Null
-Copy-Item (Join-Path $bundle "bin\yukari_cli.exe") (Join-Path $dist "cli\bin\yukari_cli.exe")
-Copy-Item (Join-Path $bundle "lib\*dartaot*") (Join-Path $dist "cli\lib\")
+New-Item -ItemType Directory -Force -Path (Join-Path $dist "bin"), (Join-Path $dist "lib") | Out-Null
+Copy-Item (Join-Path $bundle "bin\yukari_cli.exe") (Join-Path $dist "bin\yukari-cli.exe")
+Copy-Item (Join-Path $bundle "lib\*dartaot*") (Join-Path $dist "lib\")
 Copy-Item (Join-Path $root "packages\yukari_cli\packaging\post_install.txt") (Join-Path $dist "post_install.txt")
 Copy-Item (Join-Path $root "packages\yukari_cli\README.md") (Join-Path $dist "README.md")
-
-@"
-@echo off
-"%~dp0cli\bin\yukari_cli.exe" %*
-"@ | Set-Content -Encoding ASCII (Join-Path $dist "yukari-cli.cmd")
 
 $zipPath = Join-Path $out "yukari-cli-$version-windows-x64.zip"
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zipPath -Force

@@ -13,7 +13,9 @@ final class McpCommand extends Command<int> {
       ..addFlag(
         'allow-write',
         negatable: false,
-        help: 'Enable lifecycle write tools (start/stop/restart).',
+        help:
+            'Enable lifecycle and configuration write tools '
+            '(start/stop/restart/create/update/delete).',
       )
       ..addOption(
         'data-dir',

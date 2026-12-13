@@ -22,7 +22,14 @@ final _namespace = RegExp(r'^(?!\.\.?$)[A-Za-z0-9_.-]+$');
 /// Reads the configuration EasyTier receives, so free-form additions are
 /// checked the same as the fields Yukari models.
 String? privilegedSetting(Network network) {
-  final config = TomlDocument.parse(network.toEasyTierToml()).toMap();
+  final Map<String, dynamic> config;
+  try {
+    config = TomlDocument.parse(network.toEasyTierToml()).toMap();
+  } on StateError catch (error) {
+    return error.message;
+  } on Object catch (error) {
+    return 'its configuration is invalid TOML: $error';
+  }
   for (final key in privilegedSettings) {
     if (config.containsKey(key)) return 'it sets $key';
   }

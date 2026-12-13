@@ -36,7 +36,7 @@ void registerWriteMcpTools({
       annotations: ToolAnnotations(
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: true,
+        idempotentHint: false,
       ),
       inputSchema: Schema.object(
         properties: {
@@ -141,6 +141,24 @@ void registerWriteMcpTools({
             'Both "format" and "content" must be provided together.',
           );
         }
+        const structuredOnly = [
+          'hostname',
+          'ipv4',
+          'dhcp',
+          'peers',
+          'listeners',
+          'secret',
+        ];
+        final conflicts = [
+          for (final key in structuredOnly)
+            if (args[key] != null) key,
+        ];
+        if (conflicts.isNotEmpty) {
+          throw ConfigInputException(
+            'Cannot combine "format"/"content" with structured fields: '
+            '${conflicts.join(', ')}.',
+          );
+        }
         res = await importNetworkConfig(
           environment,
           format: format,
@@ -185,7 +203,7 @@ void registerWriteMcpTools({
       annotations: ToolAnnotations(
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: true,
+        idempotentHint: false,
       ),
       inputSchema: Schema.object(
         properties: {
@@ -237,6 +255,7 @@ void registerWriteMcpTools({
         expectedUpdatedAt: parseExpectedUpdatedAt(
           optionalString(args['expectedUpdatedAt'], 'expectedUpdatedAt'),
         ),
+        backend: backend(),
       );
       return CallToolResult(
         content: [TextContent(text: jsonEncode(res.toJson()))],

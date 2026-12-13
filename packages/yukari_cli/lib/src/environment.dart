@@ -59,7 +59,7 @@ final class YukariEnvironment {
       NetworkStore.inDirectory(dataDir, readOnly: false);
 
   static NetworkBackend _defaultBackend(String dataDir) =>
-      ServiceBackend(() => IpcEndpoint.locate(dataDir));
+      ServiceBackend(() => IpcEndpoint.locate(dataDir), autoConnect: false);
 
   static Future<int?> _defaultReadServiceVersion(String dataDir) async {
     try {

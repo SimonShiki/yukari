@@ -166,6 +166,18 @@ void main() {
       ),
     );
     expect(deleteRes.isError, isNot(true));
+
+    final mixedCreateRes = await conn.callTool(
+      CallToolRequest(
+        name: 'yukari_create_network',
+        arguments: {
+          'format': 'toml',
+          'content': '[network_identity]\nnetwork_name = "mixed"',
+          'hostname': 'conflicts-with-content',
+        },
+      ),
+    );
+    expect(mixedCreateRes.isError, isTrue);
   });
 
   test('offline service, invalid args, and policy validation return isError', () async {

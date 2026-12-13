@@ -79,6 +79,13 @@ cp -a "$src/share/yukari-cli/." "$prefix/share/yukari-cli/"
 ln -sf ../lib/yukari-cli/bin/yukari_cli "$prefix/bin/yukari-cli"
 echo ""
 cat "$prefix/share/yukari-cli/post_install.txt"
+case ":$PATH:" in
+  *":$prefix/bin:"*) ;;
+  *)
+    echo ""
+    echo "Note: add $prefix/bin to your PATH to run yukari-cli directly."
+    ;;
+esac
 EOF
 chmod 755 "$tar_root/install.sh"
 tar -C "$work/tarball" -czf "$out/yukari-cli-$version-linux-$dart_arch.tar.gz" \
@@ -136,7 +143,7 @@ Standalone command-line tool and MCP stdio server for managing Yukari
 
 %install
 mkdir -p %{buildroot}
-cp -a $usr %{buildroot}/
+cp -a "$usr" %{buildroot}/
 
 %post
 if [ -f /usr/share/yukari-cli/post_install.txt ]; then
