@@ -12,6 +12,12 @@ export 'android_vpn_config.dart';
 
 part 'android_backend_operations.dart';
 
+typedef _VpnState = ({
+  AndroidVpnConfig config,
+  int fd,
+  List<String> attachedIds,
+});
+
 /// Runs instances in process and shares Android's VpnService across all
 /// TUN-enabled networks via EasyTier's shared virtual NIC.
 class AndroidBackend extends FfiBackend {
@@ -37,10 +43,8 @@ class AndroidBackend extends FfiBackend {
 
   /// Active TUN-enabled members keyed by network id.
   final _tunMembers = <String, Network>{};
-  var _attachedNames = <String>[];
-  AndroidVpnConfig? _activeVpnConfig;
-  int? _activeFd;
-  bool _needsVpnRebuild = false;
+  _VpnState? _vpnState;
+  bool _dirty = false;
   Future<void> _vpnQueue = Future.value();
   Future<void>? _revoking;
   bool _disposing = false;
@@ -55,89 +59,12 @@ class AndroidBackend extends FfiBackend {
 
     await _runVpnOp(() async {
       await super.start(id, network);
-      final nextMembers = {..._tunMembers, id: network};
-      final preferredIds = _orderedMemberIds(id);
-      final previousIds = _attachedNames.isNotEmpty
-          ? [..._attachedNames]
-          : _tunMembers.keys.toList();
-      final previousFd = _activeFd;
-      final previousConfig = _activeVpnConfig;
-      AndroidVpnConfig? nextConfig;
-      int? establishedFd;
-      var detachedPrevious = false;
-
+      _tunMembers[id] = network;
       try {
-        final tunConfig = await getMobileTunConfig(preferredIds);
-        if (tunConfig.rejectedErrorFor(id) case final error?) {
-          throw StateError(error);
-        }
-        if (tunConfig.addresses.isEmpty) {
-          // DHCP-pending startup: EasyTier omits addresses until a lease
-          // arrives; collectInfos() will reconcile and establish the VPN.
-          _tunMembers[id] = network;
-          return;
-        }
-
-        final candidateConfig = nextConfig = buildAndroidVpnConfig(
-          tunConfig,
-          nextMembers,
-          appProxy: _appProxy(),
-        );
-        if (_activeVpnConfig != null &&
-            candidateConfig == _activeVpnConfig &&
-            !_needsVpnRebuild) {
-          _tunMembers[id] = network;
-          return;
-        }
-
-        if (previousFd != null) {
-          detachedPrevious = true;
-          await _detachAllQuietly();
-        }
-
-        final fd = establishedFd = await _startVpn(candidateConfig);
-        final actual = await attachMobileTunFd(fd, tunConfig.instanceNames);
-        if (actual.rejectedErrorFor(id) case final error?) {
-          throw StateError(error);
-        }
-        if (actual.instanceNames.isEmpty) {
-          throw StateError('No mobile TUN member was attached');
-        }
-
-        _tunMembers[id] = network;
-        _activeVpnConfig = candidateConfig;
-        _activeFd = fd;
-        _attachedNames = [...actual.instanceNames];
-        _needsVpnRebuild = _attachedConfigDiffers(
-          actual,
-          candidateConfig,
-          nextMembers,
-        );
+        await _reconcile(requiredId: id);
       } catch (_) {
+        _tunMembers.remove(id);
         await super.stop([id]);
-        if (_tunMembers.isEmpty) {
-          if (establishedFd != null || _activeVpnConfig != null) {
-            await _detachAllQuietly();
-          }
-          await _stopVpnQuietly();
-          _clearVpnState();
-        } else if (establishedFd != null && previousConfig != null) {
-          try {
-            await _rebuildVpn(
-              previousConfig,
-              targetIds: previousIds,
-              activeFd: establishedFd,
-              activeConfig: nextConfig,
-            );
-          } catch (_) {
-            if (_activeFd == null) {
-              await _stopVpnQuietly();
-              _activeVpnConfig = null;
-            }
-          }
-        } else if (detachedPrevious && previousFd != null) {
-          await _attachQuietly(previousFd, previousIds);
-        }
         rethrow;
       }
     });
@@ -150,63 +77,29 @@ class AndroidBackend extends FfiBackend {
     await _runVpnOp(() async {
       await super.stop(ids);
       final removesMember = ids.any(_tunMembers.containsKey);
-      final retryPendingStop = _tunMembers.isEmpty && _activeVpnConfig != null;
+      final retryPendingStop = _tunMembers.isEmpty && _vpnState != null;
       if (!removesMember && !retryPendingStop) return;
 
       final stopped = ids.toSet();
-      for (final id in ids) {
-        _tunMembers.remove(id);
+      _tunMembers.removeWhere((id, _) => stopped.contains(id));
+      if (_vpnState case final active?) {
+        _vpnState = (
+          config: active.config,
+          fd: active.fd,
+          attachedIds: [
+            for (final id in active.attachedIds)
+              if (!stopped.contains(id)) id,
+          ],
+        );
       }
-      _attachedNames = _attachedNames
-          .where((name) => !stopped.contains(name))
-          .toList();
-
-      if (_tunMembers.isEmpty) {
-        if (_activeVpnConfig != null) {
-          await _detachAllQuietly();
-          await _vpn.stop();
-          // Keep _activeVpnConfig non-null until stop() succeeds so a later
-          // retry or dispose() still releases a live VPN service.
-          _clearVpnState();
-        }
-        return;
-      }
-
-      final tunConfig = await getMobileTunConfig(_orderedMemberIds());
-      if (tunConfig.addresses.isEmpty) {
-        if (_activeVpnConfig != null) {
-          await _detachAllQuietly();
-          await _vpn.stop();
-          _clearVpnState();
-        }
-        return;
-      }
-
-      final nextConfig = buildAndroidVpnConfig(
-        tunConfig,
-        _tunMembers,
-        appProxy: _appProxy(),
-      );
-      if (nextConfig == _activeVpnConfig && !_needsVpnRebuild) return;
-
-      _needsVpnRebuild = true;
-      await _rebuildVpn(nextConfig, targetIds: tunConfig.instanceNames);
+      await _reconcile();
     });
   }
 
   @override
   Future<void> applyAppProxy(AppProxyConfig config) => _runVpnOp(() async {
     if (_tunMembers.isEmpty) return;
-    final tunConfig = await getMobileTunConfig(_orderedMemberIds());
-    if (tunConfig.addresses.isEmpty) return;
-    final nextConfig = buildAndroidVpnConfig(
-      tunConfig,
-      _tunMembers,
-      appProxy: config,
-    );
-    if (nextConfig != _activeVpnConfig || _needsVpnRebuild) {
-      await _rebuildVpn(nextConfig, targetIds: tunConfig.instanceNames);
-    }
+    await _reconcile(appProxy: config);
   });
 
   @override
@@ -218,7 +111,7 @@ class AndroidBackend extends FfiBackend {
     }
     final infos = await readNetworkInfos();
     if (_tunMembers.isNotEmpty) {
-      unawaited(_runVpnOp(_reconcileVpn));
+      unawaited(_runVpnOp(_reconcileQuietly));
     }
     return infos;
   }
@@ -258,7 +151,7 @@ class AndroidBackend extends FfiBackend {
       AndroidVpnService.setRevokeHandler(null);
     }
     await _runVpnOp(() async {
-      if (_activeVpnConfig != null || _tunMembers.isNotEmpty) {
+      if (_vpnState != null || _tunMembers.isNotEmpty) {
         await _detachAllQuietly();
         await _stopVpnQuietly();
         _tunMembers.clear();

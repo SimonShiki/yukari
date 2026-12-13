@@ -1,3 +1,5 @@
+import '../utils/deep_equals.dart';
+
 /// Member rejection reported by EasyTier's mobile TUN coordinator.
 final class MobileTunMemberError {
   const MobileTunMemberError({
@@ -50,14 +52,14 @@ final class MobileTunConfig {
       throw const FormatException('MobileTunConfig must be a JSON object');
     }
     final dns = json['dns'];
-    if (dns != null && dns is! String) {
+    if (dns is! String?) {
       throw const FormatException('MobileTunConfig.dns must be a string');
     }
     return MobileTunConfig(
       instanceNames: _stringList(json['instance_names'], 'instance_names'),
       addresses: _stringList(json['addresses'], 'addresses'),
       routes: _stringList(json['routes'], 'routes'),
-      dns: dns as String?,
+      dns: dns,
       rejected: _rejectedList(json['rejected']),
     );
   }
@@ -80,10 +82,10 @@ final class MobileTunConfig {
   bool operator ==(Object other) =>
       other is MobileTunConfig &&
       dns == other.dns &&
-      _listEquals(instanceNames, other.instanceNames) &&
-      _listEquals(addresses, other.addresses) &&
-      _listEquals(routes, other.routes) &&
-      _listEquals(rejected, other.rejected);
+      deepEquals(instanceNames, other.instanceNames) &&
+      deepEquals(addresses, other.addresses) &&
+      deepEquals(routes, other.routes) &&
+      deepEquals(rejected, other.rejected);
 
   @override
   int get hashCode => Object.hash(
@@ -115,13 +117,4 @@ List<MobileTunMemberError> _rejectedList(Object? value) {
   return List<MobileTunMemberError>.unmodifiable([
     for (final item in value) MobileTunMemberError.fromJson(item),
   ]);
-}
-
-bool _listEquals<T>(List<T> a, List<T> b) {
-  if (identical(a, b)) return true;
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

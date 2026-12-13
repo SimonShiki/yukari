@@ -3,7 +3,7 @@ use crate::{
     types::{YukariStr, parse_str_array},
 };
 
-#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct MobileTunConfigPayload {
     pub(crate) instance_names: Vec<String>,
     pub(crate) addresses: Vec<String>,
@@ -123,27 +123,25 @@ mod platform {
         id_to_name: &BTreeMap<uuid::Uuid, String>,
         id: uuid::Uuid,
     ) -> String {
-        if let Some(name) = id_to_name.get(&id) {
-            return name.clone();
-        }
-        if let Some(instance) = manager.instance(id) {
-            return instance.instance_name().to_owned();
-        }
-        id.to_string()
+        id_to_name
+            .get(&id)
+            .cloned()
+            .or_else(|| {
+                manager
+                    .instance(id)
+                    .map(|instance| instance.instance_name().to_owned())
+            })
+            .unwrap_or_else(|| id.to_string())
+    }
+
+    fn serialize_payload(payload: &MobileTunConfigPayload) -> Result<Vec<u8>, FfiError> {
+        serde_json::to_vec(payload)
+            .map_err(|e| FfiError::runtime(format!("failed to serialize mobile TUN config: {e}")))
     }
 
     pub(super) fn get_mobile_tun_config(names: Vec<String>) -> Result<Vec<u8>, FfiError> {
         if names.is_empty() {
-            let empty = MobileTunConfigPayload {
-                instance_names: Vec::new(),
-                addresses: Vec::new(),
-                routes: Vec::new(),
-                dns: None,
-                rejected: Vec::new(),
-            };
-            return serde_json::to_vec(&empty).map_err(|e| {
-                FfiError::runtime(format!("failed to serialize mobile TUN config: {e}"))
-            });
+            return serialize_payload(&MobileTunConfigPayload::default());
         }
 
         let (instance_ids, id_to_name, pre_rejected) = resolve_instance_names(&names)?;
@@ -157,9 +155,7 @@ mod platform {
             |id| name_for_id(context.manager.as_ref(), &id_to_name, id),
             pre_rejected,
         );
-        serde_json::to_vec(&payload).map_err(|e| {
-            FfiError::runtime(format!("failed to serialize mobile TUN config: {e}"))
-        })
+        serialize_payload(&payload)
     }
 
     pub(super) fn attach_mobile_tun_fd(
@@ -167,67 +163,35 @@ mod platform {
         names: Vec<String>,
     ) -> Result<Vec<u8>, FfiError> {
         let context = ffi_context()?;
-        if fd <= 0 {
-            let config = context
-                .runtime
-                .block_on(easytier_attach_mobile_tun_fd(
-                    context.manager.as_ref(),
-                    fd,
-                    None,
-                ))
-                .map_err(|e| FfiError::runtime(format!("failed to detach mobile tun fd: {e:#}")))?;
-            let id_to_name = BTreeMap::new();
-            let payload = translate_mobile_tun_config(
-                config,
-                |id| name_for_id(context.manager.as_ref(), &id_to_name, id),
-                Vec::new(),
-            );
-            return serde_json::to_vec(&payload).map_err(|e| {
-                FfiError::runtime(format!("failed to serialize mobile TUN config: {e}"))
-            });
-        }
+        let (instance_ids, id_to_name, pre_rejected) = if fd > 0 && !names.is_empty() {
+            let (ids, map, rejected) = resolve_instance_names(&names)?;
+            (Some(ids), map, rejected)
+        } else {
+            (None, BTreeMap::new(), Vec::new())
+        };
 
-        if names.is_empty() {
-            let config = context
-                .runtime
-                .block_on(easytier_attach_mobile_tun_fd(
-                    context.manager.as_ref(),
-                    fd,
-                    None,
-                ))
-                .map_err(|e| FfiError::runtime(format!("failed to attach mobile tun fd: {e:#}")))?;
-            let id_to_name = BTreeMap::new();
-            let payload = translate_mobile_tun_config(
-                config,
-                |id| name_for_id(context.manager.as_ref(), &id_to_name, id),
-                Vec::new(),
-            );
-            return serde_json::to_vec(&payload).map_err(|e| {
-                FfiError::runtime(format!("failed to serialize mobile TUN config: {e}"))
-            });
-        }
-
-        let (instance_ids, id_to_name, pre_rejected) = resolve_instance_names(&names)?;
+        let op = if fd <= 0 { "detach" } else { "attach" };
         let config = context
             .runtime
             .block_on(async {
-                wait_for_instances_started(context.manager.as_ref(), &instance_ids).await;
+                if let Some(ids) = instance_ids.as_deref() {
+                    wait_for_instances_started(context.manager.as_ref(), ids).await;
+                }
                 easytier_attach_mobile_tun_fd(
                     context.manager.as_ref(),
                     fd,
-                    Some(instance_ids.as_slice()),
+                    instance_ids.as_deref(),
                 )
                 .await
             })
-            .map_err(|e| FfiError::runtime(format!("failed to attach mobile tun fd: {e:#}")))?;
+            .map_err(|e| FfiError::runtime(format!("failed to {op} mobile tun fd: {e:#}")))?;
+
         let payload = translate_mobile_tun_config(
             config,
             |id| name_for_id(context.manager.as_ref(), &id_to_name, id),
             pre_rejected,
         );
-        serde_json::to_vec(&payload).map_err(|e| {
-            FfiError::runtime(format!("failed to serialize mobile TUN config: {e}"))
-        })
+        serialize_payload(&payload)
     }
 }
 
