@@ -133,10 +133,20 @@ owner=(--uid 0 --gid 0 --uname root --gname root)
 appdir=$work/Yukari.AppDir
 mkdir -p "$appdir"
 cp -a "$usr" "$appdir/usr"
+# liblocal_notifier_plugin.so links libnotify.so.4, which is not on the
+# AppImage base-system excludelist and is missing on minimal systems.
+libnotify=$(ldd "$usr/lib/yukari/lib/liblocal_notifier_plugin.so" |
+  awk '$1 == "libnotify.so.4" && $2 == "=>" { print $3; exit }')
+[[ -n $libnotify && -e $libnotify ]] || {
+  echo "error: libnotify.so.4 was not resolved for liblocal_notifier_plugin.so" >&2
+  exit 1
+}
+cp -L "$libnotify" "$appdir/usr/lib/yukari/lib/libnotify.so.4"
 cp "$usr/share/icons/hicolor/512x512/apps/yukari.png" "$appdir/yukari.png"
 cp "$usr/share/applications/$entry" "$appdir/$entry"
 cat > "$appdir/AppRun" <<'EOF'
 #!/bin/sh
+export LD_LIBRARY_PATH="$APPDIR/usr/lib/yukari/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$APPDIR/usr/bin/yukari" "$@"
 EOF
 chmod 755 "$appdir/AppRun"
