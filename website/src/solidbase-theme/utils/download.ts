@@ -92,39 +92,54 @@ export function detectMainlandChina(input: { timeZone?: string; languages?: read
     return Boolean(primaryLang && /-cn$/i.test(primaryLang));
 }
 
+// Desktop/mobile app assets all start with `yukari-<version>` or `yukari_<version>`
+// (see tool/package_linux.sh, windows/installer.iss and the android release job).
+// Requiring a digit right after the separator keeps `yukari-cli-*` and
+// `yukari-service-module*` out without maintaining a blocklist.
+const APP_ASSET_PREFIX = /^yukari[-_]\d/i;
+
+const LINUX_ARCH_TOKENS: Record<TargetArch, RegExp> = {
+    x64: /[-_.](amd64|x86_64)(?=[-_.])/i,
+    arm64: /[-_.](arm64|aarch64)(?=[-_.])/i
+};
+
+const LINUX_FORMAT_EXTENSIONS: Record<LinuxPackageFormat, RegExp> = {
+    deb: /\.deb$/i,
+    rpm: /\.rpm$/i,
+    pacman: /\.pkg\.tar\.xz$/i,
+    appimage: /\.appimage$/i
+};
+
+const WINDOWS_APP_ASSET = /-windows-x64-setup\.exe$/i;
+
+const ANDROID_APP_ASSETS: Record<TargetArch, RegExp> = {
+    x64: /-android-x86_64\.apk$/i,
+    arm64: /-android-arm64-v8a\.apk$/i
+};
+
 export function selectReleaseAsset(assets: readonly UpdateAsset[], platform: DetectedPlatform): UpdateAsset | null {
     if (platform.os === 'unsupported') {
         return null;
     }
 
-    const appAssets = assets.filter(asset => !asset.name.toLowerCase().includes('service-module'));
+    const appAssets = assets.filter(asset => APP_ASSET_PREFIX.test(asset.name));
+    const find = (...patterns: RegExp[]) =>
+        appAssets.find(asset => patterns.every(pattern => pattern.test(asset.name))) ?? null;
 
     if (platform.os === 'windows') {
-        return (
-            appAssets.find(asset => /windows.*\.exe$/i.test(asset.name)) ??
-            appAssets.find(asset => /\.exe$/i.test(asset.name)) ??
-            null
-        );
+        return find(WINDOWS_APP_ASSET);
     }
 
     if (platform.os === 'android') {
-        const pattern = platform.arch === 'x64' ? /android.*x86_64.*\.apk$/i : /android.*arm64.*\.apk$/i;
-        return appAssets.find(asset => pattern.test(asset.name)) ?? null;
+        return find(ANDROID_APP_ASSETS[platform.arch]);
     }
 
-    const archPattern = platform.arch === 'arm64' ? /(arm64|aarch64)/i : /(amd64|x86_64)/i;
-    const formatPatterns: Record<LinuxPackageFormat, RegExp> = {
-        deb: /\.deb$/i,
-        rpm: /\.rpm$/i,
-        pacman: /\.pkg\.tar\.xz$/i,
-        appimage: /\.appimage$/i
-    };
+    const arch = LINUX_ARCH_TOKENS[platform.arch];
     const format = platform.linuxFormat ?? 'appimage';
-    const preferred = appAssets.find(asset => archPattern.test(asset.name) && formatPatterns[format].test(asset.name));
-    if (preferred || format === 'appimage') {
-        return preferred ?? null;
-    }
-    return appAssets.find(asset => archPattern.test(asset.name) && formatPatterns.appimage.test(asset.name)) ?? null;
+    return (
+        find(arch, LINUX_FORMAT_EXTENSIONS[format]) ??
+        (format === 'appimage' ? null : find(arch, LINUX_FORMAT_EXTENSIONS.appimage))
+    );
 }
 
 export function applyDownloadProxy(url: string, isMainlandChina: boolean): string {
