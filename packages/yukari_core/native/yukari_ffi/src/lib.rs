@@ -1,6 +1,7 @@
 mod error;
 mod instance_api;
 mod json_rpc;
+mod mobile_tun;
 mod state;
 mod types;
 
@@ -42,8 +43,20 @@ pub extern "C" fn yukari_collect_infos() -> YukariResult {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn yukari_set_tun_fd(inst_name: YukariStr, fd: i32) -> YukariResult {
-    crate::error::guard_result(|| unsafe { instance_api::set_tun_fd(inst_name, fd) })
+pub unsafe extern "C" fn yukari_get_mobile_tun_config(
+    names: *const YukariStr,
+    len: usize,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe { mobile_tun::get_mobile_tun_config(names, len) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_attach_mobile_tun_fd(
+    fd: i32,
+    names: *const YukariStr,
+    len: usize,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe { mobile_tun::attach_mobile_tun_fd(fd, names, len) })
 }
 
 #[unsafe(no_mangle)]

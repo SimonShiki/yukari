@@ -33,6 +33,7 @@ easytier = { workspace = true, default-features = false, features = [
 easytier-core = { workspace = true, default-features = true }
 
 tokio = { workspace = true, features = ["rt-multi-thread"] }
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 uuid.workspace = true
 

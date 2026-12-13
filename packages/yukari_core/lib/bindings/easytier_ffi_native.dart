@@ -6,6 +6,9 @@ import 'package:ffi/ffi.dart';
 
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
+import 'mobile_tun_config.dart';
+
+export 'mobile_tun_config.dart';
 
 final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
 final _jsonUtf8Encoder = JsonUtf8Encoder();
@@ -94,12 +97,14 @@ void runNetworkInstance(String config) {
   });
 }
 
-/// Stops the instances named [names].
-void deleteNetworkInstances(List<String> names) {
-  if (names.isEmpty) return;
-  using((arena) {
+T _withStringSlices<T>(
+  List<String> values,
+  T Function(Pointer<native.YukariStr> slices, int len) action,
+) {
+  if (values.isEmpty) return action(nullptr, 0);
+  return using((arena) {
     final encoded = <Uint8List>[
-      for (final name in names) utf8.encode(name),
+      for (final value in values) utf8.encode(value),
     ];
     var totalLength = 0;
     for (final bytes in encoded) {
@@ -110,7 +115,7 @@ void deleteNetworkInstances(List<String> names) {
     final bufferView = totalLength == 0
         ? null
         : buffer.asTypedList(totalLength);
-    final slices = arena<native.YukariStr>(names.length);
+    final slices = arena<native.YukariStr>(values.length);
 
     var offset = 0;
     for (var i = 0; i < encoded.length; i++) {
@@ -128,7 +133,15 @@ void deleteNetworkInstances(List<String> names) {
       }
     }
 
-    final result = native.yukari_stop_instances(slices, names.length);
+    return action(slices, values.length);
+  });
+}
+
+/// Stops the instances named [names].
+void deleteNetworkInstances(List<String> names) {
+  if (names.isEmpty) return;
+  _withStringSlices(names, (slices, len) {
+    final result = native.yukari_stop_instances(slices, len);
     _consumeEmpty(result, 'yukari_stop_instances');
   });
 }
@@ -162,18 +175,28 @@ Map<String, Map<String, Object?>> collectNetworkInfos() {
   });
 }
 
-/// Sets the TUN file descriptor of an Android network instance.
-///
-/// Call it after the instance has started.
-void setTunFd(String instanceName, int fd) {
-  using((arena) {
-    final result = native.yukari_set_tun_fd(
-      _utf8Slice(arena, instanceName),
-      fd,
-    );
-    _consumeEmpty(result, 'yukari_set_tun_fd');
+/// Computes the aggregated mobile TUN configuration for [instanceNames].
+MobileTunConfig getMobileTunConfig(List<String> instanceNames) =>
+    _withStringSlices(instanceNames, (slices, len) {
+      final result = native.yukari_get_mobile_tun_config(slices, len);
+      return consumeNativeResult(result, 'yukari_get_mobile_tun_config', (
+        bytes,
+      ) {
+        return MobileTunConfig.fromJson(_utf8JsonDecoder.convert(bytes));
+      });
+    });
+
+/// Attaches [fd] to the mobile shared virtual NIC for [instanceNames]
+/// (or detaches all running TUN instances when [fd] <= 0).
+MobileTunConfig attachMobileTunFd(
+  int fd, [
+  List<String> instanceNames = const [],
+]) => _withStringSlices(instanceNames, (slices, len) {
+  final result = native.yukari_attach_mobile_tun_fd(fd, slices, len);
+  return consumeNativeResult(result, 'yukari_attach_mobile_tun_fd', (bytes) {
+    return MobileTunConfig.fromJson(_utf8JsonDecoder.convert(bytes));
   });
-}
+});
 
 /// Calls an EasyTier management JSON-RPC method and returns the decoded response.
 Object? callJsonRpc({

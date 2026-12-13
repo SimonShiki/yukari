@@ -4,8 +4,8 @@ use easytier::common::config::{ConfigFileControl, TomlConfigLoader};
 
 use crate::{
     error::FfiError,
-    state::{ffi_context, is_ambiguous_instance_error, resolve_instance_id_by_name},
-    types::YukariStr,
+    state::{ffi_context, is_ambiguous_instance_error},
+    types::{YukariStr, parse_str_array},
 };
 
 pub(crate) unsafe fn parse_config(cfg: YukariStr) -> Result<Vec<u8>, FfiError> {
@@ -37,24 +37,9 @@ pub(crate) unsafe fn stop_instances(
     names: *const YukariStr,
     len: usize,
 ) -> Result<Vec<u8>, FfiError> {
-    if len == 0 {
+    let parsed = unsafe { parse_str_array(names, len, "names")? };
+    if parsed.is_empty() {
         return Ok(Vec::new());
-    }
-    if len > isize::MAX as usize / size_of::<YukariStr>() {
-        return Err(FfiError::invalid_arg("invalid length"));
-    }
-    if names.is_null() {
-        return Err(FfiError::invalid_arg("names is null"));
-    }
-    if !(names as usize).is_multiple_of(align_of::<YukariStr>()) {
-        return Err(FfiError::invalid_arg("names pointer is unaligned"));
-    }
-
-    let raw_names = unsafe { std::slice::from_raw_parts(names, len) };
-    let mut parsed = Vec::with_capacity(len);
-    for (index, item) in raw_names.iter().enumerate() {
-        let name = unsafe { item.as_str(&format!("names[{index}]"))? };
-        parsed.push(name.to_owned());
     }
 
     let context = ffi_context()?;
@@ -107,17 +92,4 @@ pub(crate) fn collect_infos() -> Result<Vec<u8>, FfiError> {
 
     serde_json::to_vec(&by_name)
         .map_err(|e| FfiError::runtime(format!("failed to serialize instance infos: {e}")))
-}
-
-pub(crate) unsafe fn set_tun_fd(inst_name: YukariStr, fd: i32) -> Result<Vec<u8>, FfiError> {
-    let inst_name = unsafe { inst_name.as_str("inst_name")? };
-    let inst_id = resolve_instance_id_by_name(inst_name)?
-        .ok_or_else(|| FfiError::not_found(format!("instance not found: {inst_name}")))?;
-
-    ffi_context()?
-        .manager
-        .attach_tun_fd(inst_id, fd)
-        .map_err(|e| FfiError::runtime(format!("failed to set tun fd: {e}")))?;
-
-    Ok(Vec::new())
 }

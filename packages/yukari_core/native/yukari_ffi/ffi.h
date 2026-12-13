@@ -61,7 +61,11 @@ struct YukariResult yukari_stop_all_instances(void);
 
 struct YukariResult yukari_collect_infos(void);
 
-struct YukariResult yukari_set_tun_fd(struct YukariStr inst_name, int32_t fd);
+struct YukariResult yukari_get_mobile_tun_config(const struct YukariStr *names, size_t len);
+
+struct YukariResult yukari_attach_mobile_tun_fd(int32_t fd,
+                                                const struct YukariStr *names,
+                                                size_t len);
 
 struct YukariResult yukari_call_json_rpc(struct YukariStr service_name,
                                          struct YukariStr method_name,

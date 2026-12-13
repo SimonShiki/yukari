@@ -7,165 +7,156 @@ extension _AndroidBackendOperations on AndroidBackend {
     return next;
   }
 
-  Future<void> _reconcileAssignedAddresses(
-    Map<String, Map<String, Object?>> infos,
-  ) async {
-    if (_tunMembers.isEmpty) return;
-    var changed = false;
-    final updated = <String, AndroidVpnMember>{};
-    for (final entry in _tunMembers.entries) {
-      final info = infos[entry.key];
-      if (info == null ||
-          (!entry.value.network.dhcp && !entry.value.network.dhcpv6)) {
-        updated[entry.key] = entry.value;
-        continue;
-      }
-      final parsed = parseAssignedAddresses(info);
-      final ipv4 = parsed.ipv4 ?? entry.value.assignedIpv4;
-      final ipv6 = parsed.ipv6 ?? entry.value.assignedIpv6;
-      if (ipv4 != entry.value.assignedIpv4 ||
-          ipv6 != entry.value.assignedIpv6) {
-        changed = true;
-        updated[entry.key] = entry.value.withAssignedAddresses(
-          ipv4: ipv4,
-          ipv6: ipv6,
-        );
-      } else {
-        updated[entry.key] = entry.value;
+  List<String> _orderedMemberIds([String? candidateId]) {
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final name in _attachedNames) {
+      if (_tunMembers.containsKey(name) && seen.add(name)) {
+        ordered.add(name);
       }
     }
-    if (!changed) {
-      if (!_needsVpnRebuild) return;
-      final desiredConfig = buildAndroidVpnConfig(
-        _tunMembers.values,
-        appProxy: _appProxy(),
-      );
-      if (desiredConfig != _activeVpnConfig) {
+    for (final name in _tunMembers.keys) {
+      if (seen.add(name)) {
+        ordered.add(name);
+      }
+    }
+    if (candidateId != null && seen.add(candidateId)) {
+      ordered.add(candidateId);
+    }
+    return ordered;
+  }
+
+  bool _attachedConfigDiffers(
+    MobileTunConfig actual,
+    AndroidVpnConfig established,
+    Map<String, Network> members,
+  ) =>
+      buildAndroidVpnConfig(actual, members, appProxy: _appProxy()) !=
+      established;
+
+  Future<void> _reconcileVpn() async {
+    if (_tunMembers.isEmpty) return;
+
+    final MobileTunConfig tunConfig;
+    try {
+      tunConfig = await getMobileTunConfig(_orderedMemberIds());
+    } catch (_) {
+      return;
+    }
+
+    if (tunConfig.addresses.isEmpty) {
+      if (_activeVpnConfig != null) {
         try {
-          await _rebuildVpn(desiredConfig);
+          await _detachAllQuietly();
+          await _vpn.stop();
+          _clearVpnState();
         } catch (_) {
-          // Keep the surviving interface attached and retry on a later poll.
+          // Retry on next collection.
         }
-      } else {
-        _needsVpnRebuild = false;
       }
       return;
     }
 
-    final nextMembers = <String, AndroidVpnMember>{};
-    for (final entry in updated.entries) {
-      final conflict = findVpnRouteConflict(nextMembers.values, entry.value);
-      if (conflict == null) {
-        nextMembers[entry.key] = entry.value;
-        continue;
-      }
-
-      final previous = _tunMembers[entry.key]!;
-      if (findVpnRouteConflict(nextMembers.values, previous) != null) {
-        nextMembers
-          ..clear()
-          ..addAll(_tunMembers);
-        break;
-      }
-      nextMembers[entry.key] = previous;
-    }
     final nextConfig = buildAndroidVpnConfig(
-      nextMembers.values,
+      tunConfig,
+      _tunMembers,
       appProxy: _appProxy(),
     );
-    if (nextConfig == _activeVpnConfig) return;
+    if (nextConfig == _activeVpnConfig && !_needsVpnRebuild) return;
 
     try {
-      await _rebuildVpn(nextConfig);
-      _tunMembers
-        ..clear()
-        ..addAll(nextMembers);
+      await _rebuildVpn(nextConfig, targetIds: tunConfig.instanceNames);
     } catch (_) {
-      // The next collection retries while the assigned address still differs.
+      // Keep the surviving interface attached and retry on a later poll.
     }
   }
 
   void _clearVpnState() {
     _activeVpnConfig = null;
     _activeFd = null;
+    _attachedNames = [];
     _needsVpnRebuild = false;
   }
 
   Future<void> _rebuildVpn(
     AndroidVpnConfig config, {
+    required List<String> targetIds,
     int? activeFd,
     AndroidVpnConfig? activeConfig,
   }) async {
-    final activeIds = _tunMembers.keys.toList();
-    for (final id in activeIds) {
-      await _detachQuietly(id);
-    }
     final previousFd = activeFd ?? _activeFd;
     final previousConfig = activeConfig ?? _activeVpnConfig;
+    final previousIds = _attachedNames.isNotEmpty
+        ? [..._attachedNames]
+        : _tunMembers.keys.toList();
+
+    if (_activeFd != null) {
+      await _detachAllQuietly();
+    }
+
     int? establishedFd;
     try {
       final fd = establishedFd = await _startVpn(config);
-      for (final id in activeIds) {
-        await setTunFd(id, fd);
+      final actual = await attachMobileTunFd(fd, targetIds);
+      if (actual.instanceNames.isEmpty) {
+        throw StateError('No mobile TUN member was attached');
       }
       _activeVpnConfig = config;
       _activeFd = fd;
-      _needsVpnRebuild = false;
+      _attachedNames = [...actual.instanceNames];
+      _needsVpnRebuild = _attachedConfigDiffers(actual, config, _tunMembers);
     } catch (_) {
       _needsVpnRebuild = true;
       if (establishedFd == null) {
         if (previousFd != null) {
-          for (final id in activeIds) {
-            await _attachQuietly(id, previousFd);
-          }
+          await _attachQuietly(previousFd, previousIds);
         }
         _activeVpnConfig = previousConfig;
         _activeFd = previousFd;
+        _attachedNames = previousIds;
         rethrow;
       }
 
-      for (final id in activeIds) {
-        await _detachQuietly(id);
+      await _detachAllQuietly();
+      if (previousConfig == null) {
+        await _stopVpnQuietly();
+        _activeVpnConfig = null;
+        _activeFd = null;
+        _attachedNames = [];
+        rethrow;
       }
-      if (previousConfig == null || previousConfig == config) {
+      if (previousConfig == config) {
         _activeVpnConfig = config;
         _activeFd = establishedFd;
+        _attachedNames = [];
         rethrow;
       }
 
       int? rollbackFd;
       try {
         rollbackFd = await _startVpn(previousConfig);
-        await _attachAll(activeIds, rollbackFd);
+        final rolledBack = await attachMobileTunFd(rollbackFd, previousIds);
+        if (rolledBack.instanceNames.isEmpty) {
+          throw StateError('No mobile TUN member was restored');
+        }
         _activeVpnConfig = previousConfig;
         _activeFd = rollbackFd;
+        _attachedNames = [...rolledBack.instanceNames];
         _needsVpnRebuild = false;
       } catch (_) {
         if (rollbackFd == null) {
-          await _attachAll(activeIds, establishedFd);
+          await _attachQuietly(establishedFd, previousIds);
           _activeVpnConfig = config;
           _activeFd = establishedFd;
+          _attachedNames = previousIds;
         } else {
+          await _detachAllQuietly();
+          await _stopVpnQuietly();
           _activeVpnConfig = null;
           _activeFd = null;
+          _attachedNames = [];
         }
       }
-      rethrow;
-    }
-  }
-
-  Future<void> _attachAll(List<String> ids, int fd) async {
-    try {
-      for (final id in ids) {
-        await setTunFd(id, fd);
-      }
-    } catch (_) {
-      for (final id in ids) {
-        await _detachQuietly(id);
-      }
-      await _stopVpnQuietly();
-      _activeVpnConfig = null;
-      _activeFd = null;
       rethrow;
     }
   }
@@ -180,17 +171,17 @@ extension _AndroidBackendOperations on AndroidBackend {
     appProxyPackages: config.appProxyPackages,
   );
 
-  Future<void> _detachQuietly(String id) async {
+  Future<void> _detachAllQuietly() async {
     try {
-      await setTunFd(id, 0);
+      await attachMobileTunFd(0);
     } catch (_) {
-      // Instance may already be gone.
+      // Instances may already be gone.
     }
   }
 
-  Future<void> _attachQuietly(String id, int fd) async {
+  Future<void> _attachQuietly(int fd, List<String> ids) async {
     try {
-      await setTunFd(id, fd);
+      await attachMobileTunFd(fd, ids);
     } catch (_) {
       // Best-effort restoration.
     }

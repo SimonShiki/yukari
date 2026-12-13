@@ -36,7 +36,8 @@ class AndroidBackend extends FfiBackend {
   final AppProxyConfig Function() _appProxy;
 
   /// Active TUN-enabled members keyed by network id.
-  final _tunMembers = <String, AndroidVpnMember>{};
+  final _tunMembers = <String, Network>{};
+  var _attachedNames = <String>[];
   AndroidVpnConfig? _activeVpnConfig;
   int? _activeFd;
   bool _needsVpnRebuild = false;
@@ -52,45 +53,79 @@ class AndroidBackend extends FfiBackend {
       return;
     }
 
-    final candidate = AndroidVpnMember(id: id, network: network);
     await _runVpnOp(() async {
-      final conflict = findVpnRouteConflict(_tunMembers.values, candidate);
-      if (conflict != null) {
-        throw StateError(conflict);
-      }
-
       await super.start(id, network);
-      final previousIds = _tunMembers.keys.toList();
+      final nextMembers = {..._tunMembers, id: network};
+      final preferredIds = _orderedMemberIds(id);
+      final previousIds = _attachedNames.isNotEmpty
+          ? [..._attachedNames]
+          : _tunMembers.keys.toList();
       final previousFd = _activeFd;
       final previousConfig = _activeVpnConfig;
-      final nextMembers = {..._tunMembers, id: candidate};
-      final nextConfig = buildAndroidVpnConfig(
-        nextMembers.values,
-        appProxy: _appProxy(),
-      );
+      AndroidVpnConfig? nextConfig;
       int? establishedFd;
+      var detachedPrevious = false;
 
       try {
-        for (final activeId in previousIds) {
-          await _detachQuietly(activeId);
+        final tunConfig = await getMobileTunConfig(preferredIds);
+        if (tunConfig.rejectedErrorFor(id) case final error?) {
+          throw StateError(error);
         }
-        final fd = establishedFd = await _startVpn(nextConfig);
-        for (final activeId in nextMembers.keys) {
-          await setTunFd(activeId, fd);
+        if (tunConfig.addresses.isEmpty) {
+          // DHCP-pending startup: EasyTier omits addresses until a lease
+          // arrives; collectInfos() will reconcile and establish the VPN.
+          _tunMembers[id] = network;
+          return;
         }
-        _tunMembers[id] = candidate;
-        _activeVpnConfig = nextConfig;
+
+        final candidateConfig = nextConfig = buildAndroidVpnConfig(
+          tunConfig,
+          nextMembers,
+          appProxy: _appProxy(),
+        );
+        if (_activeVpnConfig != null &&
+            candidateConfig == _activeVpnConfig &&
+            !_needsVpnRebuild) {
+          _tunMembers[id] = network;
+          return;
+        }
+
+        if (previousFd != null) {
+          detachedPrevious = true;
+          await _detachAllQuietly();
+        }
+
+        final fd = establishedFd = await _startVpn(candidateConfig);
+        final actual = await attachMobileTunFd(fd, tunConfig.instanceNames);
+        if (actual.rejectedErrorFor(id) case final error?) {
+          throw StateError(error);
+        }
+        if (actual.instanceNames.isEmpty) {
+          throw StateError('No mobile TUN member was attached');
+        }
+
+        _tunMembers[id] = network;
+        _activeVpnConfig = candidateConfig;
         _activeFd = fd;
-        _needsVpnRebuild = false;
+        _attachedNames = [...actual.instanceNames];
+        _needsVpnRebuild = _attachedConfigDiffers(
+          actual,
+          candidateConfig,
+          nextMembers,
+        );
       } catch (_) {
         await super.stop([id]);
-        if (previousIds.isEmpty) {
+        if (_tunMembers.isEmpty) {
+          if (establishedFd != null || _activeVpnConfig != null) {
+            await _detachAllQuietly();
+          }
           await _stopVpnQuietly();
           _clearVpnState();
         } else if (establishedFd != null && previousConfig != null) {
           try {
             await _rebuildVpn(
               previousConfig,
+              targetIds: previousIds,
               activeFd: establishedFd,
               activeConfig: nextConfig,
             );
@@ -100,10 +135,8 @@ class AndroidBackend extends FfiBackend {
               _activeVpnConfig = null;
             }
           }
-        } else if (previousFd != null) {
-          for (final activeId in previousIds) {
-            await _attachQuietly(activeId, previousFd);
-          }
+        } else if (detachedPrevious && previousFd != null) {
+          await _attachQuietly(previousFd, previousIds);
         }
         rethrow;
       }
@@ -120,35 +153,59 @@ class AndroidBackend extends FfiBackend {
       final retryPendingStop = _tunMembers.isEmpty && _activeVpnConfig != null;
       if (!removesMember && !retryPendingStop) return;
 
+      final stopped = ids.toSet();
       for (final id in ids) {
         _tunMembers.remove(id);
       }
+      _attachedNames = _attachedNames
+          .where((name) => !stopped.contains(name))
+          .toList();
+
       if (_tunMembers.isEmpty) {
-        await _vpn.stop();
-        // Keep _activeVpnConfig non-null until stop() succeeds so a later
-        // retry or dispose() still releases a live VPN service.
-        _clearVpnState();
+        if (_activeVpnConfig != null) {
+          await _detachAllQuietly();
+          await _vpn.stop();
+          // Keep _activeVpnConfig non-null until stop() succeeds so a later
+          // retry or dispose() still releases a live VPN service.
+          _clearVpnState();
+        }
+        return;
+      }
+
+      final tunConfig = await getMobileTunConfig(_orderedMemberIds());
+      if (tunConfig.addresses.isEmpty) {
+        if (_activeVpnConfig != null) {
+          await _detachAllQuietly();
+          await _vpn.stop();
+          _clearVpnState();
+        }
         return;
       }
 
       final nextConfig = buildAndroidVpnConfig(
-        _tunMembers.values,
+        tunConfig,
+        _tunMembers,
         appProxy: _appProxy(),
       );
+      if (nextConfig == _activeVpnConfig && !_needsVpnRebuild) return;
+
       _needsVpnRebuild = true;
-      await _rebuildVpn(nextConfig);
+      await _rebuildVpn(nextConfig, targetIds: tunConfig.instanceNames);
     });
   }
 
   @override
   Future<void> applyAppProxy(AppProxyConfig config) => _runVpnOp(() async {
     if (_tunMembers.isEmpty) return;
+    final tunConfig = await getMobileTunConfig(_orderedMemberIds());
+    if (tunConfig.addresses.isEmpty) return;
     final nextConfig = buildAndroidVpnConfig(
-      _tunMembers.values,
+      tunConfig,
+      _tunMembers,
       appProxy: config,
     );
-    if (nextConfig != _activeVpnConfig) {
-      await _rebuildVpn(nextConfig);
+    if (nextConfig != _activeVpnConfig || _needsVpnRebuild) {
+      await _rebuildVpn(nextConfig, targetIds: tunConfig.instanceNames);
     }
   });
 
@@ -161,7 +218,7 @@ class AndroidBackend extends FfiBackend {
     }
     final infos = await readNetworkInfos();
     if (_tunMembers.isNotEmpty) {
-      unawaited(_runVpnOp(() => _reconcileAssignedAddresses(infos)));
+      unawaited(_runVpnOp(_reconcileVpn));
     }
     return infos;
   }
@@ -202,9 +259,7 @@ class AndroidBackend extends FfiBackend {
     }
     await _runVpnOp(() async {
       if (_activeVpnConfig != null || _tunMembers.isNotEmpty) {
-        for (final id in _tunMembers.keys.toList()) {
-          await _detachQuietly(id);
-        }
+        await _detachAllQuietly();
         await _stopVpnQuietly();
         _tunMembers.clear();
         _clearVpnState();
@@ -213,8 +268,15 @@ class AndroidBackend extends FfiBackend {
     await super.dispose();
   }
 
-  /// Hands the instance keyed by [id] the TUN file descriptor [fd].
-  /// Overridable, so the backend can be driven without an EasyTier instance.
-  Future<void> setTunFd(String id, int fd) async =>
-      await Isolate.run(() => native.setTunFd(id, fd));
+  /// Queries EasyTier's live mobile TUN configuration for [ids].
+  /// Overridable for tests.
+  Future<MobileTunConfig> getMobileTunConfig(List<String> ids) =>
+      Isolate.run(() => native.getMobileTunConfig(ids));
+
+  /// Attaches [fd] (or detaches when [fd] <= 0) for [ids].
+  /// Overridable for tests.
+  Future<MobileTunConfig> attachMobileTunFd(
+    int fd, [
+    List<String> ids = const [],
+  ]) => Isolate.run(() => native.attachMobileTunFd(fd, ids));
 }

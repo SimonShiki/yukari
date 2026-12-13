@@ -181,15 +181,63 @@ void main() {
       );
     });
 
-    test('setTunFd reports YUKARI_ERR_NOT_FOUND for unknown instance', () {
+    test('MobileTunConfig.fromJson parses valid and rejects malformed JSON', () {
+      final parsed = MobileTunConfig.fromJson({
+        'instance_names': ['alpha', 'beta'],
+        'addresses': ['10.1.0.1/24'],
+        'routes': ['10.1.0.0/24', '100.100.100.101/32'],
+        'dns': '100.100.100.101',
+        'rejected': [
+          {'instance_name': 'gamma', 'error': 'route conflict'},
+        ],
+      });
+      expect(parsed.instanceNames, ['alpha', 'beta']);
+      expect(parsed.addresses, ['10.1.0.1/24']);
+      expect(parsed.routes, ['10.1.0.0/24', '100.100.100.101/32']);
+      expect(parsed.dns, '100.100.100.101');
+      expect(parsed.rejectedErrorFor('gamma'), 'route conflict');
+      expect(parsed.rejectedErrorFor('alpha'), isNull);
+
+      final empty = MobileTunConfig.fromJson({
+        'instance_names': <Object?>[],
+        'addresses': <Object?>[],
+        'routes': <Object?>[],
+        'dns': null,
+        'rejected': <Object?>[],
+      });
+      expect(empty, const MobileTunConfig());
+
       expect(
-        () => setTunFd('no-such-instance', 7),
+        () => MobileTunConfig.fromJson({'instance_names': 'not-a-list'}),
+        throwsFormatException,
+      );
+      expect(
+        () => MobileTunConfig.fromJson({
+          'instance_names': <Object?>[],
+          'addresses': <Object?>[],
+          'routes': <Object?>[],
+          'dns': 123,
+          'rejected': <Object?>[],
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('mobile TUN FFI functions report YUKARI_ERR_RUNTIME on non-mobile', () {
+      expect(
+        () => getMobileTunConfig(['alpha']),
         throwsA(
-          isA<EasyTierFfiException>().having(
-            (e) => e.code,
-            'code',
-            native.YUKARI_ERR_NOT_FOUND,
-          ),
+          isA<EasyTierFfiException>()
+              .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
+              .having((e) => e.message, 'message', contains('mobile')),
+        ),
+      );
+      expect(
+        () => attachMobileTunFd(7, ['alpha']),
+        throwsA(
+          isA<EasyTierFfiException>()
+              .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
+              .having((e) => e.message, 'message', contains('mobile')),
         ),
       );
     });

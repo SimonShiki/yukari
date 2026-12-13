@@ -49,6 +49,35 @@ impl YukariStr {
     }
 }
 
+pub(crate) unsafe fn parse_str_array(
+    items: *const YukariStr,
+    len: usize,
+    name: &str,
+) -> Result<Vec<String>, FfiError> {
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    if len > isize::MAX as usize / size_of::<YukariStr>() {
+        return Err(FfiError::invalid_arg(format!("invalid {name} length")));
+    }
+    if items.is_null() {
+        return Err(FfiError::invalid_arg(format!("{name} is null")));
+    }
+    if !(items as usize).is_multiple_of(align_of::<YukariStr>()) {
+        return Err(FfiError::invalid_arg(format!(
+            "{name} pointer is unaligned"
+        )));
+    }
+
+    let raw_items = unsafe { std::slice::from_raw_parts(items, len) };
+    let mut parsed = Vec::with_capacity(len);
+    for (index, item) in raw_items.iter().enumerate() {
+        let value = unsafe { item.as_str(&format!("{name}[{index}]"))? };
+        parsed.push(value.to_owned());
+    }
+    Ok(parsed)
+}
+
 /// Owned byte buffer allocated by `yukari_ffi` and released via `yukari_buf_free`.
 #[repr(C)]
 #[derive(Clone, Copy)]

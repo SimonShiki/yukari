@@ -7,6 +7,15 @@ library;
 
 import 'dart:ffi' as ffi;
 
+@ffi.Native<
+  YukariResult Function(ffi.Int32, ffi.Pointer<YukariStr>, ffi.Size)
+>()
+external YukariResult yukari_attach_mobile_tun_fd(
+  int fd,
+  ffi.Pointer<YukariStr> names,
+  int len,
+);
+
 @ffi.Native<ffi.Void Function(YukariBuf)>(isLeaf: true)
 external void yukari_buf_free(YukariBuf buf);
 
@@ -21,11 +30,14 @@ external YukariResult yukari_call_json_rpc(
 @ffi.Native<YukariResult Function()>()
 external YukariResult yukari_collect_infos();
 
+@ffi.Native<YukariResult Function(ffi.Pointer<YukariStr>, ffi.Size)>()
+external YukariResult yukari_get_mobile_tun_config(
+  ffi.Pointer<YukariStr> names,
+  int len,
+);
+
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_parse_config(YukariStr cfg);
-
-@ffi.Native<YukariResult Function(YukariStr, ffi.Int32)>()
-external YukariResult yukari_set_tun_fd(YukariStr inst_name, int fd);
 
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_start_instance(YukariStr cfg);

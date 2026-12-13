@@ -103,12 +103,75 @@ fn start_collect_stop_and_stop_all_lifecycle() {
 }
 
 #[test]
-fn set_tun_fd_reports_not_found_for_missing_instance() {
+fn mobile_tun_validates_inputs_reports_non_mobile_and_translates_config() {
     let (status, msg) =
-        take_result_bytes(unsafe { yukari_set_tun_fd(str_arg("missing-instance"), 7) })
+        take_result_bytes(unsafe { yukari_get_mobile_tun_config(std::ptr::null(), 1) })
             .unwrap_err();
-    assert_eq!(status, YUKARI_ERR_NOT_FOUND);
-    assert!(msg.contains("instance not found"));
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("names is null"));
+
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_attach_mobile_tun_fd(7, std::ptr::null(), 1) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("names is null"));
+
+    let names = [str_arg("alpha")];
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_get_mobile_tun_config(names.as_ptr(), names.len()) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_RUNTIME);
+    assert!(msg.contains("mobile"));
+
+    let (status, msg) =
+        take_result_bytes(unsafe { yukari_attach_mobile_tun_fd(7, names.as_ptr(), names.len()) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_RUNTIME);
+    assert!(msg.contains("mobile"));
+
+    let id_a = Uuid::from_u128(1);
+    let id_b = Uuid::from_u128(2);
+    let id_c = Uuid::from_u128(3);
+    let raw = easytier::instance::factory::MobileTunConfig {
+        instance_ids: vec![id_b, id_a],
+        addresses: vec!["10.1.0.1/24".to_owned()],
+        routes: vec!["10.1.0.0/24".to_owned()],
+        dns: Some("100.100.100.101".to_owned()),
+        rejected: vec![easytier::instance::factory::MobileTunMemberError {
+            instance_id: id_c,
+            error: "route conflict".to_owned(),
+        }],
+    };
+    let translated = mobile_tun::translate_mobile_tun_config(
+        raw,
+        |id| match id {
+            id if id == id_a => "alpha".to_owned(),
+            id if id == id_b => "beta".to_owned(),
+            id if id == id_c => "gamma".to_owned(),
+            other => other.to_string(),
+        },
+        vec![mobile_tun::MobileTunMemberErrorPayload {
+            instance_name: "missing".to_owned(),
+            error: "instance not found".to_owned(),
+        }],
+    );
+    assert_eq!(translated.instance_names, vec!["alpha", "beta"]);
+    assert_eq!(translated.addresses, vec!["10.1.0.1/24"]);
+    assert_eq!(translated.routes, vec!["10.1.0.0/24"]);
+    assert_eq!(translated.dns.as_deref(), Some("100.100.100.101"));
+    assert_eq!(
+        translated.rejected,
+        vec![
+            mobile_tun::MobileTunMemberErrorPayload {
+                instance_name: "missing".to_owned(),
+                error: "instance not found".to_owned(),
+            },
+            mobile_tun::MobileTunMemberErrorPayload {
+                instance_name: "gamma".to_owned(),
+                error: "route conflict".to_owned(),
+            },
+        ]
+    );
 }
 
 #[test]
