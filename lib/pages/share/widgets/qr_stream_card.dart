@@ -31,41 +31,48 @@ class QrStreamCard extends StatelessWidget {
             _QrFrame(controller: controller),
             const SizedBox(height: 12),
             SignalBuilder(
-              builder: (context) => controller.staticShare
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _stats(context, TextAlign.start),
-                        Text(
-                          l10n.shareQrFps(controller.fps.value),
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+              builder: (context) {
+                if (controller.frame.value == null) {
+                  return const SizedBox.shrink();
+                }
+                if (controller.staticShare) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _stats(context, TextAlign.start),
+                      Text(
+                        l10n.shareQrFps(controller.fps.value),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    SignalBuilder(
+                      builder: (context) {
+                        final playing = controller.playing.value;
+                        final exporting = controller.exporting.value;
+                        return IconButton.filledTonal(
+                          tooltip: playing
+                              ? l10n.shareQrPause
+                              : l10n.shareQrPlay,
+                          onPressed: exporting ? null : controller.toggle,
+                          icon: Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
                           ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        SignalBuilder(
-                          builder: (context) {
-                            final playing = controller.playing.value;
-                            return IconButton.filledTonal(
-                              tooltip: playing
-                                  ? l10n.shareQrPause
-                                  : l10n.shareQrPlay,
-                              onPressed: controller.toggle,
-                              icon: Icon(
-                                playing
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: _stats(context, TextAlign.end)),
-                      ],
+                        );
+                      },
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(child: _stats(context, TextAlign.end)),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
             Text(

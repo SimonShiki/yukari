@@ -706,6 +706,39 @@ void main() {
     expect(imported.flags.latencyFirst, isTrue);
     expect(imported.stunServers, ['stun.example.com:3478']);
   });
+
+  test('rejects non-canonical IPv6 undialables and normalizes bracketed/uppercase hosts', () {
+    final undialables = listenerNetwork(
+      local: [
+        'tcp://[::0]:11010',
+        'tcp://[0::0]:11010',
+        'tcp://[0:0:0:0:0:0:0:1]:11010',
+        'tcp://[fe80::1]:11010',
+        'tcp://169.254.1.1:11010',
+        'tcp://[::ffff:0.0.0.0]:11010',
+      ],
+    );
+    expect(dialableListenersOf(undialables), isEmpty);
+    expect(
+      wildcardListenersOf(
+        Network()..listeners = ['tcp://[::0]:11010', 'tcp://[0::0]:11011'],
+      ).map((u) => u.toString()),
+      ['tcp://[::0]:11010', 'tcp://[0::0]:11011'],
+    );
+
+    final dualStack = Network()
+      ..listeners = ['tcp://0.0.0.0:11010', 'tcp://[::]:11011'];
+    expect(
+      synthesizeListenersForHost(dualStack, '[2001:DB8::1]')
+          .map((u) => u.toString()),
+      ['tcp://[2001:db8::1]:11011'],
+    );
+    expect(
+      synthesizeListenersForHost(dualStack, 'Home.Example.COM')
+          .map((u) => u.toString()),
+      ['tcp://home.example.com:11010', 'tcp://home.example.com:11011'],
+    );
+  });
 }
 
 /// A network with one saved peer and the listeners a test gives it, so the

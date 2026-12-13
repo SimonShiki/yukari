@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/share/qr_share_receive_controller.dart';
 import '../../../l10n/l10n.dart';
@@ -36,13 +37,22 @@ class CameraScannerCard extends StatefulWidget {
 class _CameraScannerCardState extends State<CameraScannerCard>
     with WidgetsBindingObserver {
   late final CameraScannerSession _session;
+  late final EffectCleanup _stopRestartEffect;
+  late int _lastRestart;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _session = CameraScannerSession(_createScanner, pace: widget.pace)
-      ..onChanged = _onScannerChanged;
+    _session = CameraScannerSession(_createScanner, pace: widget.pace);
+    _lastRestart = widget.controller.scannerRestart.peek();
+    _stopRestartEffect = effect(() {
+      final restart = widget.controller.scannerRestart.value;
+      if (restart != _lastRestart) {
+        _lastRestart = restart;
+        unawaited(_session.restart());
+      }
+    });
     unawaited(_session.start());
   }
 
@@ -71,13 +81,10 @@ class _CameraScannerCardState extends State<CameraScannerCard>
 
   @override
   void dispose() {
+    _stopRestartEffect();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_session.dispose());
     super.dispose();
-  }
-
-  void _onScannerChanged() {
-    if (mounted) setState(() {});
   }
 
   MobileScannerController _createScanner(ScanPace pace) {
@@ -99,7 +106,6 @@ class _CameraScannerCardState extends State<CameraScannerCard>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final l10n = context.l10n;
-    final scanner = _session.scanner;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,22 +114,28 @@ class _CameraScannerCardState extends State<CameraScannerCard>
           borderRadius: BorderRadius.circular(24),
           child: AspectRatio(
             aspectRatio: 1,
-            child: scanner == null
-                // The first scanner waits for the widget to attach, and a new
-                // pace waits for the previous scanner to release the camera.
-                ? ColoredBox(color: colors.surfaceContainerHighest)
-                : MobileScanner(
-                    key: ObjectKey(scanner),
-                    controller: scanner,
-                    fit: BoxFit.cover,
-                    onDetect: (capture) {
-                      for (final barcode in capture.barcodes) {
-                        widget.controller.addPayload(barcode.rawValue);
-                      }
-                    },
-                    errorBuilder: (context, error) =>
-                        CameraScannerErrorPane(error: error),
-                  ),
+            child: SignalBuilder(
+              builder: (context) {
+                final scanner = _session.scannerSignal.value;
+                return scanner == null
+                    // The first scanner waits for the widget to attach, and a
+                    // new pace waits for the previous scanner to release the
+                    // camera.
+                    ? ColoredBox(color: colors.surfaceContainerHighest)
+                    : MobileScanner(
+                        key: ObjectKey(scanner),
+                        controller: scanner,
+                        fit: BoxFit.cover,
+                        onDetect: (capture) {
+                          for (final barcode in capture.barcodes) {
+                            widget.controller.addPayload(barcode.rawValue);
+                          }
+                        },
+                        errorBuilder: (context, error) =>
+                            CameraScannerErrorPane(error: error),
+                      );
+              },
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -139,31 +151,37 @@ class _CameraScannerCardState extends State<CameraScannerCard>
             ),
             // The buttons follow whichever scanner the session currently owns,
             // so a pace change must not leave them on the old one.
-            if (scanner != null)
-              ValueListenableBuilder<MobileScannerState>(
-                valueListenable: scanner,
-                builder: (context, state, _) => Row(
-                  children: [
-                    IconButton(
-                      tooltip: l10n.shareReceiveTorch,
-                      onPressed: state.torchState == TorchState.unavailable
-                          ? null
-                          : () => unawaited(_session.withScanner(_toggleTorch)),
-                      icon: Icon(
-                        state.torchState == TorchState.on
-                            ? Icons.flashlight_on_rounded
-                            : Icons.flashlight_off_rounded,
+            SignalBuilder(
+              builder: (context) {
+                final scanner = _session.scannerSignal.value;
+                if (scanner == null) return const SizedBox.shrink();
+                return ValueListenableBuilder<MobileScannerState>(
+                  valueListenable: scanner,
+                  builder: (context, state, _) => Row(
+                    children: [
+                      IconButton(
+                        tooltip: l10n.shareReceiveTorch,
+                        onPressed: state.torchState == TorchState.unavailable
+                            ? null
+                            : () =>
+                                unawaited(_session.withScanner(_toggleTorch)),
+                        icon: Icon(
+                          state.torchState == TorchState.on
+                              ? Icons.flashlight_on_rounded
+                              : Icons.flashlight_off_rounded,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: l10n.shareReceiveSwitchCamera,
-                      onPressed: () =>
-                          unawaited(_session.withScanner(_switchCamera)),
-                      icon: const Icon(Icons.cameraswitch_rounded),
-                    ),
-                  ],
-                ),
-              ),
+                      IconButton(
+                        tooltip: l10n.shareReceiveSwitchCamera,
+                        onPressed: () =>
+                            unawaited(_session.withScanner(_switchCamera)),
+                        icon: const Icon(Icons.cameraswitch_rounded),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ],

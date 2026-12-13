@@ -5,7 +5,6 @@ import 'package:yukari_core/models/network_flags.dart';
 import 'package:yukari_core/models/node.dart';
 import 'package:yukari_core/utils/dns_name.dart';
 
-import '../utils/validator.dart';
 import 'share_cidr.dart';
 import 'share_document.dart';
 
@@ -164,8 +163,8 @@ SharedConfigs? configsOf(
   final configs = SharedConfigs(
     dhcp: addr.dhcp,
     dhcpIpv4Cidr: addr.dhcpIpv4Cidr,
-    dhcpv6: addr.dhcpv6,
-    dhcpIpv6Cidr: addr.dhcpIpv6Cidr,
+    dhcpv6: flags.enableIpv6 && addr.dhcpv6,
+    dhcpIpv6Cidr: flags.enableIpv6 ? addr.dhcpIpv6Cidr : null,
     enableIpv6: flags.enableIpv6,
     enableEncryption: flags.enableEncryption,
     encryptionAlgorithm: flags.encryptionAlgorithm,
@@ -174,7 +173,13 @@ SharedConfigs? configsOf(
     acceptDns: acceptDns,
     dnsZone: acceptDns ? _zoneToShare(network.effectiveDnsDomain) : null,
     noTun: noTun,
-    mtu: includeTransport && flags.mtu != _defaultMtu ? flags.mtu : null,
+    mtu:
+        includeTransport &&
+            flags.mtu != _defaultMtu &&
+            flags.mtu >= 576 &&
+            flags.mtu <= 65535
+        ? flags.mtu
+        : null,
     compressionAlgorithm: includeTransport
         ? flags.compressionAlgorithm
         : CompressionAlgorithm.none,
@@ -255,6 +260,6 @@ void applyConfigs(Network network, SharedConfigs configs) {
 
 List<String> _validStunList(List<String> raw) => [
   for (final server in raw)
-    if (server.trim().isNotEmpty && validateStunServer(server.trim()) == null)
+    if (server.trim().isNotEmpty && isValidStunServer(server.trim()))
       server.trim(),
 ].take(_maxStunServersPerList).toList();

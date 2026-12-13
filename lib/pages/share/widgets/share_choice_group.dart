@@ -17,6 +17,7 @@ class ShareChoiceGroup extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.semanticLabel,
+    this.enabled = true,
   });
 
   /// The choice labels, in the order the setting's values are indexed.
@@ -30,6 +31,9 @@ class ShareChoiceGroup extends StatelessWidget {
 
   /// What the group chooses, for a screen reader.
   final String semanticLabel;
+
+  /// Whether the choices can be interacted with.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -47,7 +51,11 @@ class ShareChoiceGroup extends StatelessWidget {
         },
         actions: [
           for (final label in labels)
-            M3EToggleButtonGroupAction(label: Text(label), width: segment),
+            M3EToggleButtonGroupAction(
+              label: Text(label),
+              width: segment,
+              enabled: enabled,
+            ),
         ],
       );
     },

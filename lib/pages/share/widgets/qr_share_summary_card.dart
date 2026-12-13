@@ -74,7 +74,7 @@ class QrShareSummaryCard extends StatelessWidget {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-            if (network)
+            if (network && document.hasSecret)
               Text(
                 l10n.shareQrSecretWarning,
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
@@ -123,7 +123,9 @@ class QrShareSummaryCard extends StatelessWidget {
                     : null,
               ),
             if (documents.any(
-              (document) => document.configs?.hasOptionalConfigs ?? false,
+              (document) =>
+                  (document.configs?.hasOptionalConfigs ?? false) ||
+                  (document.configs?.hasEssentialNonDefaults ?? false),
             ))
               Text(
                 l10n.shareIncludesConfigs,

@@ -29,8 +29,7 @@ class ScanRateSelector extends StatelessWidget {
               l10n.shareReceiveRateTurbo,
             ],
             selectedIndex: ScanPace.values.indexOf(controller.pace.value),
-            onSelected: (index) =>
-                controller.pace.value = ScanPace.values[index],
+            onSelected: (index) => controller.setPace(ScanPace.values[index]),
           ),
           const SizedBox(height: 8),
           Text(

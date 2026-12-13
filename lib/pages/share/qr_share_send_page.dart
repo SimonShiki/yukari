@@ -62,19 +62,25 @@ class _QrShareSendPageState extends State<QrShareSendPage>
       _unavailable = target.reason ?? ShareUnavailableReason.unsupported;
       return;
     }
-    final singleNetwork = widget.kind == ShareKind.network &&
-            widget.ids.length == 1
-        ? networks.latestNetwork(widget.ids.first)
-        : null;
     final controller = QrShareSendController(
       documents: target.documents,
       refreshRate: View.of(context).display.refreshRate,
       extras: target.extras,
       resolve: (options) =>
           resolveShareItems(widget.kind, widget.ids, options: options),
-      resolvePublicKey: singleNetwork == null
+      resolvePublicKeys: widget.kind != ShareKind.network
           ? null
-          : () => resolvePublicKeyOf(singleNetwork),
+          : () async {
+              final resolved = <String, String>{};
+              for (final id in widget.ids) {
+                final network = networks.latestNetwork(id);
+                if (network == null) continue;
+                if (await resolvePublicKeyOf(network) case final key?) {
+                  resolved[id] = key;
+                }
+              }
+              return resolved;
+            },
     );
     // The page owns this controller, so it starts the stream: opening the share
     // is the user asking to send, not asking to press play first.

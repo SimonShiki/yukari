@@ -59,9 +59,9 @@ ShareTarget resolveShareItems(
 }
 
 ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
-  final resolved = <Network>[];
+  final resolved = <({String id, Network network})>[];
   final single = ids.length == 1;
-  var selfPeer = false;
+  var allSelfPeer = true;
   var selfPublicKeyAvailable = false;
   var dnsConfigs = false;
   var transportConfigs = false;
@@ -78,8 +78,8 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
     if (network.nodes.isEmpty && !canSelf) {
       return _unavailable(ShareUnavailableReason.networkWithoutPeers);
     }
-    resolved.add(network);
-    selfPeer = selfPeer || canSelf;
+    resolved.add((id: id, network: network));
+    allSelfPeer = allSelfPeer && canSelf;
     selfPublicKeyAvailable =
         selfPublicKeyAvailable || hasUsablePublicKeySource(network);
     dnsConfigs = dnsConfigs || hasDnsConfigs(network);
@@ -87,22 +87,33 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
     stunConfigs = stunConfigs || hasStunConfigs(network);
   }
 
-  final singleNetwork = single ? resolved.single : null;
+  final singleNetwork = single ? resolved.single.network : null;
   final selfPeerRequired = singleNetwork != null && singleNetwork.nodes.isEmpty;
   final selfPeerNeedsHost =
       singleNetwork != null &&
       dialableListenersOf(singleNetwork).isEmpty &&
       wildcardListenersOf(singleNetwork).isNotEmpty;
+  final supportsIpv6Host =
+      singleNetwork == null || canSynthesizeIpv6Host(singleNetwork);
+  final trimmedHost = options.selfHost?.trim() ?? '';
+  final selfHostInvalid =
+      singleNetwork != null &&
+      options.selfPeerMode != SelfPeerMode.off &&
+      trimmedHost.isNotEmpty &&
+      synthesizeListenersForHost(singleNetwork, trimmedHost).isEmpty;
 
   // A network requiring a self-peer (0-peer or directOnly) with only wildcard
-  // listeners needs a host from the user before a QR can be encoded.
-  final needsHostNow =
-      selfPeerNeedsHost &&
-      (selfPeerRequired || options.selfPeerMode == SelfPeerMode.directOnly) &&
-      (options.selfHost?.trim().isEmpty ?? true);
+  // listeners needs a valid reachable host before a QR can be encoded.
+  final missingOrInvalidHost =
+      (selfPeerNeedsHost &&
+          (selfPeerRequired || options.selfPeerMode == SelfPeerMode.directOnly) &&
+          trimmedHost.isEmpty) ||
+      (selfHostInvalid &&
+          (selfPeerRequired ||
+              options.selfPeerMode == SelfPeerMode.directOnly));
 
   ShareDocument? preview;
-  if (needsHostNow) {
+  if (missingOrInvalidHost) {
     final trimmedSecret = singleNetwork.networkSecret?.trim();
     preview = ShareDocument(
       kind: ShareKind.network,
@@ -121,10 +132,12 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
   }
 
   final extras = ShareExtras(
-    selfPeer: selfPeer,
+    selfPeer: allSelfPeer,
     selfPeerNeedsHost: selfPeerNeedsHost,
     selfPeerRequired: selfPeerRequired,
     selfPublicKeyAvailable: selfPublicKeyAvailable,
+    selfHostInvalid: selfHostInvalid,
+    supportsIpv6Host: supportsIpv6Host,
     dnsConfigs: dnsConfigs,
     transportConfigs: transportConfigs,
     stunConfigs: stunConfigs,
@@ -134,15 +147,16 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
     preview: preview,
   );
 
-  if (needsHostNow) {
+  if (missingOrInvalidHost) {
     return (documents: const <ShareDocument>[], reason: null, extras: extras);
   }
 
   return _validated(
     () => [
-      for (final network in resolved)
+      for (final (:id, :network) in resolved)
         shareNetwork(
           network,
+          networkId: id,
           options:
               network.nodes.isEmpty && options.selfPeerMode == SelfPeerMode.off
               ? options.copyWith(selfPeerMode: SelfPeerMode.directOnly)

@@ -1,16 +1,16 @@
 part of 'share_configs.dart';
 
-const Map<EncryptionAlgorithm, String> _encryptionWire = {
-  EncryptionAlgorithm.xor: 'xor',
-  EncryptionAlgorithm.aesGcm: 'aes-gcm',
-  EncryptionAlgorithm.aes256Gcm: 'aes-256-gcm',
-  EncryptionAlgorithm.chacha20: 'chacha20',
+String _encryptionName(EncryptionAlgorithm algorithm) => switch (algorithm) {
+  EncryptionAlgorithm.xor => 'xor',
+  EncryptionAlgorithm.aesGcm => 'aes-gcm',
+  EncryptionAlgorithm.aes256Gcm => 'aes-256-gcm',
+  EncryptionAlgorithm.chacha20 => 'chacha20',
 };
 
-const Map<CompressionAlgorithm, String> _compressionWire = {
-  CompressionAlgorithm.none: 'none',
-  CompressionAlgorithm.zstd: 'zstd',
-  CompressionAlgorithm.lzo: 'lzo',
+String _compressionName(CompressionAlgorithm algorithm) => switch (algorithm) {
+  CompressionAlgorithm.none => 'none',
+  CompressionAlgorithm.zstd => 'zstd',
+  CompressionAlgorithm.lzo => 'lzo',
 };
 
 Map<String, Object?> _configsToJson(SharedConfigs c) => {
@@ -21,7 +21,7 @@ Map<String, Object?> _configsToJson(SharedConfigs c) => {
   if (!c.enableIpv6) 'enableIpv6': false,
   if (!c.enableEncryption) 'enableEncryption': false,
   if (c.encryptionAlgorithm != EncryptionAlgorithm.aesGcm)
-    'encryptionAlgorithm': _encryptionWire[c.encryptionAlgorithm]!,
+    'encryptionAlgorithm': _encryptionName(c.encryptionAlgorithm),
   if (c.secureMode) 'secureMode': true,
   if (c.privateMode) 'privateMode': true,
   if (c.acceptDns) 'acceptDns': true,
@@ -29,7 +29,7 @@ Map<String, Object?> _configsToJson(SharedConfigs c) => {
   if (c.noTun) 'noTun': true,
   if (c.mtu != null) 'mtu': c.mtu,
   if (c.compressionAlgorithm != CompressionAlgorithm.none)
-    'compressionAlgorithm': _compressionWire[c.compressionAlgorithm]!,
+    'compressionAlgorithm': _compressionName(c.compressionAlgorithm),
   if (c.defaultProtocol != NodeProtocol.tcp)
     'defaultProtocol': c.defaultProtocol.name,
   if (c.latencyFirst) 'latencyFirst': true,
@@ -112,8 +112,11 @@ String? _cidr(Object? value, String field, {required bool v6}) {
   if (value is! String || value.trim().isEmpty || value != value.trim()) {
     throw FormatException('Share config $field is invalid');
   }
-  final error = v6 ? validateDhcpIpv6Cidr(value) : validateDhcpIpv4Cidr(value);
-  if (error != null) throw FormatException('Share config $field is invalid');
+  final prefix = v6 ? ipv6NetworkPrefix(value) : ipv4NetworkPrefix(value);
+  final maxPrefix = v6 ? 126 : 30;
+  if (prefix == null || prefix > maxPrefix) {
+    throw FormatException('Share config $field is invalid');
+  }
   return value;
 }
 
@@ -127,16 +130,16 @@ int? _mtu(Object? value) {
 
 EncryptionAlgorithm _encryption(Object? value) {
   if (value == null) return EncryptionAlgorithm.aesGcm;
-  for (final entry in _encryptionWire.entries) {
-    if (entry.value == value) return entry.key;
+  for (final algorithm in EncryptionAlgorithm.values) {
+    if (_encryptionName(algorithm) == value) return algorithm;
   }
   throw FormatException('Share config encryptionAlgorithm is invalid: $value');
 }
 
 CompressionAlgorithm _compression(Object? value) {
   if (value == null) return CompressionAlgorithm.none;
-  for (final entry in _compressionWire.entries) {
-    if (entry.value == value) return entry.key;
+  for (final algorithm in CompressionAlgorithm.values) {
+    if (_compressionName(algorithm) == value) return algorithm;
   }
   throw FormatException('Share config compressionAlgorithm is invalid: $value');
 }
@@ -167,7 +170,7 @@ List<String> _stunList(Object? value, String field) {
       if (entry is String &&
           entry == entry.trim() &&
           entry.isNotEmpty &&
-          validateStunServer(entry) == null)
+          isValidStunServer(entry))
         entry
       else
         throw FormatException('Share config $field contains an invalid server'),

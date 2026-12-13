@@ -15,6 +15,8 @@ void main() {
       expect(deriveIpv4SubnetCidr('10.0.0.1/31'), isNull);
       expect(deriveIpv4SubnetCidr('10.0.0.1/32'), isNull);
       expect(deriveIpv4SubnetCidr('fd00::1/64'), isNull);
+      expect(deriveIpv4SubnetCidr('10.0.0.1/0x18'), isNull);
+      expect(deriveIpv4SubnetCidr('10.0.0.1/+24'), isNull);
       expect(deriveIpv4SubnetCidr('not-a-cidr'), isNull);
       expect(deriveIpv4SubnetCidr(null), isNull);
     });
@@ -32,6 +34,8 @@ void main() {
       expect(deriveIpv6SubnetCidr('fd00::1/127'), isNull);
       expect(deriveIpv6SubnetCidr('fd00::1/128'), isNull);
       expect(deriveIpv6SubnetCidr('10.0.0.1/24'), isNull);
+      expect(deriveIpv6SubnetCidr('fd00::1/0x40'), isNull);
+      expect(deriveIpv6SubnetCidr('fd00::1/+64'), isNull);
       expect(deriveIpv6SubnetCidr(''), isNull);
     });
   });

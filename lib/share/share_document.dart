@@ -193,9 +193,10 @@ bool shareableHost(String host) {
   if (host.trim().isEmpty) return false;
   if (host.length > _maxHostLength) return false;
   if (_invalidHostCharacters.hasMatch(host)) return false;
-  // The address has to round-trip, or import would reach a different peer.
+  // The address has to round-trip (case-insensitively, matching EasyTier),
+  // or import would reach a different peer.
   try {
-    return Uri(host: host).host == host;
+    return Uri(host: host).host.toLowerCase() == host.toLowerCase();
   } on FormatException {
     return false;
   }

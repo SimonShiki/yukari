@@ -24,6 +24,7 @@ SharedPeer sharedPeer(Node node) {
 ShareDocument shareNetwork(
   Network network, {
   ShareOptions options = noShareOptions,
+  String? networkId,
 }) {
   final peers = <SharedPeer>[];
   if (options.selfPeerMode != SelfPeerMode.directOnly) {
@@ -35,11 +36,14 @@ ShareDocument shareNetwork(
   }
   if (options.selfPeerMode != SelfPeerMode.off) {
     final existingUrls = {for (final peer in peers) peer.url};
+    final resolvedPublicKey =
+        (networkId != null ? options.resolvedSelfPublicKeys[networkId] : null) ??
+        options.resolvedSelfPublicKey;
     final selfPeers = selfPeersForShare(
       network,
       customHost: options.selfHost,
       includePublicKey: options.includeSelfPublicKey,
-      resolvedPublicKey: options.resolvedSelfPublicKey,
+      resolvedPublicKey: resolvedPublicKey,
       existingPeerUrls: existingUrls,
     );
     final remaining = shareMaxPeers - peers.length;

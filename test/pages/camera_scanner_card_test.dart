@@ -137,4 +137,22 @@ void main() {
     expect(calls.last, 'stop');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('reset after an invalid QR restarts scanner without pace swap', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    mockScannerChannels(calls);
+
+    await pumpCard(tester, ScanPace.balanced);
+    await tester.pumpAndSettle();
+    calls.clear();
+
+    controller.error.value = 'Not a Yukari share';
+    controller.reset();
+    await tester.pumpAndSettle();
+
+    expect(calls, containsAllInOrder(<String>['stop', 'start']));
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -18,7 +18,9 @@ extension QrShareSendGif on QrShareSendController {
     void Function(int done, int total)? onProgress,
   }) async {
     final total = gifFrameCount;
-    if (_disposed || _session == null || total == 0) return null;
+    if (_disposed || exporting.value || _session == null || total == 0) {
+      return null;
+    }
     pause();
     _exportCancelled = false;
     exporting.value = true;

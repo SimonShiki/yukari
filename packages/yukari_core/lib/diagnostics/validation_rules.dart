@@ -19,7 +19,8 @@ final _dnsOwnerLabelPattern = RegExp(
 
 final _decimalDigitsPattern = RegExp(r'^\d+$');
 
-int? _parseDecimalInt(String value) =>
+/// Parses [value] as a strict unsigned base-10 integer (no sign/hex/spaces).
+int? parseDecimalInt(String value) =>
     _decimalDigitsPattern.hasMatch(value) ? int.tryParse(value) : null;
 
 bool isValidPort(int? port) => port != null && port >= 1 && port <= 65535;
@@ -53,7 +54,7 @@ bool isValidCidr(String value, InternetAddressType type) {
   if (value.isEmpty) return true;
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
+  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
   final maxPrefix = type == InternetAddressType.IPv4 ? 32 : 128;
   return address?.type == type &&
       prefix != null &&
@@ -64,7 +65,7 @@ bool isValidCidr(String value, InternetAddressType type) {
 int? ipv4NetworkPrefix(String value) {
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
+  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
   if (address?.type == InternetAddressType.IPv4 &&
       prefix != null &&
       prefix >= 0 &&
@@ -78,7 +79,7 @@ int? ipv4NetworkPrefix(String value) {
 int? ipv6NetworkPrefix(String value) {
   final parts = value.split('/');
   final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? _parseDecimalInt(parts[1]) : null;
+  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
   if (address?.type == InternetAddressType.IPv6 &&
       prefix != null &&
       prefix >= 0 &&
@@ -136,7 +137,7 @@ bool isValidDnsRecordValue(String value, DnsRecordType type) {
 bool _validDnsRdata(String value, DnsRecordType type) {
   bool dnsName(String text) => text == '.' || isValidDnsZoneText(text);
   bool number(String text, [int max = 4294967295]) {
-    final parsed = _parseDecimalInt(text);
+    final parsed = parseDecimalInt(text);
     return parsed != null && parsed >= 0 && parsed <= max;
   }
 
@@ -191,14 +192,14 @@ bool isValidSocketAddress(String value) {
       .firstMatch(value.trim());
   if (match == null) return false;
   final address = InternetAddress.tryParse(match[1] ?? match[3] ?? '');
-  final port = _parseDecimalInt(match[2] ?? match[4] ?? '');
+  final port = parseDecimalInt(match[2] ?? match[4] ?? '');
   return address != null &&
       (address.type == InternetAddressType.IPv6) == (match[1] != null) &&
       isValidPort(port);
 }
 
 bool isValidPortRange(String value) {
-  final ports = value.split('-').map(_parseDecimalInt).toList();
+  final ports = value.split('-').map(parseDecimalInt).toList();
   if (ports.isEmpty ||
       ports.length > 2 ||
       ports.any((port) => !isValidPort(port))) {
@@ -285,7 +286,7 @@ ParsedListenerUri? parseListenerUri(String value) {
   }
   final portMatch = _listenerPortPattern.firstMatch(trimmed);
   if (portMatch != null) {
-    final port = _parseDecimalInt(portMatch.group(1)!);
+    final port = parseDecimalInt(portMatch.group(1)!);
     if (!isValidListenerPort(port)) return null;
     return (scheme: scheme, host: uri.host, port: port, uri: uri);
   }

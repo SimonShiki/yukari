@@ -10,6 +10,7 @@ import 'package:yukari/share/share_host_candidates.dart';
 import 'package:yukari/share/share_options.dart';
 import 'package:yukari/share/share_self_peer.dart';
 import 'package:yukari/share/share_targets.dart';
+import 'package:yukari_core/models/node.dart';
 
 import '../share/share_fixture.dart';
 
@@ -487,5 +488,158 @@ void main() {
     expect(controller.hostCandidates.value, [
       (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
     ]);
+  });
+
+  test('exportGif rejects re-entry and blocks density/fps/play changes mid-export', () async {
+    final controller = controllerFor([streamingDocument()]);
+    final first = controller.exportGif();
+    expect(controller.exporting.value, isTrue);
+
+    expect(await controller.exportGif(), isNull);
+    controller.updateDensity(QrShareDensity.fast);
+    controller.updateFps(24);
+    controller.play();
+    expect(controller.density.value, QrShareDensity.easy);
+    expect(controller.fps.value, 15);
+    expect(controller.playing.value, isFalse);
+
+    controller.cancelExport();
+    await first;
+  });
+
+  test('invalid selfHost in directOnly clears stale QR and preserves toggles', () {
+    final asked = <ShareOptions>[];
+    final controller = QrShareSendController(
+      documents: const [],
+      refreshRate: 60,
+      extras: const ShareExtras(
+        selfPeer: true,
+        selfPeerNeedsHost: true,
+        selfPeerRequired: true,
+        dnsConfigs: true,
+      ),
+      resolve: (options) {
+        asked.add(options);
+        final host = options.selfHost?.trim() ?? '';
+        if (host.isEmpty || host == '127.0.0.1') {
+          return (
+            documents: const <ShareDocument>[],
+            reason: null,
+            extras: ShareExtras(
+              selfPeer: true,
+              selfPeerNeedsHost: true,
+              selfPeerRequired: true,
+              selfHostInvalid: host.isNotEmpty,
+              dnsConfigs: true,
+              preview: ShareDocument(
+                kind: ShareKind.network,
+                name: 'host-only',
+                peers: const [],
+              ),
+            ),
+          );
+        }
+        return (
+          documents: [sharedNetworkDocument()],
+          reason: null,
+          extras: const ShareExtras(
+            selfPeer: true,
+            selfPeerNeedsHost: true,
+            selfPeerRequired: true,
+            dnsConfigs: true,
+          ),
+        );
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.setSelfHost('192.168.1.10');
+    expect(controller.frame.value, isNotNull);
+    expect(controller.selfHostInvalid.value, isFalse);
+
+    controller.setSelfHost('127.0.0.1');
+    expect(controller.documents.value, isEmpty);
+    expect(controller.frame.value, isNull);
+    expect(controller.selfHostInvalid.value, isTrue);
+
+    // Other option toggles remain functional while host is invalid.
+    controller.setIncludeDns(true);
+    expect(controller.includeDns.value, isTrue);
+  });
+
+  test('setSelfPeerMode(off) clears full peer exclusions from append mode', () {
+    final doc = sharedNetworkDocument();
+    final extras = ShareExtras(
+      selfPeer: true,
+      selectablePeers: [
+        for (final p in doc.peers) Node(name: p.address, url: p.url),
+      ],
+    );
+    final controller = QrShareSendController(
+      documents: [doc],
+      refreshRate: 60,
+      extras: extras,
+      resolve: (options) {
+        if (options.selfPeerMode == SelfPeerMode.off &&
+            options.excludedPeerIndices.length >= extras.selectablePeers.length) {
+          return (
+            documents: const <ShareDocument>[],
+            reason: ShareUnavailableReason.unsupported,
+            extras: extras,
+          );
+        }
+        return (documents: [doc], reason: null, extras: extras);
+      },
+    );
+    addTearDown(controller.dispose);
+
+    controller.setSelfPeerMode(SelfPeerMode.append);
+    controller.togglePeerIncluded(0, false);
+    controller.togglePeerIncluded(1, false);
+    expect(controller.excludedPeerIndices.value, {0, 1});
+
+    controller.setSelfPeerMode(SelfPeerMode.off);
+    expect(controller.selfPeerMode.value, SelfPeerMode.off);
+    expect(controller.excludedPeerIndices.value, isEmpty);
+  });
+
+  test('constructor resolves public keys even if local host listing fails', () async {
+    final controller = QrShareSendController(
+      documents: [streamingDocument()],
+      refreshRate: 60,
+      extras: const ShareExtras(
+        selfPeer: true,
+        selfPeerNeedsHost: true,
+        selfPublicKeyAvailable: true,
+      ),
+      loadLocalHosts: () async => throw StateError('no netif'),
+      resolvePublicKeys: () async => {'n1': 'derived-key'},
+      resolve: (options) => (
+        documents: [
+          ShareDocument(
+            kind: ShareKind.network,
+            name: 'alpha',
+            peers: [
+              SharedPeer(
+                url: Uri.parse('tcp://198.51.100.7:11010'),
+                publicKey: options.resolvedSelfPublicKeys['n1'],
+              ),
+            ],
+          ),
+        ],
+        reason: null,
+        extras: const ShareExtras(
+          selfPeer: true,
+          selfPeerNeedsHost: true,
+          selfPublicKeyAvailable: true,
+        ),
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    controller.setSelfPeerMode(SelfPeerMode.append);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.documents.value.single.peers.single.publicKey, 'derived-key');
   });
 }

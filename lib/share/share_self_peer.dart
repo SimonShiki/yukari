@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
@@ -10,15 +11,6 @@ import 'share_document.dart';
 
 /// How a network share includes the sender's own device as a peer.
 enum SelfPeerMode { off, append, directOnly }
-
-const Set<String> _wildcardHosts = {'', '0.0.0.0', '::', '0:0:0:0:0:0:0:0'};
-
-const Set<String> _undialableHosts = {
-  ..._wildcardHosts,
-  '127.0.0.1',
-  '::1',
-  'localhost',
-};
 
 /// All unique, dialable, credential-free listener URLs on [network],
 /// preferring mapped listeners first.
@@ -51,7 +43,7 @@ List<Uri> wildcardListenersOf(Network network) {
     final parsed = parseListenerUri(raw);
     if (parsed == null ||
         parsed.uri.userInfo.isNotEmpty ||
-        !_wildcardHosts.contains(parsed.host.toLowerCase()) ||
+        !_isWildcardHost(parsed.host) ||
         parsed.port == 0) {
       continue;
     }
@@ -67,14 +59,30 @@ bool canOfferSelfPeer(Network network) =>
     dialableListenersOf(network).isNotEmpty ||
     wildcardListenersOf(network).isNotEmpty;
 
+/// Whether [network] has any listener template compatible with an IPv6 host.
+bool canSynthesizeIpv6Host(Network network) {
+  final wildcards = wildcardListenersOf(network);
+  final templates = wildcards.isNotEmpty
+      ? wildcards
+      : dialableListenersOf(network);
+  return templates.any((t) {
+    final addr = InternetAddress.tryParse(_stripBrackets(t.host));
+    return addr?.type != InternetAddressType.IPv4;
+  });
+}
+
 /// Builds dialable peer URLs for [host] from [network]'s wildcard listeners
 /// (falling back to dialable listeners when no wildcard listener exists).
 List<Uri> synthesizeListenersForHost(Network network, String host) {
-  final trimmed = host.trim();
-  if (trimmed.isEmpty || _undialable(trimmed) || !shareableHost(trimmed)) {
+  final normalized = _normalizeHostInput(host);
+  if (normalized == null ||
+      _undialable(normalized) ||
+      !shareableHost(normalized)) {
     return const [];
   }
-  final isIpv6 = InternetAddress.tryParse(trimmed)?.type == InternetAddressType.IPv6;
+  final hostAddr = InternetAddress.tryParse(normalized);
+  final isIpv4 = hostAddr?.type == InternetAddressType.IPv4;
+  final isIpv6 = hostAddr?.type == InternetAddressType.IPv6;
   final wildcards = wildcardListenersOf(network);
   final templates = wildcards.isNotEmpty
       ? wildcards
@@ -82,12 +90,15 @@ List<Uri> synthesizeListenersForHost(Network network, String host) {
   final seen = <Uri>{};
   final result = <Uri>[];
   for (final template in templates) {
-    if (isIpv6 && template.host == '0.0.0.0') continue;
+    final templateAddr = InternetAddress.tryParse(_stripBrackets(template.host));
+    if (isIpv6 && templateAddr?.type == InternetAddressType.IPv4) continue;
+    if (isIpv4 && templateAddr?.type == InternetAddressType.IPv6) continue;
     final candidate = Uri(
       scheme: template.scheme,
-      host: trimmed,
+      host: (hostAddr?.address ?? normalized).toLowerCase(),
       port: template.hasPort ? template.port : null,
       path: template.path.isEmpty ? null : template.path,
+      query: template.hasQuery ? template.query : null,
     );
     if (!isValidNodeUrl(candidate.toString(), candidate)) continue;
     if (seen.add(candidate)) result.add(candidate);
@@ -148,11 +159,65 @@ List<SharedPeer> selfPeersForShare(
   ];
 }
 
+String? _normalizeHostInput(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    final inner = trimmed.substring(1, trimmed.length - 1);
+    return InternetAddress.tryParse(inner)?.type == InternetAddressType.IPv6
+        ? inner
+        : null;
+  }
+  return trimmed;
+}
+
+String _stripBrackets(String host) =>
+    host.startsWith('[') && host.endsWith(']')
+    ? host.substring(1, host.length - 1)
+    : host;
+
+bool _isZeroAddress(InternetAddress address) =>
+    address.rawAddress.every((b) => b == 0);
+
+InternetAddress? _embeddedIpv4(InternetAddress address) {
+  if (address.type != InternetAddressType.IPv6) return null;
+  final bytes = address.rawAddress;
+  for (var i = 0; i < 10; i++) {
+    if (bytes[i] != 0) return null;
+  }
+  if (bytes[10] != 0xff || bytes[11] != 0xff) return null;
+  return InternetAddress.fromRawAddress(Uint8List.sublistView(bytes, 12, 16));
+}
+
+bool _isWildcardHost(String host) {
+  final clean = _stripBrackets(host.trim());
+  if (clean.isEmpty) return true;
+  final addr = InternetAddress.tryParse(clean);
+  if (addr == null) return false;
+  if (_isZeroAddress(addr)) return true;
+  if (_embeddedIpv4(addr) case final ipv4?) return _isZeroAddress(ipv4);
+  return false;
+}
+
+bool _isUndialableAddress(InternetAddress addr) {
+  if (_isZeroAddress(addr) ||
+      addr.isLoopback ||
+      addr.isLinkLocal ||
+      addr.isMulticast) {
+    return true;
+  }
+  if (_embeddedIpv4(addr) case final ipv4?) {
+    return _isUndialableAddress(ipv4);
+  }
+  return false;
+}
+
 bool _undialable(String host) {
-  final lower = host.toLowerCase();
-  return _undialableHosts.contains(lower) ||
-      lower.startsWith('127.') ||
-      lower.startsWith('::ffff:127.');
+  final clean = _stripBrackets(host.trim());
+  if (clean.isEmpty) return true;
+  if (clean.toLowerCase() == 'localhost') return true;
+  final addr = InternetAddress.tryParse(clean);
+  return addr != null && _isUndialableAddress(addr);
 }
 
 String? _validBase64Key(String? raw) {

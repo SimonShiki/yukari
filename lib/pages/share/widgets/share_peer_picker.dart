@@ -25,6 +25,11 @@ class SharePeerPicker extends StatelessWidget {
         final excluded = controller.excludedPeerIndices.value;
         final includedCount = peers.length - excluded.length;
         final exporting = controller.exporting.value;
+        final canDropAllRelays =
+            mode == SelfPeerMode.append &&
+            (!controller.extras.selfPeerNeedsHost ||
+                (controller.selfHost.value.trim().isNotEmpty &&
+                    !controller.selfHostInvalid.value));
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Column(
@@ -46,7 +51,7 @@ class SharePeerPicker extends StatelessWidget {
                       onSelected: exporting ||
                               (!excluded.contains(i) &&
                                   includedCount <= 1 &&
-                                  mode != SelfPeerMode.append)
+                                  !canDropAllRelays)
                           ? null
                           : (selected) =>
                                 controller.togglePeerIncluded(i, selected),

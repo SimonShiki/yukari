@@ -65,6 +65,7 @@ class QrShareReceiveController with SignalScope {
   late final imageProgress = own<({int done, int total})?>(null);
   late final saving = own<bool>(false);
   late final saved = own<bool>(false);
+  late final scannerRestart = own<int>(0);
 
   final ShareImporter _importer;
   final ImageScanner _imageScanner;
@@ -103,6 +104,7 @@ class QrShareReceiveController with SignalScope {
       _checksum = _session.checksum;
       _forgetRate();
       shares.value = const <ShareDocument>[];
+      error.value = null;
       if (transferInProgress) {
         showMessage?.call(l10n.value.shareReceiveDifferentShare);
       }
@@ -112,9 +114,17 @@ class QrShareReceiveController with SignalScope {
     return result;
   }
 
+  /// Updates the camera scanner pace requested by the UI.
+  void setPace(ScanPace next) {
+    if (_disposed || pace.value == next) return;
+    pace.value = next;
+  }
+
   /// Forgets the current transfer, e.g. to scan another share.
   void reset() {
     if (_disposed) return;
+    final hadAttempt =
+        frames.peek() > 0 || error.peek() != null || shares.peek().isNotEmpty;
     _session.reset();
     _checksum = 0;
     _imageScan++; // cancels an image scan still feeding the session
@@ -124,6 +134,9 @@ class QrShareReceiveController with SignalScope {
     imageProgress.value = null;
     saved.value = false;
     _sync();
+    if (hadAttempt) {
+      scannerRestart.value = scannerRestart.peek() + 1;
+    }
   }
 
   /// Reads the shares a completed transfer carries.

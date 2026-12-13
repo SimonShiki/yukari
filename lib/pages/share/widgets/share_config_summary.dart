@@ -12,7 +12,11 @@ String? formatAddressFamilySummary(
 ) {
   final parts = <String>[];
   if (!configs.dhcp) {
-    parts.add(l10n.shareConfigNoIp);
+    parts.add(
+      configs.dhcpIpv4Cidr != null
+          ? '${l10n.shareConfigNoIp} (${configs.dhcpIpv4Cidr})'
+          : l10n.shareConfigNoIp,
+    );
   } else if (configs.dhcpIpv4Cidr case final cidr?) {
     parts.add('DHCP $cidr');
   } else if (configs.dhcpv6 || !configs.enableIpv6) {
@@ -20,7 +24,13 @@ String? formatAddressFamilySummary(
   }
 
   if (!configs.enableIpv6) {
-    parts.add(l10n.shareConfigIpv6Disabled);
+    parts.add(
+      configs.dhcpIpv6Cidr != null
+          ? '${l10n.shareConfigIpv6Disabled} (DHCPv6 ${configs.dhcpIpv6Cidr})'
+          : configs.dhcpv6
+          ? '${l10n.shareConfigIpv6Disabled} (DHCPv6)'
+          : l10n.shareConfigIpv6Disabled,
+    );
   } else if (configs.dhcpv6) {
     parts.add(
       configs.dhcpIpv6Cidr != null

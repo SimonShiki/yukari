@@ -84,10 +84,24 @@ class SharePreviewCard extends StatelessWidget {
             ],
             if (share == null &&
                 shares.any(
-                  (item) => item.configs?.hasOptionalConfigs ?? false,
+                  (item) =>
+                      (item.configs?.hasOptionalConfigs ?? false) ||
+                      (item.configs?.hasEssentialNonDefaults ?? false),
                 )) ...[
               const SizedBox(height: 8),
               Text(l10n.shareIncludesConfigs, style: supporting),
+            ],
+            if (share == null &&
+                shares.any(
+                  (item) => item.configs?.enableEncryption == false,
+                )) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.shareConfigEncryptionOff,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
             ],
             SizedBox(height: share == null ? 8 : 20),
             _actions(addLabel),
@@ -176,6 +190,8 @@ class SharePreviewCard extends StatelessWidget {
         (l10n.shareConfigSecurity, securitySummary),
       if (optionsSummary != null)
         (l10n.shareConfigOptions, optionsSummary),
+      if (configs != null && !configs.acceptDns && configs.dnsZone != null)
+        (l10n.shareConfigMagicDns, configs.dnsZone!),
     ];
   }
 }

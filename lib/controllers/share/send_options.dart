@@ -8,6 +8,7 @@ extension QrShareSendOptions on QrShareSendController {
     selfHost: selfHost.value.trim().isEmpty ? null : selfHost.value.trim(),
     includeSelfPublicKey: includeSelfPublicKey.value,
     resolvedSelfPublicKey: _resolvedPublicKey,
+    resolvedSelfPublicKeys: _resolvedPublicKeys,
     excludedPeerIndices: excludedPeerIndices.value,
     includeDns: includeDns.value,
     includeTransport: includeTransport.value,
@@ -22,8 +23,19 @@ extension QrShareSendOptions on QrShareSendController {
     if (_disposed || exporting.value || !extras.selfPeer) return;
     if (extras.selfPeerRequired && mode == SelfPeerMode.off) return;
     if (selfPeerMode.value == mode) return;
-    final next = _currentOptions.copyWith(selfPeerMode: mode);
+    final clearAllExcluded =
+        mode == SelfPeerMode.off &&
+        extras.selectablePeers.isNotEmpty &&
+        excludedPeerIndices.value.length >= extras.selectablePeers.length;
+    final nextExcluded = clearAllExcluded
+        ? const <int>{}
+        : excludedPeerIndices.value;
+    final next = _currentOptions.copyWith(
+      selfPeerMode: mode,
+      excludedPeerIndices: nextExcluded,
+    );
     if (!_applyOptions(next, allowEmpty: _canBeEmptyFor(mode))) return;
+    if (clearAllExcluded) excludedPeerIndices.value = const <int>{};
     selfPeerMode.value = mode;
     if (mode != SelfPeerMode.off) {
       unawaited(_prepareSelfPeerResources());
@@ -55,7 +67,11 @@ extension QrShareSendOptions on QrShareSendController {
       nextExcluded.remove(index);
     } else {
       final remaining = total - nextExcluded.length - 1;
-      if (remaining <= 0 && selfPeerMode.value != SelfPeerMode.append) return;
+      final canOfferSelfNow =
+          selfPeerMode.value == SelfPeerMode.append &&
+          (!extras.selfPeerNeedsHost ||
+              (selfHost.value.trim().isNotEmpty && !selfHostInvalid.value));
+      if (remaining <= 0 && !canOfferSelfNow) return;
       nextExcluded.add(index);
     }
     final next = _currentOptions.copyWith(excludedPeerIndices: nextExcluded);
@@ -117,26 +133,50 @@ extension QrShareSendOptions on QrShareSendController {
   }
 
   Future<void> _prepareSelfPeerResources() async {
-    if (!_loadedLocalHosts) {
+    final tasks = <Future<void>>[];
+    if (extras.selfPeerNeedsHost && !_loadedLocalHosts) {
       _loadedLocalHosts = true;
-      final local = await _loadLocalHosts();
-      if (_disposed) return;
-      if (local.isNotEmpty) {
-        final seen = {for (final c in hostCandidates.value) c.host};
-        hostCandidates.value = [
-          ...hostCandidates.value,
-          for (final c in local)
-            if (seen.add(c.host)) c,
-        ];
-      }
+      tasks.add(_loadHostCandidatesSafely());
     }
     if (!_resolvedKeyAttempted &&
         extras.selfPublicKeyAvailable &&
-        resolvePublicKey != null) {
+        (resolvePublicKey != null || resolvePublicKeys != null)) {
       _resolvedKeyAttempted = true;
-      final key = await resolvePublicKey!();
-      if (_disposed || key == null) return;
-      _resolvedPublicKey = key;
+      tasks.add(_loadPublicKeysSafely());
+    }
+    if (tasks.isNotEmpty) {
+      await Future.wait(tasks);
+    }
+  }
+
+  Future<void> _loadHostCandidatesSafely() async {
+    try {
+      final local = await _loadLocalHosts();
+      if (_disposed || local.isEmpty) return;
+      final seen = {for (final c in hostCandidates.value) c.host};
+      hostCandidates.value = [
+        ...hostCandidates.value,
+        for (final c in local)
+          if (seen.add(c.host)) c,
+      ];
+    } on Object {
+      // Host suggestions are best-effort.
+    }
+  }
+
+  Future<void> _loadPublicKeysSafely() async {
+    try {
+      String? singleKey;
+      Map<String, String> multiKeys = const {};
+      if (resolvePublicKeys != null) {
+        multiKeys = await resolvePublicKeys!();
+      } else if (resolvePublicKey != null) {
+        singleKey = await resolvePublicKey!();
+      }
+      if (_disposed) return;
+      if (singleKey == null && multiKeys.isEmpty) return;
+      if (singleKey != null) _resolvedPublicKey = singleKey;
+      if (multiKeys.isNotEmpty) _resolvedPublicKeys = Map.unmodifiable(multiKeys);
       if (selfPeerMode.value != SelfPeerMode.off &&
           includeSelfPublicKey.value) {
         _applyOptions(
@@ -144,6 +184,8 @@ extension QrShareSendOptions on QrShareSendController {
           allowEmpty: _canBeEmptyFor(selfPeerMode.value),
         );
       }
+    } on Object {
+      // Derived public keys are optional when derivation fails.
     }
   }
 
@@ -152,8 +194,10 @@ extension QrShareSendOptions on QrShareSendController {
     if (resolve == null) return false;
     final target = resolve(options);
     if (target.documents.isEmpty && !(allowEmpty && target.reason == null)) {
+      selfHostInvalid.value = target.extras.selfHostInvalid;
       return false;
     }
+    selfHostInvalid.value = target.extras.selfHostInvalid;
     if (target.documents.isNotEmpty &&
         documents.value.isNotEmpty &&
         listEquals(

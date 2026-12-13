@@ -1,9 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
-
-import '../utils/validator.dart';
 
 /// Masks host bits off an IPv4 CIDR (e.g. `10.144.144.1/24` -> `10.144.144.0/24`)
 /// for DHCP pool derivation, returning null when invalid or prefix > 30.
@@ -13,7 +12,7 @@ String? deriveIpv4SubnetCidr(String? hostCidr) {
   final parts = trimmed.split('/');
   if (parts.length != 2) return null;
   final address = InternetAddress.tryParse(parts[0]);
-  final prefix = int.tryParse(parts[1]);
+  final prefix = parseDecimalInt(parts[1]);
   if (address?.type != InternetAddressType.IPv4 ||
       prefix == null ||
       prefix < 0 ||
@@ -36,7 +35,7 @@ String? deriveIpv6SubnetCidr(String? hostCidr) {
   final parts = trimmed.split('/');
   if (parts.length != 2) return null;
   final address = InternetAddress.tryParse(parts[0]);
-  final prefix = int.tryParse(parts[1]);
+  final prefix = parseDecimalInt(parts[1]);
   if (address?.type != InternetAddressType.IPv6 ||
       prefix == null ||
       prefix < 0 ||
@@ -102,11 +101,13 @@ effectiveAddressFamilyOf(Network network) {
 String? _validDhcpIpv4(String? raw) {
   final text = raw?.trim() ?? '';
   if (text.isEmpty) return null;
-  return validateDhcpIpv4Cidr(text) == null ? text : null;
+  final prefix = ipv4NetworkPrefix(text);
+  return prefix != null && prefix <= 30 ? text : null;
 }
 
 String? _validDhcpIpv6(String? raw) {
   final text = raw?.trim() ?? '';
   if (text.isEmpty) return null;
-  return validateDhcpIpv6Cidr(text) == null ? text : null;
+  final prefix = ipv6NetworkPrefix(text);
+  return prefix != null && prefix <= 126 ? text : null;
 }

@@ -724,4 +724,23 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
+
+  testWidgets('bundle preview warns when an item disables encryption', (
+    tester,
+  ) async {
+    final controller = await pumpPage(tester);
+    controller.shares.value = [
+      ShareDocument(
+        kind: ShareKind.network,
+        name: 'alpha',
+        configs: const SharedConfigs(enableEncryption: false),
+        peers: sharedNetworkDocument().peers,
+      ),
+      networkShare('beta'),
+    ];
+    await tester.pump();
+
+    expect(find.text(strings.shareIncludesConfigs), findsOneWidget);
+    expect(find.text(strings.shareConfigEncryptionOff), findsOneWidget);
+  });
 }

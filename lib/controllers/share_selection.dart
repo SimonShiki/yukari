@@ -27,7 +27,8 @@ String? shareSelection({
   }
 
   final target = resolveShareItems(kind, ids);
-  if (target.reason != null || target.documents.isEmpty) {
+  if (target.reason != null ||
+      (target.documents.isEmpty && !target.extras.selfPeerRequired)) {
     // Every target resolves on its own, so the failure is the bundle: too many
     // items, or a set the receiver's own validator would refuse.
     showMessage(

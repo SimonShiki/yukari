@@ -10,6 +10,7 @@ final class ShareOptions {
     this.selfHost,
     this.includeSelfPublicKey = true,
     this.resolvedSelfPublicKey,
+    this.resolvedSelfPublicKeys = const {},
     this.excludedPeerIndices = const {},
     this.includeDns = false,
     this.includeTransport = false,
@@ -20,6 +21,7 @@ final class ShareOptions {
   final String? selfHost;
   final bool includeSelfPublicKey;
   final String? resolvedSelfPublicKey;
+  final Map<String, String> resolvedSelfPublicKeys;
   final Set<int> excludedPeerIndices;
   final bool includeDns;
   final bool includeTransport;
@@ -30,6 +32,7 @@ final class ShareOptions {
     String? selfHost,
     bool? includeSelfPublicKey,
     String? resolvedSelfPublicKey,
+    Map<String, String>? resolvedSelfPublicKeys,
     Set<int>? excludedPeerIndices,
     bool? includeDns,
     bool? includeTransport,
@@ -40,6 +43,8 @@ final class ShareOptions {
     includeSelfPublicKey: includeSelfPublicKey ?? this.includeSelfPublicKey,
     resolvedSelfPublicKey:
         resolvedSelfPublicKey ?? this.resolvedSelfPublicKey,
+    resolvedSelfPublicKeys:
+        resolvedSelfPublicKeys ?? this.resolvedSelfPublicKeys,
     excludedPeerIndices: excludedPeerIndices ?? this.excludedPeerIndices,
     includeDns: includeDns ?? this.includeDns,
     includeTransport: includeTransport ?? this.includeTransport,
@@ -57,6 +62,8 @@ final class ShareExtras {
     this.selfPeerNeedsHost = false,
     this.selfPeerRequired = false,
     this.selfPublicKeyAvailable = false,
+    this.selfHostInvalid = false,
+    this.supportsIpv6Host = true,
     this.dnsConfigs = false,
     this.transportConfigs = false,
     this.stunConfigs = false,
@@ -68,6 +75,8 @@ final class ShareExtras {
   final bool selfPeerNeedsHost;
   final bool selfPeerRequired;
   final bool selfPublicKeyAvailable;
+  final bool selfHostInvalid;
+  final bool supportsIpv6Host;
   final bool dnsConfigs;
   final bool transportConfigs;
   final bool stunConfigs;

@@ -1,3 +1,5 @@
+import 'dart:io' show InternetAddress, InternetAddressType;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -66,6 +68,7 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                   builder: (context) => ShareChoiceGroup(
                     semanticLabel: l10n.shareSendDirectConnection,
                     selectedIndex: controller.selfPeerMode.value.index,
+                    enabled: !controller.exporting.value,
                     labels: [
                       l10n.shareSendDirectOff,
                       l10n.shareSendDirectAdd,
@@ -123,6 +126,9 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                 labelText: l10n.shareSendSelfHostLabel,
                 hintText: l10n.shareSendSelfHostHint,
                 helperText: l10n.shareSendSelfHostHelper,
+                errorText: controller.selfHostInvalid.value
+                    ? l10n.validationHost
+                    : null,
                 helperMaxLines: 2,
                 border: const OutlineInputBorder(),
               ),
@@ -131,7 +137,12 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
           ),
           SignalBuilder(
             builder: (context) {
-              final candidates = controller.hostCandidates.value;
+              final candidates = controller.hostCandidates.value.where(
+                (c) =>
+                    controller.extras.supportsIpv6Host ||
+                    InternetAddress.tryParse(c.host)?.type !=
+                        InternetAddressType.IPv6,
+              );
               final probing = controller.probingPublicHost.value;
               final hasPublic = candidates.any(
                 (c) => c.kind == HostCandidateKind.publicIpv4,

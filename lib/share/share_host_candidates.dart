@@ -15,7 +15,7 @@ Future<List<HostCandidate>> detectLocalHostCandidates() async {
   final List<NetworkInterface> interfaces;
   try {
     interfaces = await NetworkInterface.list(includeLoopback: false);
-  } on SocketException {
+  } on Object {
     return const [];
   }
 
@@ -23,6 +23,7 @@ Future<List<HostCandidate>> detectLocalHostCandidates() async {
   final ipv4Private = <HostCandidate>[];
   final other = <HostCandidate>[];
   for (final iface in interfaces) {
+    if (_isVirtualInterface(iface.name)) continue;
     for (final addr in iface.addresses) {
       if (addr.isLoopback || addr.isLinkLocal) continue;
       final host = addr.address.split('%').first;
@@ -50,6 +51,22 @@ Future<HostCandidate?> detectPublicHostCandidate({
   } on Object {
     return null;
   }
+}
+
+bool _isVirtualInterface(String name) {
+  final lower = name.toLowerCase();
+  return lower.startsWith('tun') ||
+      lower.startsWith('tap') ||
+      lower.startsWith('utun') ||
+      lower.startsWith('wg') ||
+      lower.startsWith('docker') ||
+      lower.startsWith('veth') ||
+      lower.startsWith('br-') ||
+      lower.startsWith('easytier') ||
+      lower.startsWith('tailscale') ||
+      lower.startsWith('zt') ||
+      lower == 'lo' ||
+      lower.startsWith('lo');
 }
 
 bool _isPrivateIpv4(InternetAddress addr) {

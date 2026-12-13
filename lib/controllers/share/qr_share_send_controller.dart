@@ -32,12 +32,13 @@ class QrShareSendController with SignalScope {
     Future<List<HostCandidate>> Function()? loadLocalHosts,
     Future<HostCandidate?> Function()? probePublicHost,
     this.resolvePublicKey,
+    this.resolvePublicKeys,
   }) : _loadLocalHosts = loadLocalHosts ?? detectLocalHostCandidates,
        _probePublicHost = probePublicHost ?? detectPublicHostCandidate {
     this.documents = own(documents);
     fps = own(defaultShareFps(refreshRate));
     _rebuild();
-    if (extras.selfPeerRequired) {
+    if (extras.selfPeerRequired || extras.selfPublicKeyAvailable) {
       unawaited(_prepareSelfPeerResources());
     }
   }
@@ -53,11 +54,13 @@ class QrShareSendController with SignalScope {
   final Future<List<HostCandidate>> Function() _loadLocalHosts;
   final Future<HostCandidate?> Function() _probePublicHost;
   final Future<String?> Function()? resolvePublicKey;
+  final Future<Map<String, String>> Function()? resolvePublicKeys;
 
   late final Signal<SelfPeerMode> selfPeerMode = own(
     extras.selfPeerRequired ? SelfPeerMode.directOnly : SelfPeerMode.off,
   );
   late final Signal<String> selfHost = own('');
+  late final Signal<bool> selfHostInvalid = own(false);
   late final Signal<bool> includeSelfPublicKey = own(true);
   late final Signal<Set<int>> excludedPeerIndices = own(const <int>{});
   late final Signal<bool> includeDns = own(false);
@@ -105,6 +108,7 @@ class QrShareSendController with SignalScope {
   bool _loadedLocalHosts = false;
   bool _resolvedKeyAttempted = false;
   String? _resolvedPublicKey;
+  Map<String, String> _resolvedPublicKeys = const {};
 
   @visibleForTesting
   SendSession get session => _session!;
@@ -170,7 +174,9 @@ class QrShareSendController with SignalScope {
   }
 
   void play() {
-    if (_disposed || _session == null || staticShare || playing.value) return;
+    if (_disposed || exporting.value || _session == null || staticShare || playing.value) {
+      return;
+    }
     playing.value = true;
     if (_preRendered == null) _preRender();
     _armTimer(_frameInterval);
@@ -186,12 +192,12 @@ class QrShareSendController with SignalScope {
   }
 
   void toggle() {
-    if (_disposed) return;
+    if (_disposed || exporting.value) return;
     playing.value ? pause() : play();
   }
 
   void updateFps(int value) {
-    if (_disposed || staticShare) return;
+    if (_disposed || exporting.value || staticShare) return;
     final clamped = value.clamp(minShareFps, maxShareFps).toInt();
     if (clamped == fps.value) return;
     fps.value = clamped;
@@ -199,7 +205,9 @@ class QrShareSendController with SignalScope {
   }
 
   void updateDensity(QrShareDensity value) {
-    if (_disposed || staticShare || value == density.value) return;
+    if (_disposed || exporting.value || staticShare || value == density.value) {
+      return;
+    }
     density.value = value;
     _restart();
   }

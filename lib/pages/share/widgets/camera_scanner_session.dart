@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:signals/signals.dart';
 
 import '../../../controllers/share/qr_share_receive_controller.dart';
 
@@ -39,15 +40,16 @@ class CameraScannerSession {
   ScanPace _pace;
   ScanPace _wanted;
 
-  MobileScannerController? _scanner;
+  final Signal<MobileScannerController?> _scanner =
+      signal<MobileScannerController?>(null);
   Future<void> _queue = Future<void>.value();
   bool _disposed = false;
 
-  /// Called whenever [scanner] changes, so the UI can render the current one.
-  VoidCallback? onChanged;
-
   /// The scanner of the current pace, or null while a swap is in flight.
-  MobileScannerController? get scanner => _scanner;
+  ReadonlySignal<MobileScannerController?> get scannerSignal => _scanner;
+
+  /// The current scanner controller, if any.
+  MobileScannerController? get scanner => _scanner.value;
 
   /// Completes when every queued call has finished.
   @visibleForTesting
@@ -59,11 +61,15 @@ class CameraScannerSession {
   /// Stops the camera but keeps the scanner, for the app losing the foreground.
   Future<void> stop() => _append(_stopScanner);
 
+  /// Restarts the active scanner so platform duplicate caches reset without
+  /// changing pace or camera facing.
+  Future<void> restart() => _append(_restartScanner);
+
   /// Runs [action] on the current scanner, if there is one to run it on.
   Future<void> withScanner(
     Future<void> Function(MobileScannerController scanner) action,
   ) => _append(() async {
-    final scanner = _scanner;
+    final scanner = _scanner.peek();
     if (scanner != null) await action(scanner);
   });
 
@@ -76,7 +82,7 @@ class CameraScannerSession {
   /// Releases the camera for good and drops every call still queued.
   Future<void> dispose() {
     _disposed = true;
-    return _append(_disposeScanner);
+    return _append(_disposeScanner).whenComplete(_scanner.dispose);
   }
 
   /// Chains [step] behind everything queued so far.
@@ -93,22 +99,43 @@ class CameraScannerSession {
   Future<void> _startScanner() async {
     if (_disposed) return;
 
-    var scanner = _scanner;
+    var scanner = _scanner.peek();
     if (scanner == null) {
       _pace = _wanted;
-      scanner = _scanner = _create(_pace);
-      onChanged?.call();
+      scanner = _create(_pace);
+      _scanner.value = scanner;
     }
     if (scanner.value.isRunning) return;
     // The scanner starts before its MobileScanner mounts, so the plugin waits
-    // up to 500 ms for the widget to attach. A slower frame than that is
-    // accepted: the next lifecycle or pace event starts the camera again.
-    await scanner.start();
+    // up to 500 ms for the widget to attach. If a slow frame misses that
+    // window, wait for the next frame and retry once.
+    try {
+      await scanner.start();
+    } on MobileScannerException catch (error) {
+      if (error.errorCode == MobileScannerErrorCode.controllerNotAttached &&
+          !_disposed &&
+          identical(_scanner.peek(), scanner)) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!_disposed &&
+            identical(_scanner.peek(), scanner) &&
+            !scanner.value.isRunning) {
+          await scanner.start();
+        }
+      } else {
+        rethrow;
+      }
+    }
   }
 
   Future<void> _stopScanner() async {
-    final scanner = _scanner;
+    final scanner = _scanner.peek();
     if (scanner != null && scanner.value.isRunning) await scanner.stop();
+  }
+
+  Future<void> _restartScanner() async {
+    if (_disposed || _scanner.peek() == null) return;
+    await _stopScanner();
+    await _startScanner();
   }
 
   /// Replaces the scanner with one for the pace the last request asked for.
@@ -116,26 +143,24 @@ class CameraScannerSession {
     if (_disposed) return;
 
     final pace = _wanted;
-    if (pace == _pace && _scanner != null) return;
+    if (pace == _pace && _scanner.peek() != null) return;
 
     // The next scanner cannot start while this one still holds the texture.
     await _disposeScanner();
     if (_disposed) return;
 
     _pace = pace;
-    _scanner = _create(pace);
-    onChanged?.call();
+    _scanner.value = _create(pace);
     await _startScanner();
   }
 
   Future<void> _disposeScanner() async {
-    final scanner = _scanner;
+    final scanner = _scanner.peek();
     if (scanner == null) return;
 
     // Drop the scanner before touching the platform: nothing may start it
     // again while it shuts down, and the UI must stop rendering it.
-    _scanner = null;
-    onChanged?.call();
+    _scanner.value = null;
 
     // Neither a refused stop nor a refused dispose may escape: the platform
     // released the camera texture either way, so the next scanner can take it,

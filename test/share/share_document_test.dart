@@ -332,6 +332,15 @@ void main() {
         ...base,
         'padding': 'x' * (shareMaxBytes + 1),
       }),
+      'configs with hex IPv4 prefix': network({
+        'configs': {'dhcpIpv4Cidr': '10.0.0.0/0x18'},
+      }),
+      'configs with signed IPv6 prefix': network({
+        'configs': {'dhcpIpv6Cidr': 'fd00::/+64'},
+      }),
+      'configs with trailing-colon STUN': network({
+        'configs': {'stunServers': ['stun.example.com:']},
+      }),
     };
 
     invalid.forEach((description, content) {
@@ -341,5 +350,25 @@ void main() {
         reason: description,
       );
     });
+  });
+
+  test('accepts mixed-case hosts, uppercase IPv6 hex, and uppercase DNS zones', () {
+    expect(shareableHost('MyServer.Example.COM'), isTrue);
+    expect(shareableHost('2001:DB8::1'), isTrue);
+
+    final encoded = jsonEncode({
+      'v': shareDocumentVersion,
+      'kind': 'network',
+      'name': 'alpha',
+      'configs': {'acceptDns': true, 'dnsZone': 'MyHome.lan.'},
+      'peers': [
+        {'url': 'tcp://MyServer.Example.COM:11010'},
+        {'url': 'tcp://[2001:DB8::1]:11010'},
+      ],
+    });
+    final decoded = ShareDocument.decode(encoded);
+    expect(decoded.configs?.dnsZone, 'MyHome.lan.');
+    expect(decoded.peers.first.url.host, 'myserver.example.com');
+    expect(decoded.peers.last.url.host, '2001:db8::1');
   });
 }
