@@ -1,4 +1,3 @@
-#![cfg(feature = "c-abi")]
 mod error;
 mod instance_api;
 mod json_rpc;

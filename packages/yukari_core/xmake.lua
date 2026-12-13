@@ -221,8 +221,6 @@ package("yukari-ffi")
             io.writefile("Cargo.toml", updated)
         end
         local profile = package:config("cargo_profile")
-        envs.CARGO_PROFILE_RELEASE_PANIC = "unwind"
-        envs.CARGO_PROFILE_MINI_PANIC = "unwind"
         table.join2(cargo_args, {"build", "--profile", profile, "--lib", "--package", "yukari-ffi"})
         if not package:is_plat("android") then
             table.join2(cargo_args, {"--target", config.triple})
