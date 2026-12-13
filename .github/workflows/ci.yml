@@ -16,7 +16,7 @@ concurrency:
 jobs:
   analyze-and-test:
     name: Analyze and test (${{ matrix.os }})
-    needs: [changes, build-native-libraries]
+    needs: [changes, build-native-libraries, build-linux-native-libraries]
     # Native libraries are rebuilt before tests when their sources changed.
     # When they did not, the hook uses the published natives release as usual.
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.app == 'true' }}
@@ -164,18 +164,6 @@ jobs:
             library: yukari_ffi.dll
             rust_targets: x86_64-pc-windows-msvc
 
-          - platform: linux
-            arch: x86_64
-            runner: ubuntu-latest
-            library: libyukari_ffi.so
-            rust_targets: x86_64-unknown-linux-gnu
-
-          - platform: linux
-            arch: arm64
-            runner: ubuntu-26.04-arm
-            library: libyukari_ffi.so
-            rust_targets: aarch64-unknown-linux-gnu
-
           - platform: android
             arch: arm64-v8a
             runner: ubuntu-latest
@@ -256,8 +244,84 @@ jobs:
           path: packages/yukari_core/build/${{ matrix.platform }}/${{ matrix.arch }}/release/*
           if-no-files-found: error
 
+  build-linux-native-libraries:
+    needs: changes
+    if: needs.changes.outputs.natives == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            rust_targets: x86_64-unknown-linux-gnu
+
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            rust_targets: aarch64-unknown-linux-gnu
+
+    runs-on: ${{ matrix.runner }}
+    container:
+      # Pin Linux libyukari_ffi.so to Ubuntu 22.04 (glibc 2.35) so AppImages
+      # and native packages do not pick up newer glibc symbol versions.
+      image: ubuntu:22.04
+    defaults:
+      run:
+        working-directory: packages/yukari_core
+
+    steps:
+      - name: Install Linux container prerequisites
+        # Runs before checkout because ubuntu:22.04 is a bare image; override
+        # the job working-directory since packages/yukari_core does not exist yet.
+        working-directory: .
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y \
+            ca-certificates curl git unzip xz-utils build-essential pkg-config \
+            llvm-15 clang-15 libclang-15-dev
+          ln -sf /usr/bin/clang-15 /usr/bin/clang
+          ln -sf /usr/bin/clang++-15 /usr/bin/clang++
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+            sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Configure xmake
+        run: xmake f -p linux -a ${{ matrix.arch }} -m release -y
+        env:
+          LLVM_ROOT: /usr/lib/llvm-15
+          XMAKE_ROOT: y
+
+      - name: Build with xmake
+        run: xmake -r
+        env:
+          LIBCLANG_PATH: /usr/lib/llvm-15/lib
+          XMAKE_ROOT: y
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}-libyukari_ffi.so
+          path: packages/yukari_core/build/linux/${{ matrix.arch }}/release/*
+          if-no-files-found: error
+
   publish-native-libraries:
-    needs: [changes, build-native-libraries]
+    needs: [changes, build-native-libraries, build-linux-native-libraries]
     if: ${{ success() && github.ref == 'refs/heads/trunk' && needs.changes.outputs.natives == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -345,7 +409,7 @@ jobs:
           asset_name: natives.json
 
   build-service-module:
-    needs: [changes, build-native-libraries, publish-native-libraries]
+    needs: [changes, build-native-libraries, build-linux-native-libraries, publish-native-libraries]
     # A skipped natives job means nothing was rebuilt, which is not a failure;
     # a failed one must not have its libraries bundled.
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.module == 'true' }}
