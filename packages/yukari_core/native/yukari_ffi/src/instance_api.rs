@@ -93,3 +93,10 @@ pub(crate) fn collect_infos() -> Result<Vec<u8>, FfiError> {
     serde_json::to_vec(&by_name)
         .map_err(|e| FfiError::runtime(format!("failed to serialize instance infos: {e}")))
 }
+
+pub(crate) fn recover_system_dns() -> Result<Vec<u8>, FfiError> {
+    #[cfg(target_os = "linux")]
+    easytier::instance::dns_server::recover_system_dns_at_startup()
+        .map_err(|e| FfiError::runtime(format!("failed to recover system DNS: {e}")))?;
+    Ok(Vec::new())
+}

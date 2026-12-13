@@ -55,6 +55,9 @@ class FfiBackend extends NetworkBackend {
       Isolate.run(native.stopAllNetworkInstances);
 
   @override
+  Future<void> recoverSystemDns() => Isolate.run(native.recoverSystemDns);
+
+  @override
   Future<TunAccess> tunAccess(Network network) async =>
       network.flags.noTun || canCreateTun()
       ? TunAccess.granted

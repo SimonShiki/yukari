@@ -171,7 +171,7 @@ class _TestAndroidBackend extends AndroidBackend {
     }
 
     return MobileTunConfig(
-      instanceNames: accepted..sort(),
+      instanceNames: accepted,
       addresses: addresses.toList()..sort(),
       routes: routes.toList()..sort(),
       dns: dns,
@@ -745,7 +745,7 @@ void main() {
         expect(revoked, [
           ['n1'],
         ]);
-        expect(backend.attachCalls, isEmpty);
+        expect(backend.attachCalls, [(0, '')]);
         expect(backend.deleted, isEmpty);
 
         var collectCompleted = false;
@@ -813,5 +813,79 @@ void main() {
       expect(vpn.started.last.appProxyMode, 'deny');
       expect(vpn.started.last.appProxyPackages, ['com.example.two']);
     });
+
+    test(
+      'uses network count label when two disjoint TUN networks run together',
+      () async {
+        final vpn = _RecordingVpn(nextFd: 9);
+        final backend = _TestAndroidBackend(vpn.record)
+          ..tunSpecs['n1'] = const _FakeTunMember(
+            addresses: ['10.1.0.1/24'],
+            routes: ['10.1.0.0/24'],
+          )
+          ..tunSpecs['n2'] = const _FakeTunMember(
+            addresses: ['10.2.0.1/24'],
+            routes: ['10.2.0.0/24'],
+          );
+        addTearDown(backend.dispose);
+
+        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+        await backend.start('n2', _network(name: 'beta', ipv4: '10.2.0.1/24'));
+
+        expect(vpn.started, hasLength(2));
+        expect(vpn.started.last.networkName, '2 networks');
+        expect(backend.attachCalls.last, (10, 'n1,n2'));
+      },
+    );
+
+    test(
+      're-attaches surviving member onto new fd when dirty retry fails with unchanged VPN geometry',
+      () async {
+        final vpn = _RecordingVpn(nextFd: 9);
+        var currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
+        final backend = _TestAndroidBackend(
+          vpn.record,
+          appProxy: () => currentProxy,
+        )
+          ..tunSpecs['n1'] = const _FakeTunMember(
+            addresses: ['10.1.0.1/24'],
+            routes: ['10.1.0.0/24'],
+          );
+        addTearDown(backend.dispose);
+
+        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+
+        // Cause applyAppProxy to fail before establishing a new VPN fd, leaving
+        // _vpnState.config = all and _dirty = true on fd 9.
+        currentProxy = AppProxyConfig.normalized(
+          mode: AppProxyMode.deny,
+          denyPackages: ['com.example.two'],
+        );
+        vpn.failingNames.add('alpha');
+        await expectLater(
+          backend.applyAppProxy(currentProxy),
+          throwsStateError,
+        );
+
+        // Next dirty retry has previous.config == desired ('all'); if primary
+        // attach fails on fd 10, rollback must re-attach 'n1' onto fd 10.
+        vpn.failingNames.clear();
+        currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
+        backend.failNextAttachFd = 10;
+        await backend.collectInfos();
+        await pumpEventQueue();
+        expect(vpn.stops, 0);
+        expect(
+          backend.attachCalls.where((call) => call == (10, 'n1')),
+          hasLength(2),
+        );
+
+        // Dirty flag should now be cleared so the next collectInfos is a no-op.
+        final callsBefore = backend.attachCalls.length;
+        await backend.collectInfos();
+        await pumpEventQueue();
+        expect(backend.attachCalls.length, callsBefore);
+      },
+    );
   });
 }

@@ -11,6 +11,8 @@ class FakeBackend extends NetworkBackend {
   final started = <String, Network>{};
   final stopped = <String>[];
   Object? startError;
+  Object? recoverError;
+  int recoverCalls = 0;
   TunAccess access = TunAccess.granted;
 
   @override
@@ -36,6 +38,12 @@ class FakeBackend extends NetworkBackend {
   Future<void> stop(List<String> ids) async {
     stopped.addAll(ids);
     started.removeWhere((id, _) => ids.contains(id));
+  }
+
+  @override
+  Future<void> recoverSystemDns() async {
+    recoverCalls++;
+    if (recoverError case final error?) throw error;
   }
 
   @override

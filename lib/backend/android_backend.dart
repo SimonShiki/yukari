@@ -5,6 +5,7 @@ import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart' as native;
 import 'package:yukari_core/models/models.dart';
 
+import '../signals/locale.dart';
 import 'android_vpn.dart';
 import 'android_vpn_config.dart';
 
@@ -129,6 +130,7 @@ class AndroidBackend extends FfiBackend {
       _clearVpnState();
       if (ids.isEmpty) return;
       onRevoked?.call(ids);
+      await _detachAllQuietly();
       await super.stop(ids);
     }).whenComplete(() {
       if (identical(_revoking, op)) _revoking = null;

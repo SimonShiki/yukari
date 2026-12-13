@@ -155,7 +155,7 @@ fn mobile_tun_validates_inputs_reports_non_mobile_and_translates_config() {
             error: "instance not found".to_owned(),
         }],
     );
-    assert_eq!(translated.instance_names, vec!["alpha", "beta"]);
+    assert_eq!(translated.instance_names, vec!["beta", "alpha"]);
     assert_eq!(translated.addresses, vec!["10.1.0.1/24"]);
     assert_eq!(translated.routes, vec!["10.1.0.0/24"]);
     assert_eq!(translated.dns.as_deref(), Some("100.100.100.101"));
@@ -304,4 +304,9 @@ fn buf_free_ignores_empty_and_null_and_guard_preserves_panic_message() {
         take_result_bytes(guard_result(|| panic!("boom in ffi"))).unwrap_err();
     assert_eq!(status, YUKARI_ERR_PANIC);
     assert!(msg.contains("boom in ffi"));
+}
+
+#[test]
+fn recover_system_dns_is_safe_noop_without_recovery_state() {
+    assert!(take_result_bytes(yukari_recover_system_dns()).is_ok());
 }

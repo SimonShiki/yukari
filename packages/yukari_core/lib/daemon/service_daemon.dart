@@ -48,7 +48,8 @@ final class ServiceDaemon {
            appProxyRouting ??
            (dnsPlatform == MagicDnsPlatform.android
                ? AndroidAppProxyRouting()
-               : const NoopAppProxyRouting()) {
+               : const NoopAppProxyRouting()),
+       _dnsPlatform = dnsPlatform {
     this.magicDns =
         magicDns ??
         MagicDnsAuto(
@@ -64,6 +65,7 @@ final class ServiceDaemon {
   final AppProxyStore appProxyStore;
   final AppProxyRouting appProxyRouting;
   final NetworkBackend backend;
+  final MagicDnsPlatform? _dnsPlatform;
 
   /// The system DNS and broadcast relay setups still running, keyed by id.
   late final MagicDnsSetup magicDns;
@@ -88,6 +90,7 @@ final class ServiceDaemon {
       admits: admits,
     );
     log('Serving on ${socket.address.address}');
+    await _recoverSystemDnsSafely();
     await _applyAppProxySafely();
     await _autoStart();
   }
@@ -123,6 +126,15 @@ final class ServiceDaemon {
     'stop': (params) => _stop(_ids(params)),
     'reloadAppProxy': (_) => _reloadAppProxy(),
   };
+
+  Future<void> _recoverSystemDnsSafely() async {
+    if (!Platform.isLinux || _dnsPlatform == MagicDnsPlatform.android) return;
+    try {
+      await backend.recoverSystemDns();
+    } catch (error) {
+      log('Could not recover system DNS: $error');
+    }
+  }
 
   Future<void> _applyAppProxySafely() async {
     try {

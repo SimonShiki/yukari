@@ -179,8 +179,26 @@ package("yukari-ffi")
             envs.YY_THUNKS = package:resourcedir("yy-thunks")
             envs = os.joinenvs(package:toolchain("msvc"):runenvs(), envs)
         elseif package:is_plat("linux") then
-            envs.CC = assert(package:tool("cc"), "gcc was not found")
-            envs.CXX = assert(package:tool("cxx"), "g++ was not found")
+            local cc = assert(package:tool("cc"), "gcc was not found")
+            local cxx = assert(package:tool("cxx"), "g++ was not found")
+            envs.CC = cc
+            envs.CXX = cxx
+            local ar = package:tool("ar")
+            if package:is_arch("arm64") then
+                envs.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER = cc
+                envs.CC_aarch64_unknown_linux_gnu = cc
+                envs.CXX_aarch64_unknown_linux_gnu = cxx
+                if ar then
+                    envs.AR_aarch64_unknown_linux_gnu = ar
+                end
+            else
+                envs.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = cc
+                envs.CC_x86_64_unknown_linux_gnu = cc
+                envs.CXX_x86_64_unknown_linux_gnu = cxx
+                if ar then
+                    envs.AR_x86_64_unknown_linux_gnu = ar
+                end
+            end
             envs.RUSTFLAGS = "-C target-cpu=generic"
         else
             local ndk = assert(project_config.get("ndk") or os.getenv("ANDROID_NDK_HOME"),

@@ -24,12 +24,11 @@ pub(crate) fn translate_mobile_tun_config(
     mut resolve_name: impl FnMut(uuid::Uuid) -> String,
     mut pre_rejected: Vec<MobileTunMemberErrorPayload>,
 ) -> MobileTunConfigPayload {
-    let mut instance_names: Vec<String> = config
+    let instance_names: Vec<String> = config
         .instance_ids
         .into_iter()
         .map(&mut resolve_name)
         .collect();
-    instance_names.sort();
 
     for item in config.rejected {
         pre_rejected.push(MobileTunMemberErrorPayload {
@@ -50,7 +49,7 @@ pub(crate) fn translate_mobile_tun_config(
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod platform {
     use std::{
-        collections::BTreeMap,
+        collections::{BTreeMap, BTreeSet},
         time::{Duration, Instant},
     };
 
@@ -82,7 +81,11 @@ mod platform {
         let mut instance_ids = Vec::with_capacity(names.len());
         let mut id_to_name = BTreeMap::new();
         let mut pre_rejected = Vec::new();
+        let mut seen = BTreeSet::new();
         for name in names {
+            if !seen.insert(name.as_str()) {
+                continue;
+            }
             match resolve_instance_id_by_name(name)? {
                 Some(id) => {
                     instance_ids.push(id);
@@ -145,6 +148,12 @@ mod platform {
         }
 
         let (instance_ids, id_to_name, pre_rejected) = resolve_instance_names(&names)?;
+        if instance_ids.is_empty() {
+            return serialize_payload(&MobileTunConfigPayload {
+                rejected: pre_rejected,
+                ..MobileTunConfigPayload::default()
+            });
+        }
         let context = ffi_context()?;
         let config = context.runtime.block_on(async {
             wait_for_instances_started(context.manager.as_ref(), &instance_ids).await;
@@ -165,6 +174,12 @@ mod platform {
         let context = ffi_context()?;
         let (instance_ids, id_to_name, pre_rejected) = if fd > 0 && !names.is_empty() {
             let (ids, map, rejected) = resolve_instance_names(&names)?;
+            if ids.is_empty() {
+                return serialize_payload(&MobileTunConfigPayload {
+                    rejected,
+                    ..MobileTunConfigPayload::default()
+                });
+            }
             (Some(ids), map, rejected)
         } else {
             (None, BTreeMap::new(), Vec::new())

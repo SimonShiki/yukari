@@ -89,6 +89,12 @@ void parseConfig(String config) {
   });
 }
 
+/// Recovers any leftover EasyTier `/etc/resolv.conf` changes after an unclean shutdown.
+void recoverSystemDns() {
+  final result = native.yukari_recover_system_dns();
+  _consumeEmpty(result, 'yukari_recover_system_dns');
+}
+
 /// Starts an instance from the TOML [config] in the background.
 void runNetworkInstance(String config) {
   using((arena) {

@@ -132,11 +132,25 @@ extension _AndroidBackendOperations on AndroidBackend {
         rethrow;
       }
       if (previous.config == desired) {
-        _vpnState = (
-          config: desired,
-          fd: establishedFd,
-          attachedIds: const [],
-        );
+        try {
+          final restored = await attachMobileTunFd(
+            establishedFd,
+            previous.attachedIds,
+          );
+          if (restored.instanceNames.isEmpty) {
+            throw StateError('No mobile TUN member was restored');
+          }
+          _vpnState = (
+            config: desired,
+            fd: establishedFd,
+            attachedIds: [...restored.instanceNames],
+          );
+          _dirty = restored.instanceNames.length != previous.attachedIds.length;
+        } catch (_) {
+          await _detachAllQuietly();
+          await _stopVpnQuietly();
+          _clearVpnState();
+        }
         rethrow;
       }
 
@@ -212,5 +226,5 @@ extension _AndroidBackendOperations on AndroidBackend {
 String _vpnLabel(List<String> names) => switch (names.length) {
   0 => 'Yukari',
   1 => names.single,
-  _ => '${names.first} (+${names.length - 1})',
+  _ => l10n.value.androidNotificationNetworks(names.length),
 };

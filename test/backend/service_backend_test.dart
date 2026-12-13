@@ -525,6 +525,13 @@ void main() {
     gate.complete(IpcEndpoint(InternetAddress.loopbackIPv4, 1));
     await expectLater(pending, throwsA(isA<ServiceUnavailableException>()));
   });
+
+  test('ServiceDaemon recovers system DNS on Linux startup and tolerates failures', () async {
+    runtime.recoverError = StateError('resolv.conf locked');
+    await serve();
+    expect(runtime.recoverCalls, 1);
+    expect(logs.any((l) => l.contains('Could not recover system DNS')), isTrue);
+  });
 }
 
 /// A network with Magic DNS on.

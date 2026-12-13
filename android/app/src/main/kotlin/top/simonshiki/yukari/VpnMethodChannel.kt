@@ -47,9 +47,16 @@ class VpnMethodChannel(
         }
         YukariVpnService.onVpnRevoked = {
             activity.runOnUiThread {
+                failPendingStart("vpn_revoked", "VPN permission was revoked")
                 channel?.invokeMethod("onRevoked", null)
             }
         }
+    }
+
+    private fun failPendingStart(code: String, message: String) {
+        val pending = pendingStartResult ?: return
+        pendingStartResult = null
+        pending.error(code, message, null)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -65,6 +72,7 @@ class VpnMethodChannel(
             }
             "hasVpnPermission" -> result.success(VpnService.prepare(activity) == null)
             "startVpn" -> {
+                failPendingStart("vpn_cancelled", "Superseded by a new VPN start request")
                 val intent = Intent(activity, YukariVpnService::class.java).apply {
                     putExtra(YukariVpnService.EXTRA_NETWORK_NAME, call.argument<String>("networkName"))
                     @Suppress("UNCHECKED_CAST")
@@ -116,6 +124,8 @@ class VpnMethodChannel(
                 }
             }
             "stopVpn" -> {
+                failPendingStart("vpn_stopped", "VPN stopped before start completed")
+                startFailure = null
                 YukariVpnService.instance?.stopVpn()
                 activity.stopService(Intent(activity, YukariVpnService::class.java))
                 result.success(null)
@@ -138,8 +148,9 @@ class VpnMethodChannel(
         YukariVpnService.onTunFdReady = null
         YukariVpnService.onTunFailed = null
         YukariVpnService.onVpnRevoked = null
+        pendingPermissionResult?.success(false)
         pendingPermissionResult = null
-        pendingStartResult = null
+        failPendingStart("vpn_detached", "Activity detached before VPN start completed")
         startFailure = null
     }
 }

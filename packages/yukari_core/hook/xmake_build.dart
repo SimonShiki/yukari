@@ -1,3 +1,4 @@
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'native_version.dart';
@@ -33,8 +34,12 @@ Future<Uri> buildLibraryWithXmake({
     'release',
     '-y',
   ];
-  if (platform == 'linux' && arch == 'arm64') {
+  if (platform == 'linux' && arch == 'arm64' && Abi.current() != Abi.linuxArm64) {
     configureArgs.add('--cross=aarch64-linux-gnu-');
+  } else if (platform == 'linux' &&
+      arch == 'x86_64' &&
+      Abi.current() != Abi.linuxX64) {
+    configureArgs.add('--cross=x86_64-linux-gnu-');
   }
   if (platform == 'android') {
     final ndk = Platform.environment['ANDROID_NDK_HOME'];

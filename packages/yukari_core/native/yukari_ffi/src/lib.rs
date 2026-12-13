@@ -43,6 +43,11 @@ pub extern "C" fn yukari_collect_infos() -> YukariResult {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn yukari_recover_system_dns() -> YukariResult {
+    crate::error::guard_result(instance_api::recover_system_dns)
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn yukari_get_mobile_tun_config(
     names: *const YukariStr,
     len: usize,

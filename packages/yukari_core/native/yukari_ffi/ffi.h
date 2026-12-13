@@ -61,6 +61,8 @@ struct YukariResult yukari_stop_all_instances(void);
 
 struct YukariResult yukari_collect_infos(void);
 
+struct YukariResult yukari_recover_system_dns(void);
+
 struct YukariResult yukari_get_mobile_tun_config(const struct YukariStr *names, size_t len);
 
 struct YukariResult yukari_attach_mobile_tun_fd(int32_t fd,

@@ -36,6 +36,9 @@ abstract class NetworkBackend {
   /// Applies Android per-app proxy rules for [config] when supported.
   Future<void> applyAppProxy(AppProxyConfig config) async {}
 
+  /// Recovers any leftover system DNS changes after an unclean shutdown.
+  Future<void> recoverSystemDns() async {}
+
   /// Whether [elevate] can grant missing privileges on this platform.
   bool get canElevate => false;
 

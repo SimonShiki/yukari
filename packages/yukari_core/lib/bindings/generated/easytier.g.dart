@@ -39,6 +39,9 @@ external YukariResult yukari_get_mobile_tun_config(
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_parse_config(YukariStr cfg);
 
+@ffi.Native<YukariResult Function()>()
+external YukariResult yukari_recover_system_dns();
+
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_start_instance(YukariStr cfg);
 

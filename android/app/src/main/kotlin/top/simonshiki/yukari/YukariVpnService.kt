@@ -119,8 +119,10 @@ class YukariVpnService : VpnService() {
             // Best-effort close on teardown.
         }
         vpnInterface = null
-        instance = null
-        clearForegroundNotification()
+        if (instance === this) {
+            instance = null
+            clearForegroundNotification()
+        }
     }
 
     /** Redraws the foreground notification with the running network's state. */
