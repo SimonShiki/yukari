@@ -53,7 +53,7 @@ EasyTier 原生库不需要额外安装工具链。打包时，脚本会从 `nat
 sudo apt-get install libgtk-3-dev libxi-dev libx11-dev libnotify-dev
 ```
 
-`tool/package_linux.sh` 可以把发布版本的产物打包成 `.deb`、`.rpm`、pacman 包和 AppImage，也就是正式发布时提供的几种 Linux 安装包。`tool/pack_service_module.sh` 用来构建 Android 服务模块。
+`tool/package_linux.sh` 可以把发布版本的产物打包成 `.deb`、`.rpm` 和 pacman 包，也就是正式发布时提供的几种 Linux 安装包。`tool/pack_service_module.sh` 用来构建 Android 服务模块。
 
 ## 参与贡献
 

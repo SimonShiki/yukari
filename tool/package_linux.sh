@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packages the bundle `flutter build linux --release` leaves in
-# build/linux/<arch>/release/bundle into the .deb, .rpm, AppImage and pacman
+# build/linux/<arch>/release/bundle into the .deb, .rpm and pacman
 # archives the release workflow publishes. Run from anywhere, in the repo root.
 #
 # Needs dpkg-deb (dpkg), rpmbuild (rpm), bsdtar (libarchive-tools) and xz.
@@ -16,14 +16,12 @@ case $(uname -m) in
     deb_arch=amd64
     rpm_arch=x86_64
     pacman_arch=x86_64
-    appimage_arch=x86_64
     ;;
   aarch64 | arm64)
     flutter_arch=arm64
     deb_arch=arm64
     rpm_arch=aarch64
     pacman_arch=aarch64
-    appimage_arch=aarch64
     ;;
   *)
     echo "error: unsupported Linux architecture: $(uname -m)" >&2
@@ -129,35 +127,5 @@ owner=(--uid 0 --gid 0 --uname root --gname root)
   --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' .PKGINFO usr)
 (cd "$pac" && bsdtar -cf - "${owner[@]}" .PKGINFO .MTREE usr |
   xz -c > "$out/yukari-$version-1-$pacman_arch.pkg.tar.xz")
-
-appdir=$work/Yukari.AppDir
-mkdir -p "$appdir"
-cp -a "$usr" "$appdir/usr"
-# liblocal_notifier_plugin.so links libnotify.so.4, which is not on the
-# AppImage base-system excludelist and is missing on minimal systems.
-libnotify=$(ldd "$usr/lib/yukari/lib/liblocal_notifier_plugin.so" |
-  awk '$1 == "libnotify.so.4" && $2 == "=>" { print $3; exit }')
-[[ -n $libnotify && -e $libnotify ]] || {
-  echo "error: libnotify.so.4 was not resolved for liblocal_notifier_plugin.so" >&2
-  exit 1
-}
-cp -L "$libnotify" "$appdir/usr/lib/yukari/lib/libnotify.so.4"
-cp "$usr/share/icons/hicolor/512x512/apps/yukari.png" "$appdir/yukari.png"
-cp "$usr/share/applications/$entry" "$appdir/$entry"
-cat > "$appdir/AppRun" <<'EOF'
-#!/bin/sh
-export LD_LIBRARY_PATH="$APPDIR/usr/lib/yukari/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$APPDIR/usr/bin/yukari" "$@"
-EOF
-chmod 755 "$appdir/AppRun"
-
-tools=$root/build/packaging-tools
-mkdir -p "$tools"
-appimagetool=$tools/appimagetool-$appimage_arch.AppImage
-curl -fsSL -o "$appimagetool" \
-  "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$appimage_arch.AppImage"
-chmod +x "$appimagetool"
-ARCH=$appimage_arch VERSION=$version APPIMAGE_EXTRACT_AND_RUN=1 \
-  "$appimagetool" --no-appstream "$appdir" "$out/yukari-$version-$appimage_arch.AppImage"
 
 ls -l "$out"

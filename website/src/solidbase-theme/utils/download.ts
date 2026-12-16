@@ -15,7 +15,7 @@ const CHINA_TIMEZONES = new Set([
 
 export type TargetOs = 'windows' | 'linux' | 'android' | 'unsupported';
 export type TargetArch = 'x64' | 'arm64';
-export type LinuxPackageFormat = 'deb' | 'rpm' | 'pacman' | 'appimage';
+export type LinuxPackageFormat = 'deb' | 'rpm' | 'pacman';
 
 export interface DetectedPlatform {
     os: TargetOs;
@@ -35,7 +35,7 @@ interface NavigatorUAData {
     getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string; platform?: string }>;
 }
 
-function detectLinuxFormat(userAgent: string): LinuxPackageFormat {
+function detectLinuxFormat(userAgent: string): LinuxPackageFormat | undefined {
     if (/ubuntu|debian|mint|pop!_os|kali|raspbian|elementary/i.test(userAgent)) {
         return 'deb';
     }
@@ -45,7 +45,7 @@ function detectLinuxFormat(userAgent: string): LinuxPackageFormat {
     if (/\barch\b|manjaro|endeavouros|cachyos|garuda/i.test(userAgent)) {
         return 'pacman';
     }
-    return 'appimage';
+    return undefined;
 }
 
 export function detectPlatformFromSignals(input: {
@@ -106,8 +106,7 @@ const LINUX_ARCH_TOKENS: Record<TargetArch, RegExp> = {
 const LINUX_FORMAT_EXTENSIONS: Record<LinuxPackageFormat, RegExp> = {
     deb: /\.deb$/i,
     rpm: /\.rpm$/i,
-    pacman: /\.pkg\.tar\.xz$/i,
-    appimage: /\.appimage$/i
+    pacman: /\.pkg\.tar\.xz$/i
 };
 
 const WINDOWS_APP_ASSET = /-windows-x64-setup\.exe$/i;
@@ -135,11 +134,11 @@ export function selectReleaseAsset(assets: readonly UpdateAsset[], platform: Det
     }
 
     const arch = LINUX_ARCH_TOKENS[platform.arch];
-    const format = platform.linuxFormat ?? 'appimage';
-    return (
-        find(arch, LINUX_FORMAT_EXTENSIONS[format]) ??
-        (format === 'appimage' ? null : find(arch, LINUX_FORMAT_EXTENSIONS.appimage))
-    );
+    const format = platform.linuxFormat;
+    if (!format) {
+        return null;
+    }
+    return find(arch, LINUX_FORMAT_EXTENSIONS[format]);
 }
 
 export function applyDownloadProxy(url: string, isMainlandChina: boolean): string {

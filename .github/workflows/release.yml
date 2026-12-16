@@ -97,9 +97,8 @@ jobs:
             runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     container:
-      # Pin the glibc baseline to Ubuntu 22.04 (glibc 2.35) so AppImages and
-      # packages run on older distros and pass AppImageHub regardless of the
-      # host runner's Ubuntu version.
+      # Pin the glibc baseline to Ubuntu 22.04 (glibc 2.35) so packages run on
+      # older distros regardless of the host runner's Ubuntu version.
       image: ubuntu:22.04
 
     steps:

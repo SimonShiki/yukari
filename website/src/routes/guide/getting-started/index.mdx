@@ -34,14 +34,19 @@ Download `yukari-<version>-windows-x64-setup.exe` and run the installer. It bund
 
 ### Linux
 
-Pick the package that matches your distribution and CPU architecture (`amd64` / `x86_64` for standard PCs, `arm64` / `aarch64` for ARM boards such as Raspberry Pi):
+Run the installer script in your terminal to automatically detect your distribution and architecture, verify the package SHA-256 checksum, confirm before proceeding, and install using your system package manager (`sudo` / `doas` / `pkexec`):
+
+```bash
+curl -fsSL https://yukari.simonshiki.top/install.sh | sh
+```
+
+Or download the package for your distribution and CPU architecture (`amd64` / `x86_64` for standard PCs, `arm64` / `aarch64` for ARM boards such as Raspberry Pi) manually:
 
 | Format                                 | Distributions                             | How to install                         |
 | -------------------------------------- | ----------------------------------------- | -------------------------------------- |
 | `yukari_<version>_<arch>.deb`          | Debian, Ubuntu, Linux Mint, Pop!\_OS      | `sudo apt install ./yukari_*.deb`      |
 | `yukari-<version>-1.<arch>.rpm`        | Fedora, RHEL, openSUSE                    | `sudo dnf install ./yukari-*.rpm`      |
 | `yukari-<version>-1-<arch>.pkg.tar.xz` | Arch Linux, CachyOS, Manjaro, EndeavourOS | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
-| `yukari-<version>-<arch>.AppImage`     | Most Linux distributions (portable)       | Mark executable (`chmod +x`) and run   |
 
 ### Android
 

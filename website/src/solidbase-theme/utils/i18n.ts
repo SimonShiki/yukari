@@ -71,6 +71,8 @@ export interface ThemeStrings {
         otherVersionsPrefix: string;
         otherVersionsLink: string;
         acceleratedNote: string;
+        copyCommandLabel: string;
+        copiedCommandLabel: string;
     };
 }
 
@@ -144,7 +146,9 @@ const EN_STRINGS: ThemeStrings = {
         buttonAndroid: 'Download for Android',
         otherVersionsPrefix: 'Want another version?',
         otherVersionsLink: 'Download here',
-        acceleratedNote: 'CN mirror'
+        acceleratedNote: 'CN mirror',
+        copyCommandLabel: 'Copy install command',
+        copiedCommandLabel: 'Copied'
     }
 };
 
@@ -218,7 +222,9 @@ const ZH_STRINGS: ThemeStrings = {
         buttonAndroid: '下载 Android 版',
         otherVersionsPrefix: '需要其他版本？',
         otherVersionsLink: '在此下载',
-        acceleratedNote: '国内加速'
+        acceleratedNote: '国内加速',
+        copyCommandLabel: '复制安装命令',
+        copiedCommandLabel: '已复制'
     }
 };
 

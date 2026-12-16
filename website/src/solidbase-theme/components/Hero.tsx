@@ -1,8 +1,11 @@
 import { useLocale } from '@kobalte/solidbase/client';
 import { useDefaultThemeFrontmatter } from '@kobalte/solidbase/default-theme/frontmatter.js';
-import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onSettled, Show } from 'solid-js';
 import { updatesManifest } from 'virtual:yukari/updates';
+import IconCheckLine from '~icons/ri/check-line';
 import IconDownload2Line from '~icons/ri/download-2-line';
+import IconFileCopyLine from '~icons/ri/file-copy-line';
+import IconTerminalLine from '~icons/ri/terminal-line';
 import {
     detectClientMainlandChina,
     detectClientPlatform,
@@ -39,8 +42,7 @@ interface HeroProps {
 const LINUX_FORMAT_LABELS: Record<LinuxPackageFormat, string> = {
     deb: '.deb',
     rpm: '.rpm',
-    pacman: 'pacman',
-    appimage: 'AppImage'
+    pacman: 'pacman'
 };
 
 function resolveHeroHref(link: string, applyPathPrefix: (path: string) => string): string {
@@ -58,13 +60,16 @@ function formatPlatformMeta(platform: DetectedPlatform): string | null {
         return `Android (${platform.arch})`;
     }
     if (platform.os === 'linux') {
-        const format = LINUX_FORMAT_LABELS[platform.linuxFormat ?? 'appimage'];
-        return `Linux (${format}, ${platform.arch})`;
+        if (platform.linuxFormat) {
+            return `Linux (${LINUX_FORMAT_LABELS[platform.linuxFormat]}, ${platform.arch})`;
+        }
+        return `Linux (${platform.arch})`;
     }
     return null;
 }
 
 const latestStableRelease = updatesManifest.channels.stable;
+const LINUX_INSTALL_COMMAND = 'curl -fsSL https://yukari.simonshiki.top/install.sh | sh';
 
 export default function Hero(props: HeroProps) {
     const frontmatter = useDefaultThemeFrontmatter();
@@ -73,6 +78,27 @@ export default function Hero(props: HeroProps) {
 
     const [platform, setPlatform] = createSignal<DetectedPlatform | null>(null);
     const [isChina, setIsChina] = createSignal(false);
+    const [copiedCommand, setCopiedCommand] = createSignal(false);
+    let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+    onCleanup(() => {
+        if (copyTimer) {
+            clearTimeout(copyTimer);
+        }
+    });
+
+    const copyLinuxCommand = async () => {
+        try {
+            await navigator.clipboard.writeText(LINUX_INSTALL_COMMAND);
+            setCopiedCommand(true);
+            if (copyTimer) {
+                clearTimeout(copyTimer);
+            }
+            copyTimer = setTimeout(() => setCopiedCommand(false), 1800);
+        } catch (error) {
+            console.error('Failed to copy install command:', error);
+        }
+    };
 
     onSettled(() => {
         let cancelled = false;
@@ -204,6 +230,40 @@ export default function Hero(props: HeroProps) {
                         {strings().download.otherVersionsLink}
                     </a>
                 </p>
+
+                <Show when={platform()?.os === 'linux'}>
+                    <div class={styles.linuxCommandBlock}>
+                        <div class={styles.linuxCommandBar}>
+                            <IconTerminalLine class={styles.linuxCommandIcon} aria-hidden="true" />
+                            <code class={styles.linuxCommandCode}>{LINUX_INSTALL_COMMAND}</code>
+                            <button
+                                type="button"
+                                class={styles.linuxCopyButton}
+                                onClick={copyLinuxCommand}
+                                aria-label={
+                                    copiedCommand()
+                                        ? strings().download.copiedCommandLabel
+                                        : strings().download.copyCommandLabel
+                                }
+                                title={
+                                    copiedCommand()
+                                        ? strings().download.copiedCommandLabel
+                                        : strings().download.copyCommandLabel
+                                }
+                            >
+                                <Show
+                                    when={copiedCommand()}
+                                    fallback={<IconFileCopyLine class={styles.linuxCopyIcon} aria-hidden="true" />}
+                                >
+                                    <IconCheckLine class={styles.linuxCopyIcon} aria-hidden="true" />
+                                </Show>
+                                <span class={styles.linuxCopyText}>
+                                    {copiedCommand() ? strings().download.copiedCommandLabel : ''}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </Show>
             </div>
 
             <AppShowcase />

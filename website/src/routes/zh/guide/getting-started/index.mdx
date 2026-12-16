@@ -34,14 +34,19 @@ Yukari 底层使用开源的去中心化组网引擎 [EasyTier](https://github.c
 
 ### Linux
 
-根据你的发行版和 CPU 架构（普通电脑选 `amd64` / `x86_64`，树莓派等 ARM 设备选 `arm64` / `aarch64`）选择对应文件：
+在终端中运行安装脚本，它会自动识别你的发行版与 CPU 架构、校验软件包 SHA-256 摘要、在执行前请求确认，并调用系统包管理器提权安装（`sudo` / `doas` / `pkexec`）：
+
+```bash
+curl -fsSL https://yukari.simonshiki.top/install.sh | sh
+```
+
+也可以根据你的发行版和 CPU 架构（普通电脑选 `amd64` / `x86_64`，树莓派等 ARM 设备选 `arm64` / `aarch64`）手动下载对应文件安装：
 
 | 文件格式                            | 适用系统                                     | 安装方式                               |
 | ----------------------------------- | -------------------------------------------- | -------------------------------------- |
 | `yukari_<版本>_<架构>.deb`          | Debian、Ubuntu、Linux Mint 等                | `sudo apt install ./yukari_*.deb`      |
 | `yukari-<版本>-1.<架构>.rpm`        | Fedora、RHEL、openSUSE 等                    | `sudo dnf install ./yukari-*.rpm`      |
 | `yukari-<版本>-1-<架构>.pkg.tar.xz` | Arch Linux、CachyOS、Manjaro、EndeavourOS 等 | `sudo pacman -U ./yukari-*.pkg.tar.xz` |
-| `yukari-<版本>-<架构>.AppImage`     | 绝大多数 Linux 发行版（免安装便携版）        | 赋予可执行权限（`chmod +x`）后直接运行 |
 
 ### Android
 

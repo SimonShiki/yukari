@@ -55,7 +55,7 @@ On Linux, both the build and `flutter test` need the headers the native library 
 sudo apt-get install libgtk-3-dev libxi-dev libx11-dev libnotify-dev
 ```
 
-`tool/package_linux.sh` turns the release bundle into the `.deb`, `.rpm`, pacman package and AppImage that a release publishes. `tool/pack_service_module.sh` builds the Android service module.
+`tool/package_linux.sh` turns the release bundle into the `.deb`, `.rpm` and pacman package that a release publishes. `tool/pack_service_module.sh` builds the Android service module.
 
 ## Contributing
 
