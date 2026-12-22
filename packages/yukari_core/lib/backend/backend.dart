@@ -27,6 +27,14 @@ abstract class NetworkBackend {
   /// information [collectInfos] reports.
   Future<void> start(String id, Network network);
 
+  /// Hot-patches a running instance [id] from [previous] to [next] without
+  /// restarting it.
+  ///
+  /// Local-only changes (such as [Network.autoStart]) leave EasyTier
+  /// untouched. Throws [StateError] (or [RpcException] in the background
+  /// service) when the diff requires a restart, or when EasyTier rejects it.
+  Future<void> patchConfig(String id, Network previous, Network next);
+
   /// Stops the instances with [ids].
   Future<void> stop(List<String> ids);
 

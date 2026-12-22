@@ -7,6 +7,7 @@ import 'package:signals/signals.dart';
 import '../bindings/easytier_ffi_native.dart' as native;
 import '../models/models.dart';
 import '../utils/easytier_config_serializer.dart';
+import '../utils/network_config_patch.dart';
 import 'backend.dart';
 import 'privilege.dart';
 
@@ -34,6 +35,28 @@ class FfiBackend extends NetworkBackend {
     if (_disposed) return Future.error(StateError('Backend disposed'));
     return runInstance(_instanceConfig(id, network));
   }
+
+  @override
+  Future<void> patchConfig(String id, Network previous, Network next) async {
+    if (_disposed) throw StateError('Backend disposed');
+    final plan = planNetworkConfigPatch(previous, next);
+    switch (plan.kind) {
+      case NetworkApplyKind.none:
+      case NetworkApplyKind.localOnly:
+        return;
+      case NetworkApplyKind.restartRequired:
+        throw StateError(
+          'Network $id requires a restart to apply these changes',
+        );
+      case NetworkApplyKind.hotPatch:
+        await patchInstanceConfig(id, plan.patch!);
+    }
+  }
+
+  /// Applies [patch] to the running instance [id] in a helper isolate.
+  /// Overridable, so backends can be exercised without the EasyTier library.
+  Future<void> patchInstanceConfig(String id, Map<String, Object?> patch) =>
+      Isolate.run(() => native.patchNetworkConfig(id, patch));
 
   @override
   Future<void> stop(List<String> ids) => deleteInstances(ids);

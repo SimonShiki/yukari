@@ -54,6 +54,13 @@ final class FakeCliBackend extends NetworkBackend {
   }
 
   @override
+  Future<void> patchConfig(String id, Network previous, Network next) async {
+    if (unavailable) {
+      throw const ServiceUnavailableException('connection refused');
+    }
+  }
+
+  @override
   Future<void> stop(List<String> ids) async {
     if (unavailable) {
       throw const ServiceUnavailableException('connection refused');

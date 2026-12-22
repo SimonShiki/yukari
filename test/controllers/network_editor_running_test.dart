@@ -10,6 +10,7 @@ import 'package:yukari/signals/instances.dart';
 import 'package:yukari/signals/networks.dart' as saved;
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/network_config_patch.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -292,6 +293,143 @@ void main() {
 
     expect(controller.resetRevision.value, initialRev + 1);
     expect(controller.working.value!.hostname, 'accepted-host');
+  });
+
+  test('pendingApplyKind and canHotApply track hot, local-only, restart, and failed states', () async {
+    await seedNetworks();
+    final backend = FakeBackend();
+    await backend.start('n1', saved.networks.peek()['n1']!);
+    await refreshInstances(backend);
+    final running = signal<Map<String, Instance>>({'n1': runningInstance('alpha')});
+    addTearDown(running.dispose);
+
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: (_) {},
+      backend: signal<NetworkBackend>(backend),
+      runningInstances: running,
+    );
+    addTearDown(controller.dispose);
+
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.none);
+    expect(controller.canHotApply.value, isFalse);
+
+    controller.update((n) => n.autoStart = true);
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.localOnly);
+    expect(controller.canHotApply.value, isTrue);
+
+    controller.update((n) => n.hostname = 'hot-host');
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+    expect(controller.canHotApply.value, isTrue);
+
+    // Failed instance forces restart for hot-patchable edits.
+    running.value = {
+      'n1': Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.failed,
+        myself: null,
+        peers: const [],
+        events: const [],
+      ),
+    };
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.restartRequired);
+    expect(controller.canHotApply.value, isFalse);
+
+    running.value = {'n1': runningInstance('alpha')};
+    expect(controller.canHotApply.value, isTrue);
+
+    // Adding ipv4 forces restart; reverting it restores hot-apply.
+    controller.update((n) => n.ipv4 = '10.144.0.9/24');
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.restartRequired);
+    expect(controller.canHotApply.value, isFalse);
+
+    controller.update((n) => n.ipv4 = null);
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+    expect(controller.canHotApply.value, isTrue);
+  });
+
+  test('applyChanges hot-patches without stopping, clearing logs, or checking TUN access', () async {
+    await seedNetworks();
+    final backend = FakeBackend()..access = TunAccess.denied;
+    await backend.start('n1', saved.networks.peek()['n1']!);
+    await refreshInstances(backend);
+    recordInstanceEvents('n1', [
+      '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
+    ]);
+    addTearDown(() => clearInstanceLogs('n1'));
+
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: (_) {},
+      backend: signal<NetworkBackend>(backend),
+    );
+    addTearDown(controller.dispose);
+
+    // Hot patch
+    controller.update((n) => n.hostname = 'live-host');
+    expect(await controller.applyChanges(), isTrue);
+    expect(backend.stopped, isEmpty);
+    expect(backend.patched, hasLength(1));
+    expect((await persisted('n1')).hostname, 'live-host');
+    expect(instanceLogs('n1').value, hasLength(1));
+    expect(controller.hasPendingChanges.value, isFalse);
+    expect(controller.showRestartBar.value, isFalse);
+
+    // Local-only edit
+    controller.update((n) => n.autoStart = true);
+    expect(await controller.applyChanges(), isTrue);
+    expect(backend.stopped, isEmpty);
+    expect(backend.patched, hasLength(2));
+    expect(backend.patched.last.patch, isNull);
+    expect((await persisted('n1')).autoStart, isTrue);
+    expect(instanceLogs('n1').value, hasLength(1));
+  });
+
+  test('applyChanges rolls back saved config and keeps draft when hot-patch fails', () async {
+    await seedNetworks();
+    final backend = FakeBackend()..patchError = Exception('port busy');
+    await backend.start('n1', saved.networks.peek()['n1']!);
+    await refreshInstances(backend);
+    final messages = <String>[];
+
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: messages.add,
+      backend: signal<NetworkBackend>(backend),
+    );
+    addTearDown(controller.dispose);
+
+    controller.update((n) => n.hostname = 'fail-hot');
+    expect(await controller.applyChanges(), isFalse);
+    expect((await persisted('n1')).hostname, isNull);
+    expect(controller.working.value!.hostname, 'fail-hot');
+    expect(controller.hasPendingChanges.value, isTrue);
+    expect(controller.showRestartBar.value, isTrue);
+    expect(
+      messages.single,
+      contains(strings.controllerNetworkPatch('alpha', '')),
+    );
+  });
+
+  test('applyChanges delegates restart-required edits to saveAndRestart', () async {
+    await seedNetworks();
+    final backend = FakeBackend();
+    await backend.start('n1', saved.networks.peek()['n1']!);
+    await refreshInstances(backend);
+
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: (_) {},
+      backend: signal<NetworkBackend>(backend),
+    );
+    addTearDown(controller.dispose);
+
+    controller.update((n) => n.networkName = 'alpha-renamed');
+    expect(controller.canHotApply.value, isFalse);
+    expect(await controller.applyChanges(), isTrue);
+    expect(backend.stopped, ['n1']);
+    expect(backend.patched, isEmpty);
+    expect((await persisted('n1')).networkName, 'alpha-renamed');
   });
 }
 

@@ -14,6 +14,8 @@ import '../system/app_proxy_android.dart';
 import '../system/magic_dns.dart';
 import '../system/magic_dns_auto.dart';
 import '../system/udp_broadcast_relay.dart';
+import '../utils/dns_name.dart';
+import '../utils/network_config_patch.dart';
 import 'network_policy.dart';
 
 /// The background service: serves [backend] to the app over IPC and starts
@@ -72,6 +74,8 @@ final class ServiceDaemon {
   late final UdpBroadcastRelaySetup udpBroadcastRelay;
   final _relayStarts = <String, Object>{};
   final _dnsStarts = <String, Object>{};
+  final _runningConfigs = <String, Network>{};
+  final _idOps = <String, Future<void>>{};
   bool _shuttingDown = false;
   final void Function(String message) log;
   IpcServer? _server;
@@ -101,6 +105,7 @@ final class ServiceDaemon {
     await _server?.close();
     _relayStarts.clear();
     _dnsStarts.clear();
+    _runningConfigs.clear();
     await _stopBroadcastRelays();
     await _revertAllDns();
     await _revertAppProxy();
@@ -123,6 +128,7 @@ final class ServiceDaemon {
     'version': (_) => serviceVersion,
     'collect': (_) => backend.collectInfos(),
     'start': (params) => _start(params['id'].asString),
+    'patch': (params) => _patch(params['id'].asString),
     'stop': (params) => _stop(_ids(params)),
     'reloadAppProxy': (_) => _reloadAppProxy(),
   };
@@ -157,13 +163,89 @@ final class ServiceDaemon {
     }
   }
 
-  Future<void> _start(String id) async {
+  Future<T> _forId<T>(String id, Future<T> Function() action) {
+    final previous = _idOps[id] ?? Future<void>.value();
+    final next = previous.then((_) => action(), onError: (_) => action());
+    final guard = next.then<void>((_) {}, onError: (_) {});
+    _idOps[id] = guard;
+    return next.whenComplete(() {
+      if (identical(_idOps[id], guard)) _idOps.remove(id);
+    });
+  }
+
+  Future<T> _forIds<T>(List<String> ids, Future<T> Function() action) {
+    final unique = ids.toSet().toList(growable: false);
+    if (unique.isEmpty) return action();
+    final previous = Future.wait([
+      for (final id in unique) ?_idOps[id],
+    ]);
+    final next = previous.then((_) => action(), onError: (_) => action());
+    final guard = next.then<void>((_) {}, onError: (_) {});
+    for (final id in unique) {
+      _idOps[id] = guard;
+    }
+    return next.whenComplete(() {
+      for (final id in unique) {
+        if (identical(_idOps[id], guard)) _idOps.remove(id);
+      }
+    });
+  }
+
+  Future<void> _start(String id) => _forId(id, () async {
     // Read afresh: the app saves edits right before starting a network.
     final network = (await _savedNetworks())[id];
     if (network == null) {
       throw RpcException.invalidParams('Network $id is not saved');
     }
     await _launch(id, network);
+  });
+
+  Future<void> _patch(String id) => _forId(id, () async {
+    final next = (await _savedNetworks())[id];
+    if (next == null) {
+      throw RpcException.invalidParams('Network $id is not saved');
+    }
+    if (privilegedSetting(next) case final reason?) {
+      throw RpcException.invalidParams(
+        'The service will not patch ${next.networkName}: $reason',
+      );
+    }
+    final previous = _runningConfigs[id];
+    if (previous == null) {
+      throw RpcException.invalidParams('Network $id is not running');
+    }
+    final plan = planNetworkConfigPatch(previous, next);
+    switch (plan.kind) {
+      case NetworkApplyKind.none:
+        return;
+      case NetworkApplyKind.restartRequired:
+        throw RpcException.invalidParams(
+          'Network $id requires a restart to apply these changes',
+        );
+      case NetworkApplyKind.localOnly:
+        _runningConfigs[id] = next.copy();
+        return;
+      case NetworkApplyKind.hotPatch:
+        await backend.patchConfig(id, previous, next);
+        _runningConfigs[id] = next.copy();
+        if (magicDns.appliesTo(next) &&
+            _magicDnsZonesChanged(previous, next)) {
+          await _revertDns(id);
+          _startDns(id, next);
+        }
+        log('Patched ${next.networkName}');
+    }
+  });
+
+  bool _magicDnsZonesChanged(Network previous, Network next) {
+    final prevZones = {
+      for (final zone in previous.magicDnsZones) normalizeDnsName(zone),
+    };
+    final nextZones = {
+      for (final zone in next.magicDnsZones) normalizeDnsName(zone),
+    };
+    return prevZones.length != nextZones.length ||
+        !prevZones.containsAll(nextZones);
   }
 
   /// Runs [network] as [id], unless it sets what root must not do for the
@@ -175,13 +257,14 @@ final class ServiceDaemon {
       );
     }
     await backend.start(id, network);
+    _runningConfigs[id] = network.copy();
     _startDns(id, network);
     unawaited(_startBroadcastRelay(id, network));
     log('Started ${network.networkName}');
   }
 
   /// Clears relay and DNS state while the TUN devices still exist.
-  Future<void> _stop(List<String> ids) async {
+  Future<void> _stop(List<String> ids) => _forIds(ids, () async {
     for (final id in ids) {
       if (_relayStarts.remove(id) != null) {
         await _stopBroadcastRelays(id);
@@ -190,7 +273,10 @@ final class ServiceDaemon {
       await _revertDns(id);
     }
     await backend.stop(ids);
-  }
+    for (final id in ids) {
+      _runningConfigs.remove(id);
+    }
+  });
 
   Future<void> _startBroadcastRelay(String id, Network network) async {
     if (_shuttingDown || !udpBroadcastRelay.appliesTo(network)) {

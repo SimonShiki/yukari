@@ -279,9 +279,11 @@
   "@networkDiscard": {
     "description": "Dialog button label to discard unsaved changes in the network editor"
   },
+  "networkApplyNotice": "Apply changes to this running network",
   "networkRestartNotice": "Restart this network to apply changes",
-  "networkRestartRequired": "Restart to apply",
-  "networkSaveAndRestart": "Save and Restart",
+  "networkApplyRequired": "Apply to take effect",
+  "networkApply": "Apply",
+  "networkSaveAndRestart": "Restart network to apply",
   "networkDiscardPendingTitle": "Discard unapplied changes?",
   "networkDiscardPendingDescription": "Changes have not been applied to the running network yet. Leaving will discard them.",
   "networkCreate": "Create Network",
@@ -866,6 +868,17 @@
   },
   "controllerNetworkStop": "Could not stop {name}: {error}",
   "@controllerNetworkStop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "controllerNetworkPatch": "Could not apply changes to {name}: {error}",
+  "@controllerNetworkPatch": {
     "placeholders": {
       "name": {
         "type": "String"

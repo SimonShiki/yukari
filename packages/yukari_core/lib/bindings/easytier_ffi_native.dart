@@ -224,3 +224,18 @@ Object? callJsonRpc({
     });
   });
 }
+
+/// Applies a runtime configuration [patch] to the running instance named
+/// [instanceName] via `api.config.ConfigRpcService/PatchConfig`.
+void patchNetworkConfig(String instanceName, Map<String, Object?> patch) {
+  callJsonRpc(
+    serviceName: 'api.config.ConfigRpcService',
+    methodName: 'PatchConfig',
+    payload: {
+      'instance': {
+        'instance_selector': {'name': instanceName},
+      },
+      'patch': patch,
+    },
+  );
+}

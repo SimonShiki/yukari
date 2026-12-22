@@ -96,6 +96,10 @@ class ServiceBackend extends NetworkBackend {
       _request('start', {'id': id});
 
   @override
+  Future<void> patchConfig(String id, Network previous, Network next) =>
+      _request('patch', {'id': id});
+
+  @override
   Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
 
   @override

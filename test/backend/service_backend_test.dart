@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:json_rpc_2/json_rpc_2.dart' show RpcException;
 import 'package:path/path.dart' as p;
 import 'package:yukari_core/backend/ipc/ipc_client.dart';
 import 'package:yukari_core/backend/ipc/ipc_endpoint.dart';
@@ -531,6 +532,81 @@ void main() {
     await serve();
     expect(runtime.recoverCalls, 1);
     expect(logs.any((l) => l.contains('Could not recover system DNS')), isTrue);
+  });
+
+  test('daemon does not expose callJsonRpc over IPC', () async {
+    await serve();
+    final endpoint = IpcEndpoint(
+      InternetAddress(
+        p.join(p.dirname(store.file.path), 'service.sock'),
+        type: InternetAddressType.unix,
+      ),
+      0,
+    );
+    final raw = await connectIpc(endpoint);
+    addTearDown(raw.close);
+    await expectLater(
+      raw.sendRequest('callJsonRpc', {
+        'serviceName': 'api.config.ConfigRpcService',
+        'methodName': 'PatchConfig',
+        'payload': <String, Object?>{},
+      }),
+      throwsA(isA<RpcException>().having((e) => e.code, 'code', -32601)),
+    );
+  });
+
+  test('daemon patches hot and local-only edits without restarting and enforces guards', () async {
+    await store.save({
+      'n1': _dnsNetwork('alpha'),
+    });
+    await serve();
+    final initial = (await store.load())['n1']!;
+    await client.start('n1', initial);
+    expect(runtime.started.keys, ['n1']);
+    expect(magicDns.started, ['n1']);
+
+    // Local-only edit: updates daemon snapshot without calling backend.patchConfig.
+    final localNext = initial.copy()..autoStart = true;
+    await store.save({'n1': localNext});
+    await client.patchConfig('n1', initial, localNext);
+    expect(runtime.patched, isEmpty);
+    expect(runtime.stopped, isEmpty);
+
+    // Hot edit including DNS zone change: patches in place and restarts Magic DNS.
+    final dnsNext = localNext.copy()
+      ..hostname = 'hot-alpha'
+      ..dns = DnsConfig(domain: 'mesh.local');
+    await store.save({'n1': dnsNext});
+    await client.patchConfig('n1', localNext, dnsNext);
+    expect(runtime.patched, hasLength(1));
+    expect(runtime.stopped, isEmpty);
+    expect(magicDns.reverted, ['n1']);
+    expect(magicDns.started, ['n1', 'n1']);
+
+    // Out-of-band disk change requiring restart must be rejected by daemon.
+    final restartOnDisk = dnsNext.copy()..ipv4 = '10.9.0.1/24';
+    await store.save({'n1': restartOnDisk});
+    final fakeHot = dnsNext.copy()..hostname = 'sneaky';
+    await expectLater(
+      client.patchConfig('n1', dnsNext, fakeHot),
+      throwsA(isA<RpcException>()),
+    );
+
+    // Privileged setting on disk must be rejected by daemon.
+    final privileged = dnsNext.copy()..credentialFile = '/etc/shadow';
+    await store.save({'n1': privileged});
+    await expectLater(
+      client.patchConfig('n1', dnsNext, fakeHot),
+      throwsA(isA<RpcException>()),
+    );
+
+    // Stopping removes running config so subsequent patch is rejected.
+    await store.save({'n1': dnsNext});
+    await client.stop(['n1']);
+    await expectLater(
+      client.patchConfig('n1', dnsNext, fakeHot),
+      throwsA(isA<RpcException>()),
+    );
   });
 }
 

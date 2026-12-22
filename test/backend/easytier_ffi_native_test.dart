@@ -253,5 +253,48 @@ void main() {
       stopAllNetworkInstances();
       expect(collectNetworkInfos().containsKey(name), isFalse);
     });
+
+    test('patchNetworkConfig updates running instance without restarting', () {
+      final name = 'ffi-patch-test-${DateTime.now().microsecondsSinceEpoch}';
+      addTearDown(stopAllNetworkInstances);
+
+      runNetworkInstance(
+        'instance_name = "$name"\n'
+        'hostname = "before-patch"\n'
+        '[network_identity]\n'
+        'network_name = "patch-net"\n'
+        '[flags]\n'
+        'no_tun = true\n',
+      );
+
+      patchNetworkConfig(name, {
+        'hostname': 'after-patch',
+        'connectors': [
+          {
+            'action': 'ADD',
+            'url': {'url': 'tcp://127.0.0.1:19992'},
+          },
+        ],
+        'enable_manual_routes': true,
+        'routes': [
+          {
+            'action': 'ADD',
+            'cidr': {
+              'address': {'addr': 0x0a000000},
+              'network_length': 24,
+            },
+          },
+        ],
+        'dns': {'domain': 'patch.local', 'zone': <Object?>[]},
+        'disable_relay_data': true,
+      });
+
+      final info = collectNetworkInfos()[name];
+      expect(info, isNotNull);
+      final myNode = info!['my_node_info'] as Map<String, Object?>;
+      expect(myNode['hostname'], 'after-patch');
+      final events = (info['events'] as List<Object?>).cast<String>();
+      expect(events.any((e) => e.contains('ConfigPatched')), isTrue);
+    });
   });
 }

@@ -20,6 +20,7 @@ import '../../signals/networks.dart' as stored;
 import '../../utils/crypto_utils.dart';
 import 'package:yukari_core/diagnostics/listener_conflicts.dart';
 import 'package:yukari_core/utils/line_formats.dart';
+import 'package:yukari_core/utils/network_config_patch.dart';
 
 import 'network_tun_access.dart';
 
@@ -135,6 +136,35 @@ class NetworkEditorController {
     return !draft.sameConfigAs(current);
   })..peek();
 
+  /// How the currently staged edits can be applied to the running instance.
+  late final ReadonlySignal<NetworkApplyKind> pendingApplyKind = computed(() {
+    if (!isRunning.value) return NetworkApplyKind.none;
+    final draft = working.value;
+    final current = stored.networks.value[id];
+    if (draft == null || current == null) return NetworkApplyKind.none;
+    final plan = planNetworkConfigPatch(current, draft);
+    if (plan.kind == NetworkApplyKind.none ||
+        plan.kind == NetworkApplyKind.localOnly) {
+      return plan.kind;
+    }
+    final status = _runningInstances.value[id]?.status;
+    if (status != InstanceStatus.running) {
+      return NetworkApplyKind.restartRequired;
+    }
+    return plan.kind;
+  })..peek();
+
+  /// Whether staged edits can be applied without restarting the network.
+  ///
+  /// Locked to [_applyingHot] while [applying] is true so persisting the draft
+  /// does not flicker the bar label before the apply finishes.
+  late final ReadonlySignal<bool> canHotApply = computed(() {
+    if (applying.value) return _applyingHot;
+    final kind = pendingApplyKind.value;
+    return kind == NetworkApplyKind.localOnly ||
+        kind == NetworkApplyKind.hotPatch;
+  })..peek();
+
   /// Whether the floating restart toolbar should be shown.
   late final ReadonlySignal<bool> showRestartBar = computed(
     () => !missing.value && (applying.value || hasPendingChanges.value),
@@ -167,6 +197,7 @@ class NetworkEditorController {
   final _fields = <_FieldSignal<Object?>>[];
   final _selects = <String, ReadonlySignal<Object?>>{};
   final _bookmarkFields = <Uri, _NodeFlag>{};
+  bool _applyingHot = false;
   bool _disposed = false;
 
   /// Pushes every bound primitive, but only when its own value changed.
@@ -275,6 +306,8 @@ class NetworkEditorController {
       resetRevision,
       isRunning,
       hasPendingChanges,
+      pendingApplyKind,
+      canHotApply,
       showRestartBar,
       nodes,
       listeners,

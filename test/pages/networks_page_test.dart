@@ -1119,13 +1119,13 @@ void main() {
       expect(find.byType(NetworkEditorPage), findsOneWidget);
       expect(find.byType(NetworkInstancePage), findsNothing);
 
-      // Edit a field so pending changes exist.
+      // Edit a hot-patchable field so pending changes exist.
       await tester.enterText(
         find.widgetWithText(TextFormField, strings.networkHostname),
         'edited-host',
       );
       await pumpWide(tester);
-      expect(find.text(strings.networkSaveAndRestart), findsOneWidget);
+      expect(find.text(strings.networkApply), findsOneWidget);
 
       // Tapping Back asks to discard unapplied changes.
       await tester.tap(find.byType(BackButton));

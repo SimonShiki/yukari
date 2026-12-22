@@ -164,7 +164,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
         : _editor(context),
   );
 
-  Future<void> _saveAndRestart() async {
+  Future<void> _applyChanges() async {
     final valid = _validateForms();
     _basicValid.value = valid.basic;
     _advancedValid.value = valid.advanced;
@@ -176,7 +176,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       _tabs.animateTo(1);
       return;
     }
-    await _controller.saveAndRestart();
+    await _controller.applyChanges();
   }
 
   Widget _keepAliveTab(Widget Function(Key key) build) => _KeepAlive(
@@ -230,16 +230,23 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: RestartBar(
-        toolbarKey: const ValueKey('network-editor-restart-toolbar'),
-        visible: () => _controller.showRestartBar.value,
-        applying: () => _controller.applying.value,
-        noticeTooltip: l10n.networkRestartNotice,
-        label: l10n.networkRestartRequired,
-        discardLabel: l10n.networkDiscard,
-        applyLabel: l10n.networkSaveAndRestart,
-        onDiscard: _controller.discard,
-        onApply: _saveAndRestart,
+      floatingActionButton: SignalBuilder(
+        builder: (context) {
+          final hot = _controller.canHotApply.value;
+          return RestartBar(
+            toolbarKey: const ValueKey('network-editor-restart-toolbar'),
+            visible: () => _controller.showRestartBar.value,
+            applying: () => _controller.applying.value,
+            noticeTooltip: hot
+                ? l10n.networkApplyNotice
+                : l10n.networkRestartNotice,
+            label: l10n.networkApplyRequired,
+            discardLabel: l10n.networkDiscard,
+            applyLabel: hot ? l10n.networkApply : l10n.networkSaveAndRestart,
+            onDiscard: _controller.discard,
+            onApply: _applyChanges,
+          );
+        },
       ),
     );
     // Only the page that owns the route guards its pop; the list's pane passes

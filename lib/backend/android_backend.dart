@@ -71,6 +71,18 @@ class AndroidBackend extends FfiBackend {
     });
   }
 
+  @override
+  Future<void> patchConfig(String id, Network previous, Network next) async {
+    if (_disposing) throw StateError('Backend disposed');
+    await _runVpnOp(() async {
+      await super.patchConfig(id, previous, next);
+      if (_tunMembers.containsKey(id)) {
+        _tunMembers[id] = next.copy();
+        await _reconcile(requiredId: id);
+      }
+    });
+  }
+
   /// Stops [ids] and updates or tears down the shared VPN service when any
   /// of them participated in it.
   @override

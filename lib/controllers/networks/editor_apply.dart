@@ -24,6 +24,60 @@ extension NetworkEditorApply on NetworkEditorController {
     });
   }
 
+  /// Applies staged edits using hot-patch/local-only when supported, otherwise
+  /// falls back to [saveAndRestart].
+  Future<bool> applyChanges() async {
+    if (_disposed || applying.peek()) return false;
+    final next = working.peek();
+    final previous = stored.networks.peek()[id];
+    if (next == null || previous == null) return false;
+    if (!hasPendingChanges.peek()) return true;
+
+    final activeBackend = _backend.peek();
+    if (!isRunning.peek()) {
+      _applyingHot = false;
+      applying.value = true;
+      try {
+        return await _persist(next);
+      } finally {
+        if (!_disposed) applying.value = false;
+      }
+    }
+
+    final kind = pendingApplyKind.peek();
+    if (kind != NetworkApplyKind.localOnly &&
+        kind != NetworkApplyKind.hotPatch) {
+      return saveAndRestart();
+    }
+
+    _applyingHot = true;
+    applying.value = true;
+    try {
+      if (!await _persist(next)) return false;
+
+      try {
+        await activeBackend.patchConfig(id, previous, next);
+      } catch (error) {
+        try {
+          await stored.updateNetwork(id, previous.copy());
+        } catch (_) {}
+        if (!_disposed) {
+          showMessage(
+            l10n.value.controllerNetworkPatch(next.networkName, '$error'),
+          );
+        }
+        return false;
+      }
+
+      try {
+        await running.refreshInstances(activeBackend);
+      } catch (_) {}
+      return true;
+    } finally {
+      if (!_disposed) applying.value = false;
+    }
+  }
+
   /// Persists staged edits and restarts only this network when running.
   Future<bool> saveAndRestart() async {
     if (_disposed || applying.peek()) return false;
@@ -34,6 +88,7 @@ extension NetworkEditorApply on NetworkEditorController {
 
     final activeBackend = _backend.peek();
     if (!isRunning.peek()) {
+      _applyingHot = false;
       applying.value = true;
       try {
         return await _persist(next);
@@ -51,6 +106,7 @@ extension NetworkEditorApply on NetworkEditorController {
       return false;
     }
 
+    _applyingHot = false;
     applying.value = true;
     try {
       if (!await _persist(next)) return false;

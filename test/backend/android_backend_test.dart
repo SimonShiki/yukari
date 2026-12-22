@@ -101,6 +101,7 @@ class _TestAndroidBackend extends AndroidBackend {
     : super(vpn: vpn);
 
   final ran = <String>[];
+  final patched = <(String id, Map<String, Object?> patch)>[];
   final deleted = <String>[];
   final attachCalls = <(int fd, String ids)>[];
   final tunSpecs = <String, _FakeTunMember>{};
@@ -111,6 +112,12 @@ class _TestAndroidBackend extends AndroidBackend {
 
   @override
   Future<void> runInstance(String config) async => ran.add(config);
+
+  @override
+  Future<void> patchInstanceConfig(
+    String id,
+    Map<String, Object?> patch,
+  ) async => patched.add((id, patch));
 
   @override
   Future<void> deleteInstances(List<String> ids) async {
@@ -885,6 +892,46 @@ void main() {
         await backend.collectInfos();
         await pumpEventQueue();
         expect(backend.attachCalls.length, callsBefore);
+      },
+    );
+
+    test(
+      'patchConfig reconciles VPN only when MobileTunConfig changes and skips localOnly',
+      () async {
+        final vpn = _RecordingVpn(nextFd: 9);
+        final backend = _TestAndroidBackend(vpn.record)
+          ..tunSpecs['n1'] = const _FakeTunMember(
+            addresses: ['10.1.0.1/24'],
+            routes: ['10.1.0.0/24'],
+          );
+        addTearDown(backend.dispose);
+
+        final initial = _network(name: 'alpha', ipv4: '10.1.0.1/24');
+        await backend.start('n1', initial);
+        expect(vpn.started, hasLength(1));
+
+        // Local-only change: does not patch EasyTier or touch VPN.
+        final localOnly = initial.copy()..autoStart = true;
+        await backend.patchConfig('n1', initial, localOnly);
+        expect(backend.patched, isEmpty);
+        expect(vpn.started, hasLength(1));
+
+        // Hot-patch with unchanged MobileTunConfig: patches EasyTier, no VPN restart.
+        final hostChanged = localOnly.copy()..hostname = 'phone-host';
+        await backend.patchConfig('n1', localOnly, hostChanged);
+        expect(backend.patched, hasLength(1));
+        expect(vpn.started, hasLength(1));
+
+        // Hot-patch that alters routes reported by MobileTunConfig: reconciles VPN.
+        backend.tunSpecs['n1'] = const _FakeTunMember(
+          addresses: ['10.1.0.1/24'],
+          routes: ['10.1.0.0/24', '192.168.50.0/24'],
+        );
+        final routeChanged = hostChanged.copy()..routes = ['192.168.50.0/24'];
+        await backend.patchConfig('n1', hostChanged, routeChanged);
+        expect(backend.patched, hasLength(2));
+        expect(vpn.started, hasLength(2));
+        expect(vpn.started.last.routes, ['10.1.0.0/24', '192.168.50.0/24']);
       },
     );
   });

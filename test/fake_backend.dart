@@ -1,6 +1,7 @@
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/network_config_patch.dart';
 
 /// A backend that pretends to run instances, recording what it was asked.
 class FakeBackend extends NetworkBackend {
@@ -9,8 +10,18 @@ class FakeBackend extends NetworkBackend {
   /// EasyTier information by network id; defaults to the started ones.
   final Map<String, Map<String, Object?>> Function()? collected;
   final started = <String, Network>{};
+  final patched =
+      <
+        ({
+          String id,
+          Network previous,
+          Network next,
+          Map<String, Object?>? patch,
+        })
+      >[];
   final stopped = <String>[];
   Object? startError;
+  Object? patchError;
   Object? recoverError;
   int recoverCalls = 0;
   TunAccess access = TunAccess.granted;
@@ -32,6 +43,17 @@ class FakeBackend extends NetworkBackend {
   Future<void> start(String id, Network network) async {
     if (startError case final error?) throw error;
     started[id] = network;
+  }
+
+  @override
+  Future<void> patchConfig(String id, Network previous, Network next) async {
+    if (patchError case final error?) throw error;
+    final plan = planNetworkConfigPatch(previous, next);
+    if (plan.kind == NetworkApplyKind.restartRequired) {
+      throw StateError('Network $id requires a restart to apply these changes');
+    }
+    patched.add((id: id, previous: previous, next: next, patch: plan.patch));
+    if (started.containsKey(id)) started[id] = next;
   }
 
   @override
