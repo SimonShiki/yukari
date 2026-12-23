@@ -1,12 +1,15 @@
 import 'package:m3e_core/m3e_core.dart' hide M3EMenuAnchor;
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
-import 'package:yukari_core/models/acl.dart';
+import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/models/models.dart';
 
 import '../../../controllers/networks/acl_editor_controller.dart';
+import '../../../controllers/networks/acl_stats_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/context_menu/m3e_menu_anchor.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
+import '../../../widgets/foreground_active.dart';
 import '../../../widgets/snackbar/app_snackbar.dart';
 import 'acl_chain_dialog.dart';
 import 'acl_chains_tab.dart';
@@ -20,12 +23,20 @@ class AclEditorPage extends StatefulWidget {
   const AclEditorPage({
     super.key,
     required this.networkName,
+    this.networkId,
+    this.backend,
+    this.runningInstances,
+    this.statsController,
     this.initialAcl,
     this.onChanged,
     this.controller,
   });
 
   final String networkName;
+  final String? networkId;
+  final NetworkBackend? backend;
+  final ReadonlySignal<Map<String, Instance>>? runningInstances;
+  final AclStatsController? statsController;
   final AclConfig? initialAcl;
   final ValueChanged<AclConfig?>? onChanged;
   final AclEditorController? controller;
@@ -35,7 +46,10 @@ class AclEditorPage extends StatefulWidget {
 }
 
 class _AclEditorPageState extends State<AclEditorPage>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        WidgetsBindingObserver,
+        ForegroundActive<AclEditorPage> {
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late final AclEditorController _controller =
       widget.controller ??
@@ -46,14 +60,27 @@ class _AclEditorPageState extends State<AclEditorPage>
           if (mounted) showAppSnackBar(context, message);
         },
       );
+  late final AclStatsController? _statsController =
+      widget.statsController ??
+      (widget.networkId == null
+          ? null
+          : AclStatsController(
+              id: widget.networkId!,
+              backend: widget.backend,
+              runningInstances: widget.runningInstances,
+            ));
   final _menuButtonKey = GlobalKey();
   late final Signal<int> _tabIndex = signal(0);
 
   @override
   void initState() {
     super.initState();
+    if (_statsController != null) startForegroundTracking();
     _tabs.addListener(_onTabChanged);
   }
+
+  @override
+  void setActive(bool active) => _statsController?.setActive(active);
 
   void _onTabChanged() {
     if (_tabIndex.peek() != _tabs.index) _tabIndex.value = _tabs.index;
@@ -61,9 +88,11 @@ class _AclEditorPageState extends State<AclEditorPage>
 
   @override
   void dispose() {
+    if (_statsController != null) stopForegroundTracking();
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     _tabIndex.dispose();
+    if (widget.statsController == null) _statsController?.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -205,6 +234,7 @@ class _AclEditorPageState extends State<AclEditorPage>
             controller: _controller,
             onPickTemplate: _pickTemplate,
             onAddChain: _addChain,
+            ruleStats: _statsController?.ruleStats,
           ),
           AclGroupsTab(controller: _controller),
         ],

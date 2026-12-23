@@ -1,6 +1,8 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
+import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../widgets/context_menu/m3e_context_menu.dart';
@@ -26,6 +28,7 @@ class AclChainCard extends StatelessWidget {
     required this.onDeleteRule,
     required this.onToggleRuleEnabled,
     required this.onReorderRule,
+    this.ruleStats,
   });
 
   final int chainIndex;
@@ -39,6 +42,7 @@ class AclChainCard extends StatelessWidget {
   final ValueChanged<int> onDeleteRule;
   final void Function(int ruleIndex, bool enabled) onToggleRuleEnabled;
   final void Function(int oldIndex, int newIndex) onReorderRule;
+  final ReadonlySignal<List<AclRuleStat>>? ruleStats;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +169,7 @@ class AclChainCard extends StatelessWidget {
             onDuplicate: () => onDuplicateRule(i),
             onDelete: () => onDeleteRule(i),
             onToggleEnabled: (enabled) => onToggleRuleEnabled(i, enabled),
+            ruleStats: ruleStats,
           ),
         ),
         const SizedBox(height: 12),

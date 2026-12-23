@@ -1,0 +1,214 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_core/m3e_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:yukari/controllers/networks/network_instance_controller.dart';
+import 'package:yukari/pages/networks/acl/acl_stats_page.dart';
+import 'package:yukari/pages/networks/network_instance_page.dart';
+import 'package:yukari/signals/instances.dart' as running;
+import 'package:yukari_core/models/models.dart';
+
+import '../fake_backend.dart';
+import '../networks_fixture.dart';
+import 'network_test_support.dart';
+
+class _CountingAclBackend extends FakeBackend {
+  _CountingAclBackend({super.collected});
+
+  int statsCalls = 0;
+
+  @override
+  Future<AclStats?> getAclStats(String id) async {
+    statsCalls++;
+    return super.getAclStats(id);
+  }
+}
+
+AclConfig _sampleAcl() => AclConfig(
+  chains: [
+    AclChain(
+      name: 'inbound_guard',
+      chainType: AclChainType.inbound,
+      defaultAction: AclAction.drop,
+      rules: [
+        AclRule(
+          name: 'allow_ssh',
+          priority: 200,
+          protocol: AclProtocol.tcp,
+          ports: ['22'],
+          action: AclAction.allow,
+          stateful: true,
+        ),
+        AclRule(
+          name: 'drop_guest',
+          priority: 100,
+          sourceGroups: ['guest'],
+          action: AclAction.drop,
+        ),
+      ],
+    ),
+  ],
+);
+
+void main() {
+  useDeterministicCursor();
+
+  testWidgets('NetworkInstancePage hides shield action when network has no ACL', (
+    tester,
+  ) async {
+    await tester.runAsync(() => seedWith({'n1': seededNetwork()}));
+    final controller = NetworkInstanceController(
+      id: 'n1',
+      backend: FakeBackend(collected: () => {'n1': {'running': true}}),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpApp(
+      tester,
+      NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    expect(find.byType(M3EFab), findsOneWidget);
+    expect(find.byType(M3EFabMenu), findsNothing);
+  });
+
+  testWidgets('NetworkInstancePage hides shield action when ACL network is stopped', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({'n1': seededNetwork()..acl = _sampleAcl()}),
+    );
+    final controller = NetworkInstanceController(
+      id: 'n1',
+      backend: FakeBackend(collected: () => {}),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpApp(
+      tester,
+      NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+  });
+
+  testWidgets('shield action opens AclStatsPage, shows hits/conn_track, refreshes, and navigates to edit', (
+    tester,
+  ) async {
+    final acl = _sampleAcl();
+    await tester.runAsync(() => seedWith({'n1': seededNetwork()..acl = acl}));
+
+    final backend = _CountingAclBackend(
+      collected: () => {'n1': {'running': true}},
+    );
+    backend.aclStats['n1'] = AclStats(
+      rules: [
+        AclRuleStat(
+          rule: acl.chains.single.rules[0],
+          packetCount: 15,
+          byteCount: 3072,
+        ),
+        AclRuleStat(
+          rule: acl.chains.single.rules[1],
+          packetCount: 0,
+          byteCount: 0,
+        ),
+        AclRuleStat(
+          rule: AclRule(
+            name: 'tcp_whitelist',
+            priority: 1000,
+            protocol: AclProtocol.tcp,
+            ports: ['443'],
+            action: AclAction.allow,
+          ),
+          packetCount: 4,
+          byteCount: 512,
+        ),
+      ],
+      connTrack: [
+        const AclConnTrackEntry(
+          srcAddr: '10.144.0.2:51234',
+          dstAddr: '10.144.0.1:22',
+          protocol: AclProtocol.tcp,
+          state: 'Established',
+          packetCount: 15,
+          byteCount: 3072,
+        ),
+      ],
+    );
+
+    var edited = 0;
+    final controller = NetworkInstanceController(
+      id: 'n1',
+      backend: backend,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(controller.dispose);
+    addTearDown(running.initInstances);
+
+    await pumpApp(
+      tester,
+      NetworkInstancePage(
+        id: 'n1',
+        controller: controller,
+        onEdit: () => edited++,
+      ),
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pumpAndSettle();
+
+    // Shield icon visible in AppBar; FAB stays a single edit M3EFab.
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+    expect(find.byType(M3EFab), findsOneWidget);
+    expect(find.byType(M3EFabMenu), findsNothing);
+
+    await tester.tap(find.byTooltip(strings.aclStatsAction));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AclStatsPage), findsOneWidget);
+    expect(find.text('inbound_guard'), findsOneWidget);
+    expect(find.text('15 pkts · 3.0 KB'), findsOneWidget);
+    expect(find.text('0 pkts · 0 B'), findsOneWidget);
+    expect(find.text(strings.aclStatsOtherRules), findsOneWidget);
+    expect(find.text('4 pkts · 512 B'), findsOneWidget);
+    expect(find.text('19'), findsOneWidget);
+    expect(find.text('3.5 KB'), findsOneWidget);
+
+    // Expand connection tracking.
+    expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsNothing);
+    await tapVisible(tester, find.text(strings.aclStatsConnTrackTitle));
+    expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsOneWidget);
+    expect(find.text(strings.aclStatsConnStateEstablished), findsOneWidget);
+
+    // Manual refresh updates counts.
+    final beforeCalls = backend.statsCalls;
+    backend.aclStats['n1'] = AclStats(
+      rules: [
+        AclRuleStat(
+          rule: acl.chains.single.rules[0],
+          packetCount: 25,
+          byteCount: 5120,
+        ),
+      ],
+      connTrack: backend.aclStats['n1']!.connTrack,
+    );
+    await tester.tap(find.byTooltip(strings.aclStatsRefresh));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(backend.statsCalls, greaterThan(beforeCalls));
+    expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+
+    // Edit action pops AclStatsPage and invokes onEdit.
+    await tester.tap(find.byTooltip(strings.commonEdit));
+    await tester.pumpAndSettle();
+    expect(find.byType(AclStatsPage), findsNothing);
+    expect(edited, 1);
+  });
+}

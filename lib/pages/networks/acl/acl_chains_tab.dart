@@ -2,6 +2,7 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
+import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../controllers/networks/acl_editor_controller.dart';
 import '../../../l10n/l10n.dart';
@@ -18,11 +19,13 @@ class AclChainsTab extends StatelessWidget {
     required this.controller,
     required this.onPickTemplate,
     required this.onAddChain,
+    this.ruleStats,
   });
 
   final AclEditorController controller;
   final VoidCallback onPickTemplate;
   final VoidCallback onAddChain;
+  final ReadonlySignal<List<AclRuleStat>>? ruleStats;
 
   Future<void> _editChain(
     BuildContext context,
@@ -140,6 +143,7 @@ class AclChainsTab extends StatelessWidget {
                           .toggleRuleEnabled(index, ruleIndex, enabled),
                       onReorderRule: (oldIndex, newIndex) =>
                           controller.reorderRule(index, oldIndex, newIndex),
+                      ruleStats: ruleStats,
                     ),
                 ],
               ),

@@ -2332,5 +2332,42 @@
   "advancedVpnPortalClientVirtualIp": "Virtual IP / CIDR",
   "advancedVpnPortalClientVirtualIpHelper": "Example: 10.14.14.2/24",
   "advancedVpnPortalClientGroups": "Groups",
-  "advancedVpnPortalClientGroupsHelper": "ACL groups assigned to this WireGuard client"
+  "advancedVpnPortalClientGroupsHelper": "ACL groups assigned to this WireGuard client",
+  "aclStatsAction": "ACL status",
+  "aclStatsTitle": "ACL status",
+  "aclStatsTitleNamed": "ACL status · {name}",
+  "@aclStatsTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclStatsRefresh": "Refresh",
+  "aclStatsRuleHits": "{packets} pkts · {bytes}",
+  "@aclStatsRuleHits": {
+    "placeholders": {
+      "packets": {
+        "type": "int"
+      },
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "aclStatsTotalHits": "Rule hits",
+  "aclStatsTotalTraffic": "Matched traffic",
+  "aclStatsActiveConnections": "Active connections",
+  "aclStatsChainDisabled": "Disabled",
+  "aclStatsOtherRules": "Other runtime rules",
+  "aclStatsNoRuntimeRules": "No ACL rules reported by runtime",
+  "aclStatsConnTrackTitle": "Active connection tracking",
+  "aclStatsConnTrackEmpty": "No active tracked connections",
+  "aclStatsConnStateEstablished": "Established",
+  "aclStatsConnStateRelated": "Related",
+  "aclStatsConnStateInvalid": "Invalid",
+  "aclStatsConnStateUnknown": "Unknown",
+  "aclStatsUnavailableTitle": "ACL statistics unavailable",
+  "aclStatsUnavailableMessage": "The running EasyTier backend did not return ACL runtime statistics.",
+  "aclStatsLoadFailed": "Failed to load ACL statistics"
 }

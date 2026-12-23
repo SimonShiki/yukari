@@ -20,6 +20,9 @@ class AdvancedAccessSection extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => AclEditorPage(
           networkName: controller.name.peek(),
+          networkId: controller.id,
+          backend: controller.activeBackend,
+          runningInstances: controller.runningInstances,
           initialAcl: controller.working.peek()?.acl,
           onChanged: controller.setAcl,
         ),

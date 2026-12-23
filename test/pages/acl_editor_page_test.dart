@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart' show M3EReorderableSegmentedList;
 import 'package:material_ui/material_ui.dart';
+import 'package:signals/signals.dart';
 import 'package:yukari/controllers/networks/acl_editor_controller.dart';
+import 'package:yukari/controllers/networks/acl_stats_controller.dart';
 import 'package:yukari/controllers/networks/network_editor_controller.dart';
 import 'package:yukari/pages/networks/acl/acl_editor_page.dart';
 import 'package:yukari/pages/networks/acl/acl_rule_dialog.dart';
@@ -15,6 +17,7 @@ import 'package:yukari/share/share_document.dart';
 import 'package:yukari/share/share_options.dart';
 import 'package:yukari/signals/instances.dart' as running;
 import 'package:yukari/signals/networks.dart' as saved;
+import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../fake_backend.dart';
@@ -61,7 +64,11 @@ void main() {
       );
       addTearDown(running.initInstances);
 
-      final editor = NetworkEditorController(id: 'n1', showMessage: (_) {});
+      final editor = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        backend: signal<NetworkBackend>(FakeBackend()),
+      );
       addTearDown(editor.dispose);
 
       await pumpApp(tester, NetworkEditorPage(id: 'n1', controller: editor));
@@ -469,5 +476,66 @@ action = "Allow"
     expect(find.text('imported_chain'), findsOneWidget);
     expect(aclController.chains.value.single.chainType, AclChainType.forward);
     expect(aclController.chains.value.single.rules.single.name, 'allow_dns');
+  });
+
+  testWidgets('AclEditorPage overlays live rule hit counts while running and hides when stopped', (
+    tester,
+  ) async {
+    final rule = AclRule(
+      name: 'allow_web',
+      priority: 200,
+      protocol: AclProtocol.tcp,
+      ports: ['443'],
+      action: AclAction.allow,
+      stateful: true,
+    );
+    final acl = AclConfig(
+      chains: [
+        AclChain(
+          name: 'inbound_web',
+          chainType: AclChainType.inbound,
+          defaultAction: AclAction.drop,
+          rules: [rule],
+        ),
+      ],
+    );
+    final net = seededNetwork()..acl = acl;
+    await tester.runAsync(() => seedWith({'n1': net}));
+
+    final backend = FakeBackend();
+    backend.aclStats['n1'] = AclStats(
+      rules: [
+        AclRuleStat(rule: rule, packetCount: 12, byteCount: 2048),
+      ],
+    );
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final aclController = AclEditorController(initial: acl);
+    final statsController = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(statsController.dispose);
+    addTearDown(aclController.dispose);
+
+    await pumpApp(
+      tester,
+      AclEditorPage(
+        networkName: 'mesh',
+        controller: aclController,
+        statsController: statsController,
+      ),
+    );
+    await tester.runAsync(statsController.refresh);
+    await tester.pumpAndSettle();
+
+    expect(find.text('12 pkts · 2.0 KB'), findsOneWidget);
+
+    runningInstances.value = const {};
+    await tester.pumpAndSettle();
+    expect(find.text('12 pkts · 2.0 KB'), findsNothing);
   });
 }

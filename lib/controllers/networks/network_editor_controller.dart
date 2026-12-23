@@ -102,6 +102,13 @@ class NetworkEditorController {
   final ReadonlySignal<NetworkBackend> _backend;
   final ReadonlySignal<Map<String, Instance>> _runningInstances;
 
+  /// Active backend used by this editor (shared with child pages such as ACL).
+  NetworkBackend get activeBackend => _backend.peek();
+
+  /// Running instance map observed by child pages such as the ACL editor.
+  ReadonlySignal<Map<String, Instance>> get runningInstances =>
+      _runningInstances;
+
   /// A deep, independent copy of the saved network, or null for an unknown id.
   final Signal<Network?> working = signal(null);
 

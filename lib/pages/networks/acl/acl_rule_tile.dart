@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
+import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../widgets/context_menu/m3e_context_menu.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../widgets/overflow_text/overflow_text.dart';
+import 'acl_rule_hit_badge.dart';
 import 'acl_rule_summary.dart';
 
 /// Displays one [AclRule] inside a segmented list item with summary, switch, and menu.
@@ -16,6 +19,7 @@ class AclRuleTile extends StatelessWidget {
     required this.onDuplicate,
     required this.onDelete,
     required this.onToggleEnabled,
+    this.ruleStats,
   });
 
   final AclRule rule;
@@ -23,6 +27,7 @@ class AclRuleTile extends StatelessWidget {
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
   final ValueChanged<bool> onToggleEnabled;
+  final ReadonlySignal<List<AclRuleStat>>? ruleStats;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +98,8 @@ class AclRuleTile extends StatelessWidget {
                         MetadataChip.protocol(
                           aclProtocolLabel(rule.protocol, l10n),
                         ),
+                      if (ruleStats case final stats?)
+                        AclRuleHitBadge.live(rule: rule, ruleStats: stats),
                     ],
                   ),
                   Text(

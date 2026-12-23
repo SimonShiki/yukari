@@ -106,6 +106,11 @@ class NetworkInstanceController with SignalScope {
     () => instance.value != null,
   );
 
+  /// Whether to show the runtime ACL status entry in the AppBar.
+  late final ReadonlySignal<bool> showAclStatsAction = derive(
+    () => isRunning.value && network.value?.acl != null,
+  );
+
   /// The error message EasyTier reported when the instance failed, or null.
   late final ReadonlySignal<String?> errorMessage = derive(
     () => instance.value?.errorMessage,
@@ -187,6 +192,9 @@ class NetworkInstanceController with SignalScope {
   Timer? _timer;
 
   NetworkBackend get _backend => _injected ?? backends.backend.value;
+
+  /// Active backend used by this controller (passed to runtime ACL status).
+  NetworkBackend get activeBackend => _backend;
 
   /// Selects [tab], which the route's tab signal follows when it has one.
   void selectTab(InstanceTab tab) {

@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import 'widgets/missing_network_state.dart';
 import '../../widgets/foreground_active.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
+import 'acl/acl_stats_page.dart';
 import 'widgets/instance_tabs.dart';
 
 export '../../controllers/networks/network_instance_controller.dart' show InstanceTab;
@@ -112,6 +113,19 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
     )?.pushNamed('network-edit', pathParameters: {'id': widget.id});
   }
 
+  void _openAclStats() {
+    final canEdit = widget.onEdit != null || GoRouter.maybeOf(context) != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AclStatsPage(
+          id: widget.id,
+          backend: _controller.activeBackend,
+          onEdit: canEdit ? _edit : null,
+        ),
+      ),
+    );
+  }
+
   Widget _instance(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
@@ -119,6 +133,17 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         title: SignalBuilder(
           builder: (context) => Text(_controller.name.value),
         ),
+        actions: [
+          SignalBuilder(
+            builder: (context) => _controller.showAclStatsAction.value
+                ? IconButton(
+                    tooltip: l10n.aclStatsAction,
+                    onPressed: _openAclStats,
+                    icon: const Icon(Icons.shield_outlined),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           tabs: [
