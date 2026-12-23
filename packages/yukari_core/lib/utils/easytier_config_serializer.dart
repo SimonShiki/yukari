@@ -185,7 +185,8 @@ String _serialize(Network network, {bool includeSecrets = true}) {
         network.secureMode!,
         includeSecrets: includeSecrets,
       ),
-    if (network.acl != null) 'acl': network.acl,
+    if (network.acl != null)
+      'acl': network.acl!.toJson(includeSecrets: includeSecrets),
     if (network.credentialFile != null)
       'credential_file': network.credentialFile,
   };

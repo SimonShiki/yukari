@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukari_core/models/acl.dart';
 import 'package:yukari_core/models/bookmark.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
@@ -27,7 +28,30 @@ Network sentinelNetwork() => Network()
   ..routes = ['SENTINEL-route']
   ..socks5Proxy = Uri.parse('socks5://SENTINEL-proxy.example.com:1080')
   ..credentialFile = 'SENTINEL-credentials.json'
-  ..acl = {'SENTINEL-acl': 'allow'}
+  ..acl = AclConfig(
+    group: AclGroupInfo(
+      declares: [
+        AclGroupIdentity(
+          groupName: 'SENTINEL-group',
+          groupSecret: 'SENTINEL-group-secret',
+        ),
+      ],
+      members: ['SENTINEL-group'],
+    ),
+    chains: [
+      AclChain(
+        name: 'SENTINEL-chain',
+        chainType: AclChainType.inbound,
+        rules: [
+          AclRule(
+            name: 'SENTINEL-rule',
+            action: AclAction.allow,
+            protocol: AclProtocol.tcp,
+          ),
+        ],
+      ),
+    ],
+  )
   ..additionalConfiguration = {'SENTINEL-config': 1}
   ..createdAt = DateTime.utc(2020)
   ..flags = (NetworkFlags()..deviceName = 'SENTINEL-device')

@@ -4,6 +4,7 @@ import 'package:toml/toml.dart';
 
 import '../models/models.dart';
 import 'dns_name.dart';
+import 'easytier_acl_parser.dart';
 
 /// Converts EasyTier TOML [tomlContent] into an editable [Network].
 Network parseEasyTierConfig(String tomlContent) {
@@ -125,7 +126,7 @@ Network parseEasyTierConfig(String tomlContent) {
   }
 
   if (_optMap(config['acl'], 'acl') case final acl?) {
-    network.acl = Map<String, Object?>.from(acl);
+    network.acl = parseEasyTierAcl(acl);
   }
 
   if (_optList(config['tcp_whitelist'], 'tcp_whitelist')

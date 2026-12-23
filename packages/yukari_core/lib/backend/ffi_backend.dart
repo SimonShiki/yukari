@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:signals/signals.dart';
 
+import '../bindings/easytier_ffi_exception.dart';
 import '../bindings/easytier_ffi_native.dart' as native;
 import '../models/models.dart';
 import '../utils/easytier_config_serializer.dart';
@@ -57,6 +58,25 @@ class FfiBackend extends NetworkBackend {
   /// Overridable, so backends can be exercised without the EasyTier library.
   Future<void> patchInstanceConfig(String id, Map<String, Object?> patch) =>
       Isolate.run(() => native.patchNetworkConfig(id, patch));
+
+  @override
+  Future<AclStats?> getAclStats(String id) async {
+    if (_disposed) return null;
+    try {
+      final raw = await fetchInstanceAclStats(id);
+      return raw == null ? null : AclStats.fromJson(raw);
+    } on EasyTierFfiException catch (error) {
+      if (error.message.contains('No instance matches the selector')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Queries raw ACL statistics for running instance [id] in a helper isolate.
+  /// Overridable, so backends can be exercised without the EasyTier library.
+  Future<Map<String, Object?>?> fetchInstanceAclStats(String id) =>
+      Isolate.run(() => native.getAclStats(id));
 
   @override
   Future<void> stop(List<String> ids) => deleteInstances(ids);

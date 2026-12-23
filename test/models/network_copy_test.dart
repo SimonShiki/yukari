@@ -2,10 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari_core/models/models.dart';
 
 void main() {
-  for (final field in ['acl', 'additionalFlags', 'additionalConfiguration']) {
+  for (final field in ['additionalFlags', 'additionalConfiguration']) {
     test('copy isolates edits to $field in both directions', () {
       final original = Network()
-        ..acl = _configuration()
         ..additionalFlags = _configuration()
         ..additionalConfiguration = _configuration();
       final copy = original.copy();
@@ -28,6 +27,47 @@ void main() {
       expect(_nestedMap(copiedMap)['groups'], ['admin', 'copy']);
     });
   }
+
+  test('copy isolates edits to typed acl in both directions', () {
+    final original = Network()
+      ..acl = AclConfig(
+        group: AclGroupInfo(
+          declares: [AclGroupIdentity(groupName: 'admin', groupSecret: 'orig')],
+          members: ['admin'],
+        ),
+        chains: [
+          AclChain(
+            name: 'in',
+            chainType: AclChainType.inbound,
+            defaultAction: AclAction.drop,
+            rules: [
+              AclRule(
+                name: 'r1',
+                action: AclAction.allow,
+                protocol: AclProtocol.tcp,
+                ports: ['443'],
+                sourceGroups: ['admin'],
+              ),
+            ],
+          ),
+        ],
+      );
+    final copy = original.copy();
+    expect(copy.toJson(), original.toJson());
+
+    copy.acl!.group!.declares.single.groupSecret = 'copy';
+    copy.acl!.group!.members.add('copy');
+    copy.acl!.chains.single.rules.single.ports.add('80');
+    copy.acl!.chains.single.rules.single.sourceGroups.add('copy');
+
+    expect(original.acl!.group!.declares.single.groupSecret, 'orig');
+    expect(original.acl!.group!.members, ['admin']);
+    expect(original.acl!.chains.single.rules.single.ports, ['443']);
+    expect(original.acl!.chains.single.rules.single.sourceGroups, ['admin']);
+
+    original.acl!.chains.single.rules.single.action = AclAction.drop;
+    expect(copy.acl!.chains.single.rules.single.action, AclAction.allow);
+  });
 
   test('copy preserves optional and immutable values', () {
     final timestamp = DateTime.utc(2026, 1, 2);

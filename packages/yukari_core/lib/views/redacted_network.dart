@@ -8,6 +8,7 @@ import '../utils/redact_uri.dart';
 /// - `vpnPortal.wireguardPrivateKey` -> `hasPrivateKey: bool`
 /// - `secureMode.localPrivateKey` -> `hasPrivateKey: bool` (keeps `enabled`, `localPublicKey`)
 /// - `managedCredentials[*].secret` -> removed (keeps remaining metadata)
+/// - `acl.acl_v1.group.declares[*].group_secret` -> removed (keeps remaining ACL data)
 /// - `socks5Proxy`, `nodes[*].url`, `listeners`, `mappedListeners` -> `userInfo` masked
 Map<String, Object?> redactNetworkJson(Network network) {
   final json = network.toJson();
@@ -61,6 +62,10 @@ Map<String, Object?> redactNetworkJson(Network network) {
           secure.localPrivateKey != null && secure.localPrivateKey!.isNotEmpty,
       'localPublicKey': secure.localPublicKey,
     };
+  }
+
+  if (network.acl case final acl?) {
+    json['acl'] = acl.toJson(includeSecrets: false);
   }
 
   json['managedCredentials'] = [

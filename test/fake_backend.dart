@@ -20,6 +20,7 @@ class FakeBackend extends NetworkBackend {
         })
       >[];
   final stopped = <String>[];
+  final aclStats = <String, AclStats>{};
   Object? startError;
   Object? patchError;
   Object? recoverError;
@@ -61,6 +62,9 @@ class FakeBackend extends NetworkBackend {
     stopped.addAll(ids);
     started.removeWhere((id, _) => ids.contains(id));
   }
+
+  @override
+  Future<AclStats?> getAclStats(String id) async => aclStats[id];
 
   @override
   Future<void> recoverSystemDns() async {

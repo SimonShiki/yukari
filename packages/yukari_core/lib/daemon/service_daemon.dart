@@ -130,6 +130,7 @@ final class ServiceDaemon {
     'start': (params) => _start(params['id'].asString),
     'patch': (params) => _patch(params['id'].asString),
     'stop': (params) => _stop(_ids(params)),
+    'getAclStats': (params) => _getAclStats(params['id'].asString),
     'reloadAppProxy': (_) => _reloadAppProxy(),
   };
 
@@ -149,6 +150,9 @@ final class ServiceDaemon {
       log('Could not apply app proxy routing: $error');
     }
   }
+
+  Future<Map<String, Object?>?> _getAclStats(String id) async =>
+      (await backend.getAclStats(id))?.toJson();
 
   Future<void> _reloadAppProxy() async {
     final config = await appProxyStore.load();

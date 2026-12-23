@@ -608,6 +608,64 @@ void main() {
       throwsA(isA<RpcException>()),
     );
   });
+
+  test('forwards getAclStats over IPC, tolerates missing and legacy daemon, and rejects bad payloads', () async {
+    await serve();
+    expect(await client.getAclStats('n1'), isNull);
+
+    runtime.aclStats['n1'] = AclStats(
+      global: const {'CacheMaxSize': 1024, 'CacheSize': 2},
+      rules: [
+        AclRuleStat(
+          rule: AclRule(
+            name: 'allow_ssh',
+            action: AclAction.allow,
+            protocol: AclProtocol.tcp,
+            ports: ['22'],
+          ),
+          packetCount: 15,
+          byteCount: 2048,
+        ),
+      ],
+      connTrack: const [
+        AclConnTrackEntry(
+          srcAddr: '10.0.0.1:50000',
+          dstAddr: '10.0.0.2:22',
+          protocol: AclProtocol.tcp,
+          state: 'Established',
+          packetCount: 15,
+          byteCount: 2048,
+        ),
+      ],
+    );
+    final stats = await client.getAclStats('n1');
+    expect(stats, isNotNull);
+    expect(stats!.global['CacheMaxSize'], 1024);
+    expect(stats.rules.single.rule.name, 'allow_ssh');
+    expect(stats.rules.single.packetCount, 15);
+    expect(stats.connTrack.single.state, 'Established');
+
+    Future<ServiceBackend> connectCustom(Object? Function() handler) async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = IpcServer(
+        socket,
+        methods: {'getAclStats': (_) => handler()},
+      );
+      addTearDown(server.close);
+      final endpoint = IpcEndpoint(socket.address, socket.port);
+      final custom = ServiceBackend(() async => endpoint);
+      addTearDown(custom.dispose);
+      return custom;
+    }
+
+    final legacy = await connectCustom(
+      () => throw RpcException.methodNotFound('getAclStats'),
+    );
+    expect(await legacy.getAclStats('n1'), isNull);
+
+    final malformed = await connectCustom(() => 'not-an-object');
+    await expectLater(malformed.getAclStats('n1'), throwsFormatException);
+  });
 }
 
 /// A network with Magic DNS on.

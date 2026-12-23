@@ -50,7 +50,9 @@ Network _$NetworkFromJson(Map<String, dynamic> json) => Network(
   secureMode: json['secureMode'] == null
       ? null
       : SecureMode.fromJson(json['secureMode'] as Map<String, dynamic>),
-  acl: json['acl'] as Map<String, dynamic>?,
+  acl: json['acl'] == null
+      ? null
+      : AclConfig.fromJson(json['acl'] as Map<String, dynamic>),
   tcpWhitelist: (json['tcpWhitelist'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
@@ -110,7 +112,7 @@ Map<String, dynamic> _$NetworkToJson(Network instance) => <String, dynamic>{
   'socks5Proxy': instance.socks5Proxy?.toString(),
   'portForwards': instance.portForwards.map((e) => e.toJson()).toList(),
   'secureMode': instance.secureMode?.toJson(),
-  'acl': instance.acl,
+  'acl': instance.acl?.toJson(),
   'tcpWhitelist': instance.tcpWhitelist,
   'udpWhitelist': instance.udpWhitelist,
   'stunServers': instance.stunServers,

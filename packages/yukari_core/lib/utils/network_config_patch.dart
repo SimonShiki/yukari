@@ -1,3 +1,4 @@
+import '../diagnostics/acl_validator.dart';
 import '../diagnostics/validation_rules.dart';
 import '../models/models.dart';
 import 'deep_equals.dart';
@@ -70,7 +71,7 @@ NetworkConfigPatchPlan planNetworkConfigPatch(Network previous, Network next) {
   if (!_planPortForwards(previous, next, projected, patch)) {
     return const NetworkConfigPatchPlan.restartRequired();
   }
-  if (!_planWhitelists(previous, next, projected, patch)) {
+  if (!_planAcl(previous, next, projected, patch)) {
     return const NetworkConfigPatchPlan.restartRequired();
   }
 
@@ -113,7 +114,7 @@ NetworkConfigPatchPlan planNetworkConfigPatch(Network previous, Network next) {
   }
 
   // Fail-closed gate: ipv4, ipv6, dhcp*, listeners, networkName, networkSecret,
-  // acl, socks5Proxy, secureMode, stunServers*, credentialFile, netNamespace,
+  // socks5Proxy, secureMode, stunServers*, credentialFile, netNamespace,
   // other flags, additional*, and any future field force a restart.
   if (!projected.sameConfigAs(next)) {
     return const NetworkConfigPatchPlan.restartRequired();
@@ -314,13 +315,23 @@ bool _planPortForwards(
   return true;
 }
 
-bool _planWhitelists(
+bool _planAcl(
   Network previous,
   Network next,
   Network projected,
   Map<String, Object?> patch,
 ) {
   final aclPatch = <String, Object?>{};
+  if (!deepEquals(previous.acl?.toJson(), next.acl?.toJson())) {
+    if (next.acl case final nextAcl?) {
+      if (validateAclConfig(nextAcl).isNotEmpty) return false;
+      aclPatch['acl'] = encodeAclConfig(nextAcl);
+      projected.acl = nextAcl.copy();
+    } else {
+      aclPatch['acl'] = const <String, Object?>{};
+      projected.acl = null;
+    }
+  }
   if (!deepEquals(previous.tcpWhitelist, next.tcpWhitelist)) {
     for (final port in [...previous.tcpWhitelist, ...next.tcpWhitelist]) {
       if (!isValidPortRange(port)) return false;

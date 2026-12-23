@@ -30,6 +30,16 @@ bool isValidListenerPort(int? port) =>
 
 bool isValidIp(String value) => InternetAddress.tryParse(value) != null;
 
+/// Whether [value] is a non-empty IPv4/IPv6 address or CIDR literal without surrounding whitespace.
+bool isValidIpOrCidr(String value) {
+  if (value.isEmpty || value != value.trim()) return false;
+  if (value.contains('/')) {
+    return isValidCidr(value, InternetAddressType.IPv4) ||
+        isValidCidr(value, InternetAddressType.IPv6);
+  }
+  return isValidIp(value);
+}
+
 bool isValidHostname(String value) => value.trim().length <= 32;
 
 bool isValidIntRange(String value, int min, int max) {

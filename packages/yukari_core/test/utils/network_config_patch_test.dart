@@ -328,7 +328,83 @@ void main() {
       );
     });
 
-    test('fails closed to restartRequired for ipv4, ipv6, dhcp, listeners, acl, flags, and extensions', () {
+    test('hot-patches adding, updating, clearing ACL, and merging with whitelists', () {
+      final acl = AclConfig(
+        group: AclGroupInfo(
+          declares: [AclGroupIdentity(groupName: 'ops', groupSecret: 's1')],
+          members: ['ops'],
+        ),
+        chains: [
+          AclChain(
+            name: 'in1',
+            chainType: AclChainType.inbound,
+            defaultAction: AclAction.drop,
+            rules: [
+              AclRule(
+                name: 'allow_ssh',
+                priority: 100,
+                protocol: AclProtocol.tcp,
+                ports: ['22'],
+                action: AclAction.allow,
+                stateful: true,
+              ),
+            ],
+          ),
+        ],
+      );
+      final prev = Network()..tcpWhitelist = ['80'];
+      final withAclAndWhitelist = prev.copy()
+        ..acl = acl
+        ..tcpWhitelist = ['80', '443']
+        ..udpWhitelist = ['53'];
+      final merged = planNetworkConfigPatch(prev, withAclAndWhitelist);
+      expect(merged.kind, NetworkApplyKind.hotPatch);
+      expect(merged.patch!['acl'], {
+        'acl': acl.toJson(),
+        'tcp_whitelist': [
+          {'action': 'ADD', 'value': '443'},
+        ],
+        'udp_whitelist': [
+          {'action': 'ADD', 'value': '53'},
+        ],
+      });
+
+      final updatedAcl = acl.copy()
+        ..chains.single.rules.single.ports = ['2222'];
+      final updated = withAclAndWhitelist.copy()..acl = updatedAcl;
+      final updatePlan = planNetworkConfigPatch(withAclAndWhitelist, updated);
+      expect(updatePlan.kind, NetworkApplyKind.hotPatch);
+      expect(updatePlan.patch!['acl'], {'acl': updatedAcl.toJson()});
+
+      final cleared = updated.copy()..acl = null;
+      final clearPlan = planNetworkConfigPatch(updated, cleared);
+      expect(clearPlan.kind, NetworkApplyKind.hotPatch);
+      expect(clearPlan.patch!['acl'], {'acl': <String, Object?>{}});
+
+      final invalidAcl = prev.copy()
+        ..acl = AclConfig(
+          chains: [
+            AclChain(
+              name: '',
+              chainType: AclChainType.inbound,
+            ),
+          ],
+        );
+      expect(
+        planNetworkConfigPatch(prev, invalidAcl).kind,
+        NetworkApplyKind.restartRequired,
+      );
+
+      final mixedRestart = prev.copy()
+        ..acl = acl
+        ..flags.mtu = 1400;
+      expect(
+        planNetworkConfigPatch(prev, mixedRestart).kind,
+        NetworkApplyKind.restartRequired,
+      );
+    });
+
+    test('fails closed to restartRequired for ipv4, ipv6, dhcp, listeners, flags, and extensions', () {
       final base = Network()
         ..dhcp = false
         ..ipv4 = '10.144.0.1/24'
@@ -345,7 +421,6 @@ void main() {
         'listeners': (n) => n.listeners = ['tcp://0.0.0.0:11010'],
         'socks5Proxy': (n) => n.socks5Proxy = Uri.parse('socks5://127.0.0.1:1080'),
         'secureMode': (n) => n.secureMode = SecureMode(enabled: true),
-        'acl': (n) => n.acl = {'acl_v1': <String, Object?>{}},
         'stunServers': (n) => n.stunServers = ['stun.example.com'],
         'credentialFile': (n) => n.credentialFile = '/tmp/creds',
         'netNamespace': (n) => n.netNamespace = 'ns1',

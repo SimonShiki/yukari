@@ -7,6 +7,7 @@ import '../utils/dns_name.dart';
 import '../utils/easytier_config_serializer.dart';
 import '../utils/line_formats.dart';
 import '../utils/redact_uri.dart';
+import 'acl_validator.dart';
 import 'validation_rules.dart';
 
 /// A structured configuration validation issue.
@@ -149,6 +150,9 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     if (!isValidPortForward(text)) {
       add('portForwards', 'Invalid port forward: $text');
     }
+  }
+  if (network.acl case final acl?) {
+    issues.addAll(validateAclConfig(acl));
   }
   for (final port in [...network.tcpWhitelist, ...network.udpWhitelist]) {
     if (!isValidPortRange(port)) {
