@@ -43,6 +43,28 @@ List<Widget> pagesAt(int index, Widget page) => [
     if (slot == index) page else const SizedBox.shrink(),
 ];
 
+/// A stateful page that hands its [AppSnackBarState.showSnackBar] tear-off to
+/// its host, mirroring controllers created in [State] initializers.
+class _StatefulSnackBarPage extends StatefulWidget {
+  const _StatefulSnackBarPage({required this.onReady});
+
+  final void Function(void Function(String) showMessage, State state) onReady;
+
+  @override
+  State<_StatefulSnackBarPage> createState() => _StatefulSnackBarPageState();
+}
+
+class _StatefulSnackBarPageState extends State<_StatefulSnackBarPage> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onReady(showSnackBar, this);
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('Stateful page');
+}
+
 void main() {
   Future<void> pump(
     WidgetTester tester, {
@@ -120,6 +142,60 @@ void main() {
 
         expect(
           find.text('Delayed result'),
+          removePage ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.byType(SnackBar),
+          removePage ? findsNothing : findsOneWidget,
+        );
+        expect(messenger.currentState!.mounted, isTrue);
+      },
+    );
+  }
+
+  for (final removePage in [false, true]) {
+    testWidgets(
+      'State.showSnackBar callback ${removePage ? 'ignores an unmounted state without throwing' : 'appears on a mounted state'}',
+      (tester) async {
+        final result = Completer<String>();
+        late void Function(String) showMessage;
+        late State pageState;
+        final messenger = GlobalKey<ScaffoldMessengerState>();
+        final visible = ValueNotifier(true);
+        addTearDown(visible.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            scaffoldMessengerKey: messenger,
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: visible,
+                builder: (_, showPage, _) => showPage
+                    ? _StatefulSnackBarPage(
+                        onReady: (callback, state) {
+                          showMessage = callback;
+                          pageState = state;
+                        },
+                      )
+                    : const Text('Replacement page'),
+              ),
+            ),
+          ),
+        );
+        final pending = result.future.then(showMessage);
+
+        if (removePage) {
+          visible.value = false;
+          await tester.pump();
+        }
+        expect(pageState.mounted, !removePage);
+
+        result.complete('Delayed state message');
+        await pending;
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Delayed state message'),
           removePage ? findsNothing : findsOneWidget,
         );
         expect(

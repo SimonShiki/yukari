@@ -24,7 +24,7 @@ class _NetworkCreatorPageState extends State<NetworkCreatorPage> {
       widget.controller ??
       NetworkCreatorController(
         navigate: (route) => context.go(route),
-        showMessage: (message) => showAppSnackBar(context, message),
+        showMessage: showSnackBar,
       );
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();

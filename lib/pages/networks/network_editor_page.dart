@@ -48,7 +48,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       widget.controller ??
       NetworkEditorController(
         id: widget.id,
-        showMessage: (message) => showAppSnackBar(context, message),
+        showMessage: showSnackBar,
         showTunPermissionWarning: (network) => showTunPermissionWarningDialog(
           context,
           network,

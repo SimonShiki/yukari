@@ -53,9 +53,7 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         id: widget.id,
         initialTab: widget.initialTab ?? InstanceTab.peers,
         tab: widget.tab,
-        showMessage: (message) {
-          if (mounted) showAppSnackBar(context, message);
-        },
+        showMessage: showSnackBar,
       );
   late final TabController _tabs = TabController(
     length: 2,

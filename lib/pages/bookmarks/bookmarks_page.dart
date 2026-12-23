@@ -37,11 +37,7 @@ class BookmarksPage extends StatefulWidget {
 
 class _BookmarksPageState extends State<BookmarksPage> {
   late final BookmarksController _controller =
-      widget.controller ?? BookmarksController(showMessage: _showMessage);
-
-  void _showMessage(String message) {
-    if (mounted) showAppSnackBar(context, message);
-  }
+      widget.controller ?? BookmarksController(showMessage: showSnackBar);
 
   @override
   void dispose() {

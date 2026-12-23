@@ -116,6 +116,7 @@ class _QrShareSendPageState extends State<QrShareSendPage>
   Future<void> _exportGif() async {
     final controller = _controller;
     if (controller == null || controller.exporting.value) return;
+    final l10n = context.l10n;
     try {
       final bytes = await controller.exportGif();
       if (bytes == null || !mounted) return;
@@ -125,13 +126,9 @@ class _QrShareSendPageState extends State<QrShareSendPage>
         mimeType: 'image/gif',
       );
       // A dismissed save dialog says nothing: the user chose not to save it.
-      if (written && mounted) {
-        showAppSnackBar(context, context.l10n.shareQrGifSaved);
-      }
+      if (written) showSnackBar(l10n.shareQrGifSaved);
     } catch (error) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.shareQrGifFailed('$error'));
-      }
+      showSnackBar(l10n.shareQrGifFailed('$error'));
     }
   }
 

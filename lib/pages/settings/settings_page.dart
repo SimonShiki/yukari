@@ -33,7 +33,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final EffectCleanup _focusServiceEffect;
 
   BackendSettingsController _createController() => BackendSettingsController(
-    showMessage: (message) => showAppSnackBar(context, message),
+    showMessage: showSnackBar,
     confirmStopNetworks: (kind, count) =>
         confirmSwitchBackend(context, kind, count),
   );

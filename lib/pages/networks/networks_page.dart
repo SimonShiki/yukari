@@ -38,7 +38,7 @@ class _NetworksPageState extends State<NetworksPage>
       NetworkPageController(
         navigate: _navigate,
         pushRoute: (route) => context.push(route),
-        showMessage: (message) => showAppSnackBar(context, message),
+        showMessage: showSnackBar,
         confirmDelete: (networks) => confirmDeleteNetworks(context, networks),
         showTunPermissionWarning: (network) => showTunPermissionWarningDialog(
           context,
