@@ -10,6 +10,7 @@ void main() {
   late Directory directory;
   late HttpServer server;
   late Map<String, List<int>> served;
+  late Map<String, int> requests;
   late String publicKey;
   late SimpleKeyPair keys;
   final module = utf8.encode('module zip');
@@ -28,10 +29,13 @@ void main() {
     keys = await Ed25519().newKeyPair();
     publicKey = base64.encode((await keys.extractPublicKey()).bytes);
     served = {'m.zip': module, 'm.zip.sig': await sign(module)};
+    requests = {};
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((request) async {
-      final body = served[request.uri.pathSegments.last];
+      final name = request.uri.pathSegments.last;
+      requests[name] = (requests[name] ?? 0) + 1;
+      final body = served[name];
       request.response.statusCode = body == null ? 404 : 200;
       if (body != null) request.response.add(body);
       await request.response.close();
@@ -91,5 +95,42 @@ void main() {
       throwsA(isA<ModuleVerificationException>()),
     );
     expect(zip().existsSync(), isFalse);
+  });
+
+  test('reuses a cached module matching the fetched signature', () async {
+    await zip().writeAsBytes(module);
+
+    await download();
+
+    expect(await zip().readAsBytes(), module);
+    expect(requests['m.zip.sig'], 1);
+    expect(requests['m.zip'], isNull);
+  });
+
+  test('replaces a cached module that does not match the signature', () async {
+    await zip().writeAsBytes(utf8.encode('stale zip'));
+
+    await download();
+
+    expect(await zip().readAsBytes(), module);
+    expect(requests['m.zip.sig'], 1);
+    expect(requests['m.zip'], 1);
+  });
+
+  test('removes a stale cached module when re-download fails', () async {
+    await zip().writeAsBytes(utf8.encode('stale zip'));
+    served.remove('m.zip');
+
+    await expectLater(download(), throwsA(isA<HttpException>()));
+    expect(zip().existsSync(), isFalse);
+  });
+
+  test('keeps a cached module when fetching the signature fails', () async {
+    await zip().writeAsBytes(module);
+    served.remove('m.zip.sig');
+
+    await expectLater(download(), throwsA(isA<HttpException>()));
+    expect(await zip().readAsBytes(), module);
+    expect(requests['m.zip'], isNull);
   });
 }

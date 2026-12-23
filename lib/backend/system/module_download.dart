@@ -19,12 +19,14 @@ final class ModuleVerificationException implements Exception {
   String toString() => message;
 }
 
-/// Downloads [module] into [file] and checks it against [signature], the
-/// Ed25519 signature of its SHA-256 digest by [publicKey], reporting progress
+/// Ensures [file] holds [module] verified against [signature], the Ed25519
+/// signature of its SHA-256 digest by [publicKey], reporting download progress
 /// to [onProgress].
 ///
-/// Root installs the module, so nothing is left in [file] unless it checks
-/// out; see [ModuleVerificationException].
+/// Reuses an existing [file] when it still matches the fetched [signature], so
+/// retrying a failed install avoids re-downloading the module. A failed
+/// signature fetch leaves any existing [file] untouched; a failed verification
+/// or download removes it; see [ModuleVerificationException].
 Future<void> downloadSignedModule(
   Uri module,
   Uri signature,
@@ -45,19 +47,23 @@ Future<void> downloadSignedModule(
     );
     // A signature is 64 bytes; anything longer is not one.
     final signed = await _get(client, signature, limit: 64);
-    final digest = await _download(client, module, file, onProgress);
-    final valid = await Ed25519().verify(
-      digest,
-      signature: Signature(signed, publicKey: key),
-    );
-    if (!valid) {
-      throw const ModuleVerificationException(
-        'The downloaded service module is not signed by Yukari',
-      );
+    final sig = Signature(signed, publicKey: key);
+    final verifier = Ed25519();
+    if (await file.exists()) {
+      if (await verifier.verify(await _hashFile(file), signature: sig)) return;
+      await file.delete();
     }
-  } catch (_) {
-    if (await file.exists()) await file.delete();
-    rethrow;
+    try {
+      final digest = await _download(client, module, file, onProgress);
+      if (!await verifier.verify(digest, signature: sig)) {
+        throw const ModuleVerificationException(
+          'The downloaded service module is not signed by Yukari',
+        );
+      }
+    } catch (_) {
+      if (await file.exists()) await file.delete();
+      rethrow;
+    }
   } finally {
     client.close(force: true);
   }
@@ -74,6 +80,16 @@ Future<Uint8List> _get(HttpClient client, Uri uri, {required int limit}) async {
     }
   }
   return bytes.takeBytes();
+}
+
+/// Returns the SHA-256 digest of [file].
+Future<List<int>> _hashFile(File file) async {
+  final hash = const DartSha256().newHashSink();
+  await for (final chunk in file.openRead()) {
+    hash.add(chunk);
+  }
+  hash.close();
+  return hash.hashSync().bytes;
 }
 
 /// Streams [uri] into [file] and answers its SHA-256 digest.

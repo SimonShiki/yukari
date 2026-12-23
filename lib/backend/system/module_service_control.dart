@@ -79,8 +79,14 @@ module() {
       onProgress: onProgress,
     );
     onProgress?.call(null);
-    await _su('''
-zip=${_quote(zip.path)}
+    await _su(installScript(zip.path));
+  }
+
+  /// Builds the root script that installs [zipPath], deletes it only once the
+  /// installer succeeds, and restarts the module.
+  static String installScript(String zipPath) =>
+      '''
+zip=${_quote(zipPath)}
 if [ -x /data/adb/ksud ]; then
   /data/adb/ksud module install "\$zip"
 elif command -v magisk >/dev/null; then
@@ -90,12 +96,11 @@ else
   false
 fi
 status=\$?
-rm -f "\$zip"
 [ \$status = 0 ] || exit \$status
+rm -f "\$zip"
 module stop
 module start
-''');
-  }
+''';
 
   /// Stops the service and has the module removed on the next reboot.
   @override
