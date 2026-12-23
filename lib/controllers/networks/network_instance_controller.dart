@@ -15,6 +15,7 @@ import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
+import '../../utils/acl_groups.dart';
 import '../../utils/crypto_utils.dart';
 import '../signal_scope.dart';
 
@@ -128,6 +129,9 @@ class NetworkInstanceController with SignalScope {
       own(const {});
   late final Signal<DateTime> _clockNow = own(_clock());
   late final Signal<bool> _updatingCredentials = own(false);
+
+  /// Declared ACL group names on this network, for credential edit suggestions.
+  List<String> get declaredAclGroups => declaredAclGroupsOf(network.peek()?.acl);
 
   /// Whether a credential mutation is currently persisting or hot-patching.
   ReadonlySignal<bool> get updatingCredentials => _updatingCredentials;

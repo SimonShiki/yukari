@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:signals/signals.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,12 +18,15 @@ import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as stored;
+import '../../utils/acl_groups.dart';
 import '../../utils/crypto_utils.dart';
 import 'package:yukari_core/diagnostics/listener_conflicts.dart';
 import 'package:yukari_core/utils/line_formats.dart';
 import 'package:yukari_core/utils/network_config_patch.dart';
 
 import 'network_tun_access.dart';
+
+part 'editor_acl.dart';
 
 part 'editor_apply.dart';
 
@@ -194,6 +198,16 @@ class NetworkEditorController {
     working.value?.dns?.zones ?? const [],
   );
 
+  /// Declared ACL group names, shared as suggestions with linked editors.
+  late final Signal<List<String>> aclDeclaredGroups = signal(
+    declaredAclGroupsOf(working.value?.acl),
+  );
+
+  /// VPN portal WireGuard clients.
+  late final Signal<List<VpnPortalClient>> vpnPortalClients = signal(
+    List.unmodifiable(working.value?.vpnPortal?.clients ?? const []),
+  );
+
   final _fields = <_FieldSignal<Object?>>[];
   final _selects = <String, ReadonlySignal<Object?>>{};
   final _bookmarkFields = <Uri, _NodeFlag>{};
@@ -313,6 +327,8 @@ class NetworkEditorController {
       listeners,
       mappedListeners,
       dnsZones,
+      aclDeclaredGroups,
+      vpnPortalClients,
     ]) {
       signal.dispose();
     }

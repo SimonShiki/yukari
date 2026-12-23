@@ -2102,5 +2102,235 @@
   },
   "sharePreviewGuestCredential": "Guest credential",
   "shareSendIncludePublicKeyForcedHint": "Required in guest mode so visitors can verify this device.",
-  "credentialShowQr": "Show guest QR"
+  "credentialShowQr": "Show guest QR",
+  "validationIpOrCidr": "Invalid IP address or CIDR: {value}",
+  "@validationIpOrCidr": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedAcl": "Advanced access control (ACL)",
+  "advancedAclUnconfigured": "Not configured",
+  "advancedAclSummary": "{chains} chains · {rules} rules · {groups} groups",
+  "@advancedAclSummary": {
+    "placeholders": {
+      "chains": {
+        "type": "int"
+      },
+      "rules": {
+        "type": "int"
+      },
+      "groups": {
+        "type": "int"
+      }
+    }
+  },
+  "aclEditorTitle": "Access control (ACL)",
+  "aclEditorTitleNamed": "ACL · {name}",
+  "@aclEditorTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclTabChains": "Chains",
+  "aclTabGroups": "Groups",
+  "aclMenuFromTemplate": "Create from template",
+  "aclMenuImport": "Import TOML / JSON",
+  "aclMenuExportToml": "Export as TOML",
+  "aclMenuExportJson": "Export as JSON",
+  "aclMenuClear": "Clear ACL",
+  "aclClearTitle": "Clear ACL?",
+  "aclClearDescription": "Remove all ACL chains, rules, and group settings from this network?",
+  "aclClearConfirm": "Clear",
+  "aclAddChain": "Add chain",
+  "aclEditChain": "Edit chain",
+  "aclDeleteChain": "Delete chain",
+  "aclDeleteChainTitle": "Delete chain “{name}”?",
+  "@aclDeleteChainTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclDeleteChainDescription": "All rules inside this chain will also be removed.",
+  "aclChainName": "Chain name",
+  "aclChainNameEmpty": "Chain name cannot be empty",
+  "aclChainDirection": "Direction",
+  "aclChainDefaultAction": "Default policy",
+  "aclChainDescription": "Description (optional)",
+  "aclChainEnabled": "Enabled",
+  "aclChainEnabledSubtitle": "Evaluate this chain for matching traffic",
+  "aclChainNoRules": "No rules in this chain yet",
+  "aclDirectionInbound": "Inbound",
+  "aclDirectionOutbound": "Outbound",
+  "aclDirectionForward": "Forward",
+  "aclActionAllow": "Allow",
+  "aclActionDrop": "Drop",
+  "aclActionNoop": "No-op",
+  "aclDefaultAllow": "Default allow",
+  "aclDefaultDrop": "Default drop",
+  "aclDefaultNoop": "Default no-op",
+  "aclProtocolAny": "Any",
+  "aclProtocolUnspecified": "Unspecified",
+  "aclAddRule": "Add rule",
+  "aclEditRule": "Edit rule",
+  "aclDuplicateRule": "Duplicate",
+  "aclDeleteRule": "Delete",
+  "aclRuleAction": "Action",
+  "aclRuleProtocol": "Protocol",
+  "aclRuleSource": "Source",
+  "aclRuleDestination": "Destination",
+  "aclRuleSourceGroups": "Source groups",
+  "aclRuleDestinationGroups": "Destination groups",
+  "aclRuleSourceIps": "Source IPs / CIDRs",
+  "aclRuleDestinationIps": "Destination IPs / CIDRs",
+  "aclRuleIpsHelper": "IPv4/IPv6 addresses or CIDRs, one per line",
+  "aclRuleDestinationPorts": "Destination ports",
+  "aclRulePortsHelper": "Ports or ranges such as 80, 443, 8000-8100",
+  "aclRuleStateful": "Stateful tracking",
+  "aclRuleStatefulSubtitle": "Automatically allow return traffic for matched connections",
+  "aclRuleMoreOptions": "More options",
+  "aclRuleName": "Rule name (optional)",
+  "aclRuleDescription": "Description (optional)",
+  "aclRulePriority": "Priority",
+  "aclRulePriorityHelper": "Higher values evaluate first (0–65535)",
+  "aclRuleSourcePorts": "Source ports",
+  "aclRuleRateLimit": "Rate limit (PPS)",
+  "aclRuleRateLimitHelper": "Maximum packets per second (0 for unlimited)",
+  "aclRuleBurstLimit": "Burst limit (packets)",
+  "aclRuleBurstLimitHelper": "Packet burst allowance; must be at least 1 when rate limit is enabled",
+  "aclRuleBurstRequired": "Burst limit must be at least 1 when rate limit > 0",
+  "aclSummaryAny": "Any",
+  "aclSummaryAllTraffic": "All traffic",
+  "aclSummaryGroupPrefix": "group:{groups}",
+  "@aclSummaryGroupPrefix": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummarySource": "From {source}",
+  "@aclSummarySource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummaryDestination": "To {destination}",
+  "@aclSummaryDestination": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummaryStateful": "Stateful",
+  "aclSummaryRateLimit": "{pps} PPS",
+  "@aclSummaryRateLimit": {
+    "placeholders": {
+      "pps": {
+        "type": "int"
+      }
+    }
+  },
+  "aclSummaryRateLimitBurst": "{pps} PPS (burst {burst})",
+  "@aclSummaryRateLimitBurst": {
+    "placeholders": {
+      "pps": {
+        "type": "int"
+      },
+      "burst": {
+        "type": "int"
+      }
+    }
+  },
+  "aclSummaryPriority": "Priority {priority}",
+  "@aclSummaryPriority": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "aclChainsEmptyTitle": "No ACL chains configured",
+  "aclChainsEmptyMessage": "Start from a common scenario template or add a rule chain manually.",
+  "aclGroupsDeclaresTitle": "Declared groups",
+  "aclGroupsDeclaresDescription": "Groups and shared secrets recognized by this node",
+  "aclGroupsDeclaresEmpty": "No groups declared yet",
+  "aclAddGroup": "Add group",
+  "aclEditGroup": "Edit group",
+  "aclDeleteGroup": "Delete group",
+  "aclGroupName": "Group name",
+  "aclGroupNameEmpty": "Group name cannot be empty",
+  "aclGroupNameDuplicate": "Group “{name}” already exists",
+  "@aclGroupNameDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclGroupSecret": "Group secret",
+  "aclGroupSecretHelper": "Shared secret used to prove membership in this group",
+  "aclGroupSecretGenerate": "Generate secret",
+  "aclGroupSecretCopy": "Copy secret",
+  "aclGroupSecretCopied": "Group secret copied",
+  "aclGroupSecretSet": "Secret configured",
+  "aclGroupSecretUnset": "No secret",
+  "aclGroupsMembersTitle": "This device's groups",
+  "aclGroupsMembersDescription": "Select which groups this node belongs to",
+  "aclGroupsMembersEmpty": "This device does not belong to any group",
+  "aclGroupsMembersCustomHint": "Add custom group name",
+  "aclGroupsAddMember": "Add",
+  "aclTemplateDialogTitle": "Create ACL from template",
+  "aclTemplateReplaceTitle": "Replace existing ACL?",
+  "aclTemplateReplaceDescription": "Applying a template will replace the current ACL chains and groups.",
+  "aclTemplateReplaceConfirm": "Replace",
+  "aclTemplateApplied": "Applied ACL template",
+  "aclTemplatePortsTitle": "Allow specific ports only",
+  "aclTemplatePortsDescription": "Drop inbound traffic by default, allowing TCP 22, 80, 443 and ICMP",
+  "aclTemplateGuestTitle": "Guest group isolation",
+  "aclTemplateGuestDescription": "Restrict the guest group to TCP 80/443 and drop other guest traffic",
+  "aclTemplateProxyTitle": "Subnet proxy whitelist",
+  "aclTemplateProxyDescription": "Allow only proxy_allowed group members to forward traffic to 192.168.1.0/24",
+  "aclImportDialogTitle": "Import ACL (TOML / JSON)",
+  "aclImportHint": "Paste an EasyTier [acl] TOML block or JSON object",
+  "aclImportPickFile": "Choose file",
+  "aclImportAction": "Import",
+  "aclImportInvalid": "Invalid ACL configuration: {reason}",
+  "@aclImportInvalid": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aclImportSuccess": "ACL imported",
+  "aclExportSuccess": "ACL exported",
+  "aclExportFailed": "Export failed: {error}",
+  "@aclExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedVpnPortalClients": "WireGuard clients",
+  "advancedVpnPortalNoClients": "No clients configured",
+  "advancedVpnPortalAddClient": "Add client",
+  "advancedVpnPortalEditClient": "Edit client",
+  "advancedVpnPortalDeleteClient": "Delete client",
+  "advancedVpnPortalClientName": "Client name",
+  "advancedVpnPortalClientNameEmpty": "Client name cannot be empty",
+  "advancedVpnPortalClientVirtualIp": "Virtual IP / CIDR",
+  "advancedVpnPortalClientVirtualIpHelper": "Example: 10.14.14.2/24",
+  "advancedVpnPortalClientGroups": "Groups",
+  "advancedVpnPortalClientGroupsHelper": "ACL groups assigned to this WireGuard client"
 }

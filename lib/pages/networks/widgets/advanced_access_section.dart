@@ -1,21 +1,38 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/form_section/form_section.dart';
+import '../acl/acl_editor_page.dart';
 import 'editor_fields.dart';
 
-/// Access Control: private mode and the port whitelists.
+/// Access Control: private mode, port whitelists, and entry to the ACL editor.
 class AdvancedAccessSection extends StatelessWidget {
   const AdvancedAccessSection({super.key, required this.controller});
 
   final NetworkEditorController controller;
 
+  void _openAclEditor(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AclEditorPage(
+          networkName: controller.name.peek(),
+          initialAcl: controller.working.peek()?.acl,
+          onChanged: controller.setAcl,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
     final network = controller.working.value!;
+    final aclSummary = controller.aclSummary;
     return FormSection(
       title: l10n.advancedAccessControl,
       icon: Icons.shield,
@@ -46,6 +63,38 @@ class AdvancedAccessSection extends StatelessWidget {
           initialValue: network.udpWhitelist.join('\n'),
           validateLine: validatePortRange,
           onSaved: (lines) => controller.update((n) => n.udpWhitelist = lines),
+        ),
+        InkWell(
+          onTap: () => _openAclEditor(context),
+          child: M3EListItem(
+            leading: M3EContainer(
+              Shapes.c9SidedCookie,
+              width: 40,
+              height: 40,
+              color: colors.secondaryContainer,
+              child: Icon(
+                Icons.policy_outlined,
+                size: 20,
+                color: colors.onSecondaryContainer,
+              ),
+            ),
+            headline: Text(l10n.advancedAcl),
+            supportingText: SignalBuilder(
+              builder: (context) {
+                final summary = aclSummary.value;
+                return Text(
+                  summary == null
+                      ? l10n.advancedAclUnconfigured
+                      : l10n.advancedAclSummary(
+                          summary.chains,
+                          summary.rules,
+                          summary.groups,
+                        ),
+                );
+              },
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+          ),
         ),
       ],
     );

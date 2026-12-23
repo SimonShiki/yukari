@@ -9,6 +9,7 @@ import '../../../controllers/share/qr_share_send_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/credential_format.dart';
 import '../../../utils/validator.dart';
+import '../../../widgets/acl_group_picker/acl_group_picker.dart';
 import '../../../widgets/form_section/form_segments.dart';
 
 enum _GuestDurationPreset { h1, h24, d7, custom }
@@ -360,17 +361,15 @@ class _ShareGuestOptionsState extends State<ShareGuestOptions> {
               onChanged: _controller.setGuestAllowedProxyCidrsText,
               validator: (value) => validateLines(value ?? '', validateAnyCidr),
             ),
-            TextFormField(
-              controller: _groupsController,
-              maxLines: 2,
-              minLines: 1,
-              decoration: InputDecoration(
-                labelText: l10n.credentialGroups,
-                hintText: 'guest',
-                helperText: l10n.networkOnePerLine(l10n.credentialGroupsHelper),
-                border: const OutlineInputBorder(),
+            SignalBuilder(
+              builder: (context) => AclGroupPicker(
+                controller: _groupsController,
+                suggestedGroups: _controller.suggestedAclGroups.value,
+                label: l10n.credentialGroups,
+                helper: l10n.networkOnePerLine(l10n.credentialGroupsHelper),
+                maxLines: 2,
+                onChanged: _controller.setGuestGroupsText,
               ),
-              onChanged: _controller.setGuestGroupsText,
             ),
             SignalBuilder(
               builder: (context) {

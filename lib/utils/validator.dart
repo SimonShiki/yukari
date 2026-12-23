@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:yukari_core/diagnostics/acl_validator.dart';
 import 'package:yukari_core/diagnostics/validation_rules.dart' as core_rules;
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
@@ -172,6 +173,14 @@ String? validateOptionalIntRange(
 String? validateIp(String value) =>
     core_rules.isValidIp(value) ? null : l10n.value.validationIp(value);
 
+/// A non-empty IPv4/IPv6 address or CIDR literal.
+String? validateIpOrCidr(String value) {
+  final trimmed = value.trim();
+  return core_rules.isValidIpOrCidr(trimmed)
+      ? null
+      : l10n.value.validationIpOrCidr(value);
+}
+
 /// An IPv4 network such as `10.0.0.0/24`, without host bits.
 String? validateIpv4Network(String value) =>
     core_rules.ipv4NetworkPrefix(value) != null
@@ -286,5 +295,8 @@ String? validateNetwork(Network network) {
       (network.vpnPortal == null
           ? null
           : validateSocketAddress(network.vpnPortal!.wireguardListen)) ??
+      (network.acl == null
+          ? null
+          : validateAclConfig(network.acl!).firstOrNull?.message) ??
       validatePrivateKey(network.secureMode?.localPrivateKey ?? '');
 }

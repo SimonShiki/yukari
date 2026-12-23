@@ -22,6 +22,7 @@ import '../../signals/backend.dart' as backends;
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
+import '../../utils/acl_groups.dart';
 import '../../utils/crypto_utils.dart';
 
 import '../signal_scope.dart';
@@ -126,6 +127,12 @@ class QrShareSendController with SignalScope {
   late final Signal<bool> includeStun = own(false);
   late final Signal<List<HostCandidate>> hostCandidates = own(const []);
   late final Signal<bool> probingPublicHost = own(false);
+
+  late final Computed<List<String>> suggestedAclGroups = derive(
+    () => networkId == null
+        ? const <String>[]
+        : declaredAclGroupsOf(saved.networks.value[networkId!]?.acl),
+  );
 
   late final Computed<bool> selfPublicKeyAvailable = derive(
     () => extras.selfPublicKeyAvailable || secureModeEnabled.value,

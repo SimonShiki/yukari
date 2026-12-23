@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/network_components.dart';
-import 'package:yukari_core/utils/line_formats.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../../utils/acl_groups.dart';
 import '../../../../utils/validator.dart';
+import '../../../../widgets/acl_group_picker/acl_group_picker.dart';
 import '../../../../widgets/dialog/confirm_dialog.dart';
 import '../../../../widgets/form_section/form_segments.dart';
 
@@ -11,16 +12,24 @@ import '../../../../widgets/form_section/form_segments.dart';
 Future<ManagedCredential?> showCredentialEditDialog(
   BuildContext context, {
   required ManagedCredential credential,
+  List<String> suggestedGroups = const [],
 }) => showDialog<ManagedCredential>(
   context: context,
   useRootNavigator: false,
-  builder: (context) => _CredentialEditDialog(credential: credential),
+  builder: (context) => _CredentialEditDialog(
+    credential: credential,
+    suggestedGroups: suggestedGroups,
+  ),
 );
 
 class _CredentialEditDialog extends StatefulWidget {
-  const _CredentialEditDialog({required this.credential});
+  const _CredentialEditDialog({
+    required this.credential,
+    required this.suggestedGroups,
+  });
 
   final ManagedCredential credential;
+  final List<String> suggestedGroups;
 
   @override
   State<_CredentialEditDialog> createState() => _CredentialEditDialogState();
@@ -48,8 +57,8 @@ class _CredentialEditDialogState extends State<_CredentialEditDialog> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     Navigator.of(context).pop(
       widget.credential.copyWith(
-        groups: _dedupe(splitLines(_groups.text)),
-        allowedProxyCidrs: _dedupe(splitLines(_cidrs.text)),
+        groups: parseAclTokens(_groups.text),
+        allowedProxyCidrs: parseAclTokens(_cidrs.text),
         allowRelay: _allowRelay,
         reusable: _reusable,
       ),
@@ -73,17 +82,12 @@ class _CredentialEditDialogState extends State<_CredentialEditDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
               children: [
-                TextFormField(
+                AclGroupPicker(
                   controller: _groups,
-                  maxLines: 3,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    labelText: l10n.credentialGroups,
-                    hintText: 'guest',
-                    helperText: l10n.networkOnePerLine(
-                      l10n.credentialGroupsHelper,
-                    ),
-                    border: const OutlineInputBorder(),
+                  suggestedGroups: widget.suggestedGroups,
+                  label: l10n.credentialGroups,
+                  helper: l10n.networkOnePerLine(
+                    l10n.credentialGroupsHelper,
                   ),
                 ),
                 TextFormField(
@@ -133,12 +137,4 @@ class _CredentialEditDialogState extends State<_CredentialEditDialog> {
       ],
     );
   }
-}
-
-List<String> _dedupe(List<String> items) {
-  final seen = <String>{};
-  return [
-    for (final item in items)
-      if (seen.add(item)) item,
-  ];
 }

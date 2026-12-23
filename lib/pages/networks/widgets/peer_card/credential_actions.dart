@@ -48,6 +48,7 @@ Future<void> promptEditCredential(
   final updated = await showCredentialEditDialog(
     context,
     credential: credential,
+    suggestedGroups: controller.declaredAclGroups,
   );
   if (updated == null || !context.mounted) return;
   await controller.updateCredential(updated);
