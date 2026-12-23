@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukari_core/models/acl.dart';
 import 'package:yukari_core/models/bookmark.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
@@ -27,7 +28,30 @@ Network sentinelNetwork() => Network()
   ..routes = ['SENTINEL-route']
   ..socks5Proxy = Uri.parse('socks5://SENTINEL-proxy.example.com:1080')
   ..credentialFile = 'SENTINEL-credentials.json'
-  ..acl = {'SENTINEL-acl': 'allow'}
+  ..acl = AclConfig(
+    group: AclGroupInfo(
+      declares: [
+        AclGroupIdentity(
+          groupName: 'SENTINEL-group',
+          groupSecret: 'SENTINEL-group-secret',
+        ),
+      ],
+      members: ['SENTINEL-group'],
+    ),
+    chains: [
+      AclChain(
+        name: 'SENTINEL-chain',
+        chainType: AclChainType.inbound,
+        rules: [
+          AclRule(
+            name: 'SENTINEL-rule',
+            action: AclAction.allow,
+            protocol: AclProtocol.tcp,
+          ),
+        ],
+      ),
+    ],
+  )
   ..additionalConfiguration = {'SENTINEL-config': 1}
   ..createdAt = DateTime.utc(2020)
   ..flags = (NetworkFlags()..deviceName = 'SENTINEL-device')
@@ -738,6 +762,41 @@ void main() {
           .map((u) => u.toString()),
       ['tcp://home.example.com:11010', 'tcp://home.example.com:11011'],
     );
+  });
+
+  test('guest share strips networkSecret and forces self public key + secureMode', () {
+    final selfPub = base64.encode(List<int>.filled(32, 9));
+    final guestKey = base64.encode(List<int>.filled(32, 12));
+    final sender = Network()
+      ..networkName = 'alpha'
+      ..networkSecret = 'top-secret'
+      ..listeners = ['tcp://198.51.100.7:11010']
+      ..secureMode = SecureMode(enabled: true, localPublicKey: selfPub);
+
+    final doc = shareNetwork(
+      sender,
+      options: ShareOptions(
+        selfPeerMode: SelfPeerMode.directOnly,
+        includeSelfPublicKey: false,
+        guestCredential: SharedGuestCredential(
+          id: 'guest-1',
+          privateKey: guestKey,
+          expiryUnix: 1900000000,
+        ),
+      ),
+    );
+
+    expect(doc.secret, isNull);
+    expect(doc.hasSecret, isFalse);
+    expect(doc.isGuest, isTrue);
+    expect(doc.configs?.secureMode, isTrue);
+    expect(doc.peers.single.publicKey, selfPub);
+
+    final imported = networkFromShare(doc, takenNames: const []);
+    expect(imported.networkSecret, isNull);
+    expect(imported.secureMode?.enabled, isTrue);
+    expect(imported.secureMode?.localPrivateKey, guestKey);
+    expect(imported.secureMode?.localPublicKey, isNull);
   });
 }
 

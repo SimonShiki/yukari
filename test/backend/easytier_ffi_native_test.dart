@@ -4,9 +4,12 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/bindings/easytier_ffi_exception.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart';
 import 'package:yukari_core/bindings/generated/easytier.g.dart' as native;
+import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/network_config_patch.dart';
 
 native.YukariResult _makeResult(
   Arena arena, {
@@ -295,6 +298,79 @@ void main() {
       expect(myNode['hostname'], 'after-patch');
       final events = (info['events'] as List<Object?>).cast<String>();
       expect(events.any((e) => e.contains('ConfigPatched')), isTrue);
+    });
+
+    test('patches ACL + whitelist and reads getAclStats across multiple instances', () async {
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final nameA = 'ffi-acl-a-$stamp';
+      final nameB = 'ffi-acl-b-$stamp';
+      addTearDown(stopAllNetworkInstances);
+
+      runNetworkInstance(
+        'instance_name = "$nameA"\n'
+        '[network_identity]\n'
+        'network_name = "acl-net-a"\n'
+        '[flags]\n'
+        'no_tun = true\n',
+      );
+      runNetworkInstance(
+        'instance_name = "$nameB"\n'
+        '[network_identity]\n'
+        'network_name = "acl-net-b"\n'
+        '[flags]\n'
+        'no_tun = true\n',
+      );
+
+      final base = Network()..networkName = 'acl-net-a';
+      final withAcl = base.copy()
+        ..tcpWhitelist = ['443']
+        ..acl = AclConfig(
+          chains: [
+            AclChain(
+              name: 'in1',
+              chainType: AclChainType.inbound,
+              defaultAction: AclAction.drop,
+              rules: [
+                AclRule(
+                  name: 'allow_ssh',
+                  priority: 100,
+                  protocol: AclProtocol.tcp,
+                  ports: ['22'],
+                  action: AclAction.allow,
+                  stateful: true,
+                ),
+              ],
+            ),
+          ],
+        );
+
+      final setPlan = planNetworkConfigPatch(base, withAcl);
+      expect(setPlan.kind, NetworkApplyKind.hotPatch);
+      patchNetworkConfig(nameA, setPlan.patch!);
+
+      final rawA = getAclStats(nameA);
+      expect(rawA, isNotNull);
+      final statsA = AclStats.fromJson(rawA!);
+      final ruleNames = statsA.rules.map((r) => r.rule.name).toList();
+      expect(ruleNames, containsAll(['allow_ssh', 'tcp_whitelist']));
+
+      final statsB = AclStats.fromJson(getAclStats(nameB)!);
+      expect(statsB.rules, isEmpty);
+
+      final cleared = withAcl.copy()..acl = null;
+      final clearPlan = planNetworkConfigPatch(withAcl, cleared);
+      expect(clearPlan.kind, NetworkApplyKind.hotPatch);
+      patchNetworkConfig(nameA, clearPlan.patch!);
+
+      final clearedStats = AclStats.fromJson(getAclStats(nameA)!);
+      expect(
+        clearedStats.rules.map((r) => r.rule.name),
+        isNot(contains('allow_ssh')),
+      );
+
+      final ffiBackend = FfiBackend();
+      addTearDown(ffiBackend.dispose);
+      expect(await ffiBackend.getAclStats('does-not-exist-$stamp'), isNull);
     });
   });
 }

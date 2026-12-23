@@ -1,5 +1,6 @@
 import 'package:yukari_core/models/bookmark.dart';
 import 'package:yukari_core/models/network.dart';
+import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/node.dart';
 
 import 'share_configs.dart';
@@ -34,6 +35,7 @@ ShareDocument shareNetwork(
       }
     }
   }
+  final guest = options.guestCredential;
   if (options.selfPeerMode != SelfPeerMode.off) {
     final existingUrls = {for (final peer in peers) peer.url};
     final resolvedPublicKey =
@@ -42,7 +44,7 @@ ShareDocument shareNetwork(
     final selfPeers = selfPeersForShare(
       network,
       customHost: options.selfHost,
-      includePublicKey: options.includeSelfPublicKey,
+      includePublicKey: guest != null || options.includeSelfPublicKey,
       resolvedPublicKey: resolvedPublicKey,
       existingPeerUrls: existingUrls,
     );
@@ -55,12 +57,14 @@ ShareDocument shareNetwork(
   return ShareDocument(
     kind: ShareKind.network,
     name: network.networkName,
-    secret: _trimmedOrNull(network.networkSecret),
+    secret: guest != null ? null : _trimmedOrNull(network.networkSecret),
+    guest: guest,
     configs: configsOf(
       network,
       includeDns: options.includeDns,
       includeTransport: options.includeTransport,
       includeStun: options.includeStun,
+      forceSecureMode: guest != null,
     ),
     peers: peers,
   );
@@ -88,6 +92,17 @@ Network networkFromShare(
     ..networkSecret = document.secret
     ..nodes = [for (final peer in document.peers) _nodeFromPeer(peer)];
   if (document.configs case final configs?) applyConfigs(network, configs);
+  if (document.guest case final guest?) {
+    // Guest shares never carry the network secret; authenticate using the
+    // issued credential private key instead. addSharedNetwork derives
+    // localPublicKey automatically.
+    network
+      ..networkSecret = null
+      ..secureMode = SecureMode(
+        enabled: true,
+        localPrivateKey: guest.privateKey,
+      );
+  }
   return network;
 }
 

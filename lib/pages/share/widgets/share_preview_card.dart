@@ -7,6 +7,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../../controllers/share/qr_share_receive_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../share/share_document.dart';
+import '../../../utils/credential_format.dart';
 import '../../../widgets/card_surface/card_surface.dart';
 import 'share_config_summary.dart';
 import 'share_identity.dart';
@@ -174,14 +175,26 @@ class SharePreviewCard extends StatelessWidget {
         : formatAddressFamilySummary(configs, l10n);
     final securitySummary = configs == null
         ? null
-        : formatSecuritySummary(configs, l10n, isReceiver: true);
+        : formatSecuritySummary(
+            configs,
+            l10n,
+            isReceiver: true,
+            isGuest: share.isGuest,
+          );
     final optionsSummary = configs == null
         ? null
         : formatOptionalConfigsSummary(configs, l10n);
+    final guest = share.guest;
     return [
       if (share.kind == ShareKind.network)
         (l10n.sharePreviewPeers, '${share.peers.length}'),
       (l10n.sharePreviewProtocols, protocols),
+      if (guest != null)
+        (
+          l10n.sharePreviewGuestCredential,
+          '${guest.id} · '
+              '${guest.expiryUnix == 0 ? l10n.credentialPermanent : formatLeaseExpiryTimestamp(DateTime.fromMillisecondsSinceEpoch(guest.expiryUnix * 1000, isUtc: true))}',
+        ),
       if (share.hasSecret)
         (l10n.sharePreviewSecret, l10n.sharePreviewSecretIncluded),
       if (addressSummary != null)

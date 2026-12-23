@@ -8,7 +8,11 @@ part 'share_document_v1.dart';
 
 /// The share format version [ShareDocument.encode] writes; a document from a
 /// newer version is refused rather than guessed at.
-const int shareDocumentVersion = 3;
+const int shareDocumentVersion = 4;
+
+/// Whether [version] is a supported wire format version (v1 through v4).
+bool isSupportedShareVersion(Object? version) =>
+    version is int && version >= 1 && version <= shareDocumentVersion;
 
 /// The media type a share document carries when it leaves the app.
 const String shareContentType = 'application/vnd.yukari.share+json';
@@ -24,6 +28,9 @@ const int shareMaxPeers = 64;
 /// A sender clamps a name to this before encoding, so the number has to match
 /// the limit the validator enforces.
 const int shareMaxNameLength = 128;
+
+/// The longest credential id a guest share document may carry.
+const int shareMaxCredentialIdLength = 128;
 const int _maxHostLength = 253;
 const int _maxKeyLength = 512; // The longest secret or public key.
 
@@ -47,6 +54,25 @@ final class SharedPeer {
   };
 }
 
+/// Temporary guest credential carried by a v4 guest-mode network share.
+final class SharedGuestCredential {
+  const SharedGuestCredential({
+    required this.id,
+    required this.privateKey,
+    required this.expiryUnix,
+  });
+
+  final String id;
+  final String privateKey;
+  final int expiryUnix;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'privateKey': privateKey,
+    'expiryUnix': expiryUnix,
+  };
+}
+
 /// The shareable subset of a saved network or node.
 ///
 /// A document carries only what the receiver needs: a network's name, its
@@ -64,6 +90,7 @@ final class ShareDocument {
     this.name,
     this.secret,
     this.configs,
+    this.guest,
   });
 
   final ShareKind kind;
@@ -79,21 +106,33 @@ final class ShareDocument {
   /// from a node share, and from a network that runs at the import defaults.
   final SharedConfigs? configs;
 
+  /// Temporary guest credential when shared in guest mode; mutually exclusive
+  /// with [secret].
+  final SharedGuestCredential? guest;
+
   final List<SharedPeer> peers;
 
   bool get hasSecret => secret != null;
 
+  bool get isGuest => guest != null;
+
   /// The document as the compact JSON a share channel carries.
   String encode() => jsonEncode(toJson());
 
-  Map<String, Object?> toJson() => {
-    'v': shareDocumentVersion,
-    'kind': kind.name,
-    if (name != null) 'name': name,
-    if (secret != null) 'secret': secret,
-    if (configs != null) 'configs': configs!.toJson(),
-    'peers': [for (final peer in peers) peer.toJson()],
-  };
+  Map<String, Object?> toJson() {
+    if (guest != null && secret != null) {
+      throw StateError('Guest share cannot carry a network secret');
+    }
+    return {
+      'v': shareDocumentVersion,
+      'kind': kind.name,
+      if (name != null) 'name': name,
+      if (secret != null) 'secret': secret,
+      if (configs != null) 'configs': configs!.toJson(),
+      if (guest != null) 'guest': guest!.toJson(),
+      'peers': [for (final peer in peers) peer.toJson()],
+    };
+  }
 
   /// Parses untrusted [content], rejecting anything malformed.
   static ShareDocument decode(String content) => decodeRoot(parseRoot(content));
@@ -127,7 +166,7 @@ final class ShareDocument {
   /// accepted.
   static ShareDocument decodeRoot(Map<String, Object?> root) {
     final version = root['v'];
-    if (version != 1 && version != 2 && version != shareDocumentVersion) {
+    if (!isSupportedShareVersion(version)) {
       _reject('Unsupported share format version: $version');
     }
     final kind = switch (root['kind']) {
@@ -138,13 +177,18 @@ final class ShareDocument {
     final name = _sharedText(root['name'], 'name', shareMaxNameLength);
     final secret = _sharedText(root['secret'], 'secret', _maxKeyLength);
     final configs = configsFromJson(root['configs']);
+    final guest = _guestFromJson(root['guest']);
     final peers = _sharedPeers(root['peers'], legacy: root['v'] == 1);
 
     if (kind == ShareKind.network) {
       if (name == null) _reject('A network share has no name');
+      if (guest != null && secret != null) {
+        _reject('A guest share cannot carry a network secret');
+      }
     } else {
       if (secret != null) _reject('A node share carries no secret');
       if (configs != null) _reject('A node share carries no configs');
+      if (guest != null) _reject('A node share carries no guest credential');
       if ((root['peers'] as List).length != 1) {
         _reject('A node share has exactly one peer');
       }
@@ -154,9 +198,43 @@ final class ShareDocument {
       name: name,
       secret: secret,
       configs: configs,
+      guest: guest,
       peers: peers,
     );
   }
+}
+
+SharedGuestCredential? _guestFromJson(Object? value) {
+  if (value == null) return null;
+  if (value is! Map<String, Object?>) {
+    _reject('Share guest credential is not an object');
+  }
+  final id = _sharedText(value['id'], 'guest.id', shareMaxCredentialIdLength);
+  if (id == null) _reject('Share guest.id is missing');
+  final privateKey = _sharedText(
+    value['privateKey'],
+    'guest.privateKey',
+    _maxKeyLength,
+  );
+  if (privateKey == null) _reject('Share guest.privateKey is missing');
+  final List<int> decodedKey;
+  try {
+    decodedKey = base64.decode(privateKey);
+  } on FormatException {
+    _reject('Share guest.privateKey is not valid base64');
+  }
+  if (decodedKey.length != 32) {
+    _reject('Share guest.privateKey must be 32 bytes');
+  }
+  final expiryUnix = value['expiryUnix'];
+  if (expiryUnix is! int || expiryUnix < 0) {
+    _reject('Share guest.expiryUnix must be a non-negative integer');
+  }
+  return SharedGuestCredential(
+    id: id,
+    privateKey: privateKey,
+    expiryUnix: expiryUnix,
+  );
 }
 
 Never _reject(String message) => throw FormatException(message);

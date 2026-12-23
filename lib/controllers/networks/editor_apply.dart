@@ -20,6 +20,10 @@ extension NetworkEditorApply on NetworkEditorController {
       listeners.value = List.unmodifiable(restored.listeners);
       mappedListeners.value = List.unmodifiable(restored.mappedListeners);
       dnsZones.value = List.unmodifiable(restored.dns?.zones ?? const []);
+      aclDeclaredGroups.value = declaredAclGroupsOf(restored.acl);
+      vpnPortalClients.value = List.unmodifiable(
+        restored.vpnPortal?.clients ?? const [],
+      );
       resetRevision.value = resetRevision.peek() + 1;
     });
   }

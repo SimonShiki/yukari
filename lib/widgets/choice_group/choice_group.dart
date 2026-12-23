@@ -1,17 +1,12 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../widgets/connected_gap.dart';
+import '../connected_gap.dart';
 
-/// One of a share page's either-or settings: the choices, side by side, each
-/// as wide as the others and as wide as [labels] needs them to be.
-///
-/// The group fills the width it is given, which is the card's, so it needs no
-/// window-size branch: a share page caps its column well below the widest
-/// window. [selectedIndex] is a plain value, so the caller reads the signal in
-/// its own build and this widget stays free of the controller.
-class ShareChoiceGroup extends StatelessWidget {
-  const ShareChoiceGroup({
+/// Connected toggle button group displaying equal-width mutually exclusive
+/// choices. [selectedIndex] is a plain value so callers bind their own signals.
+class ChoiceGroup extends StatelessWidget {
+  const ChoiceGroup({
     super.key,
     required this.labels,
     required this.selectedIndex,

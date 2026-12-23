@@ -1897,5 +1897,496 @@
         "type": "String"
       }
     }
-  }
+  },
+  "peerLeaseRemaining": "Lease {id} · {remaining} left",
+  "@peerLeaseRemaining": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "peerLeaseExpired": "Lease {id} · Expired",
+  "@peerLeaseExpired": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "peerLeasePermanent": "Lease {id} · Permanent",
+  "@peerLeasePermanent": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRemaining": "{remaining} left",
+  "@credentialRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialPermanent": "Permanent",
+  "credentialStatusPending": "Pending",
+  "credentialStatusExpired": "Expired",
+  "credentialExpiresAt": "Expires: {time}",
+  "@credentialExpiresAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialExpiredAt": "Expired: {time}",
+  "@credentialExpiredAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialExpiresNever": "Expires: Never",
+  "credentialTooltipGroups": "Groups: {groups}",
+  "@credentialTooltipGroups": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialTooltipUsageReusable": "Usage: Reusable",
+  "credentialTooltipUsageOneTime": "Usage: One-time",
+  "credentialTooltipRelayAllowed": "Relay: Allowed",
+  "credentialTooltipRelayDenied": "Relay: Denied",
+  "credentialTooltipProxyCidrs": "Allowed proxy CIDRs: {cidrs}",
+  "@credentialTooltipProxyCidrs": {
+    "placeholders": {
+      "cidrs": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialOneTime": "One-time",
+  "credentialRelayAllowed": "Relay",
+  "credentialUnmatchedSection": "Pending / expired credentials",
+  "credentialRenew": "Renew lease",
+  "credentialEditPermissions": "Edit permissions",
+  "credentialRevoke": "Revoke",
+  "credentialCleanUp": "Remove",
+  "credentialRenewTitle": "Renew {id}",
+  "@credentialRenewTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRenewConfirm": "Renew",
+  "credentialRenewPreset1h": "+1h",
+  "credentialRenewPreset24h": "+24h",
+  "credentialRenewPreset7d": "+7d",
+  "credentialRenewCustom": "Custom",
+  "credentialRenewCustomAmount": "Duration",
+  "credentialRenewUnitMinutes": "Minutes",
+  "credentialRenewUnitHours": "Hours",
+  "credentialRenewUnitDays": "Days",
+  "credentialEditTitle": "Edit permissions for {id}",
+  "@credentialEditTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialGroups": "Groups",
+  "credentialGroupsHelper": "ACL groups this credential belongs to",
+  "credentialAllowedProxyCidrs": "Allowed proxy CIDRs",
+  "credentialAllowedProxyCidrsHelper": "IPv4 or IPv6 CIDR subnets this peer may proxy",
+  "credentialAllowRelay": "Allow relay",
+  "credentialAllowRelaySubtitle": "Let this peer relay traffic for other peers",
+  "credentialReusable": "Reusable",
+  "credentialReusableSubtitle": "Allow reconnecting with this credential multiple times",
+  "credentialRevokeTitle": "Revoke {id}?",
+  "@credentialRevokeTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRevokeDescription": "This peer will no longer be allowed to authenticate with credential “{id}”.",
+  "@credentialRevokeDescription": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialCleanUpTitle": "Remove {id}?",
+  "@credentialCleanUpTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialCleanUpDescription": "Remove expired credential “{id}” from this network?",
+  "@credentialCleanUpDescription": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "validationCidr": "Invalid IPv4 or IPv6 CIDR: {value}",
+  "@validationCidr": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "shareModeLabel": "Share mode",
+  "shareModeMember": "Member",
+  "shareModeGuest": "Guest",
+  "shareGuestSecureModeRequired": "Guest mode requires secure mode to authenticate visitors without sharing the network secret.",
+  "shareGuestEnableSecureMode": "Enable secure mode",
+  "shareGuestSecureModeRestartHint": "Secure mode enabled. Restart the running network for it to take effect.",
+  "shareGuestCredentialId": "Credential ID",
+  "shareGuestCredentialIdHelper": "Unique identifier to manage or revoke this guest later",
+  "shareGuestRegenerateId": "Generate new ID",
+  "shareGuestCredentialIdEmpty": "Credential ID cannot be empty",
+  "shareGuestCredentialIdTooLong": "Credential ID cannot exceed 128 characters",
+  "shareGuestCredentialIdDuplicate": "A credential with this ID already exists",
+  "shareGuestDuration": "Validity",
+  "shareGuestDuration1h": "1h",
+  "shareGuestDuration24h": "24h",
+  "shareGuestDuration7d": "7d",
+  "shareGuestOneTime": "One-time credential",
+  "shareGuestOneTimeSubtitle": "Allow a single connection only; disables reconnecting",
+  "shareGuestIssueAndGenerate": "Issue & generate QR",
+  "shareGuestIssuedBanner": "Issued guest credential {id}",
+  "@shareGuestIssuedBanner": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "shareGuestExistingBanner": "Showing guest credential {id}",
+  "@shareGuestExistingBanner": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "shareQrGuestNotIssued": "Configure guest permissions above and tap “Issue & generate QR”.",
+  "shareSummaryGuestCredential": "Guest {id} · {expiry}",
+  "@shareSummaryGuestCredential": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "sharePreviewGuestCredential": "Guest credential",
+  "shareSendIncludePublicKeyForcedHint": "Required in guest mode so visitors can verify this device.",
+  "credentialShowQr": "Show guest QR",
+  "validationIpOrCidr": "Invalid IP address or CIDR: {value}",
+  "@validationIpOrCidr": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedAcl": "Advanced access control (ACL)",
+  "advancedAclUnconfigured": "Not configured",
+  "advancedAclSummary": "{chains} chains · {rules} rules · {groups} groups",
+  "@advancedAclSummary": {
+    "placeholders": {
+      "chains": {
+        "type": "int"
+      },
+      "rules": {
+        "type": "int"
+      },
+      "groups": {
+        "type": "int"
+      }
+    }
+  },
+  "aclEditorTitle": "Access control (ACL)",
+  "aclEditorTitleNamed": "ACL · {name}",
+  "@aclEditorTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclTabChains": "Chains",
+  "aclTabGroups": "Groups",
+  "aclMenuFromTemplate": "Create from template",
+  "aclMenuImport": "Import TOML / JSON",
+  "aclMenuExportToml": "Export as TOML",
+  "aclMenuExportJson": "Export as JSON",
+  "aclMenuClear": "Clear ACL",
+  "aclClearTitle": "Clear ACL?",
+  "aclClearDescription": "Remove all ACL chains, rules, and group settings from this network?",
+  "aclClearConfirm": "Clear",
+  "aclAddChain": "Add chain",
+  "aclEditChain": "Edit chain",
+  "aclDeleteChain": "Delete chain",
+  "aclDeleteChainTitle": "Delete chain “{name}”?",
+  "@aclDeleteChainTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclDeleteChainDescription": "All rules inside this chain will also be removed.",
+  "aclChainName": "Chain name",
+  "aclChainNameEmpty": "Chain name cannot be empty",
+  "aclChainDirection": "Direction",
+  "aclChainDefaultAction": "Default policy",
+  "aclChainDescription": "Description (optional)",
+  "aclChainEnabled": "Enabled",
+  "aclChainEnabledSubtitle": "Evaluate this chain for matching traffic",
+  "aclChainNoRules": "No rules in this chain yet",
+  "aclDirectionInbound": "Inbound",
+  "aclDirectionOutbound": "Outbound",
+  "aclDirectionForward": "Forward",
+  "aclActionAllow": "Allow",
+  "aclActionDrop": "Drop",
+  "aclActionNoop": "No-op",
+  "aclDefaultAllow": "Default allow",
+  "aclDefaultDrop": "Default drop",
+  "aclDefaultNoop": "Default no-op",
+  "aclProtocolAny": "Any",
+  "aclProtocolUnspecified": "Unspecified",
+  "aclAddRule": "Add rule",
+  "aclEditRule": "Edit rule",
+  "aclDuplicateRule": "Duplicate",
+  "aclDeleteRule": "Delete",
+  "aclRuleAction": "Action",
+  "aclRuleProtocol": "Protocol",
+  "aclRuleSource": "Source",
+  "aclRuleDestination": "Destination",
+  "aclRuleSourceGroups": "Source groups",
+  "aclRuleDestinationGroups": "Destination groups",
+  "aclRuleSourceIps": "Source IPs / CIDRs",
+  "aclRuleDestinationIps": "Destination IPs / CIDRs",
+  "aclRuleIpsHelper": "IPv4/IPv6 addresses or CIDRs, one per line",
+  "aclRuleDestinationPorts": "Destination ports",
+  "aclRulePortsHelper": "Ports or ranges such as 80, 443, 8000-8100",
+  "aclRuleStateful": "Stateful tracking",
+  "aclRuleStatefulSubtitle": "Automatically allow return traffic for matched connections",
+  "aclRuleMoreOptions": "More options",
+  "aclRuleName": "Rule name (optional)",
+  "aclRuleDescription": "Description (optional)",
+  "aclRulePriority": "Priority",
+  "aclRulePriorityHelper": "Higher values evaluate first (0–65535)",
+  "aclRuleSourcePorts": "Source ports",
+  "aclRuleRateLimit": "Rate limit (PPS)",
+  "aclRuleRateLimitHelper": "Maximum packets per second (0 for unlimited)",
+  "aclRuleBurstLimit": "Burst limit (packets)",
+  "aclRuleBurstLimitHelper": "Packet burst allowance; must be at least 1 when rate limit is enabled",
+  "aclRuleBurstRequired": "Burst limit must be at least 1 when rate limit > 0",
+  "aclSummaryAny": "Any",
+  "aclSummaryAllTraffic": "All traffic",
+  "aclSummaryGroupPrefix": "group:{groups}",
+  "@aclSummaryGroupPrefix": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummarySource": "From {source}",
+  "@aclSummarySource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummaryDestination": "To {destination}",
+  "@aclSummaryDestination": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "aclSummaryStateful": "Stateful",
+  "aclSummaryRateLimit": "{pps} PPS",
+  "@aclSummaryRateLimit": {
+    "placeholders": {
+      "pps": {
+        "type": "int"
+      }
+    }
+  },
+  "aclSummaryRateLimitBurst": "{pps} PPS (burst {burst})",
+  "@aclSummaryRateLimitBurst": {
+    "placeholders": {
+      "pps": {
+        "type": "int"
+      },
+      "burst": {
+        "type": "int"
+      }
+    }
+  },
+  "aclSummaryPriority": "Priority {priority}",
+  "@aclSummaryPriority": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "aclChainsEmptyTitle": "No ACL chains configured",
+  "aclChainsEmptyMessage": "Start from a common scenario template or add a rule chain manually.",
+  "aclGroupsDeclaresTitle": "Declared groups",
+  "aclGroupsDeclaresDescription": "Groups and shared secrets recognized by this node",
+  "aclGroupsDeclaresEmpty": "No groups declared yet",
+  "aclAddGroup": "Add group",
+  "aclEditGroup": "Edit group",
+  "aclDeleteGroup": "Delete group",
+  "aclDeleteGroupTitle": "Delete group “{name}”?",
+  "@aclDeleteGroupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclDeleteGroupReferencedDescription": "{count, plural, =1{1 rule still references this group. Its group reference will remain unchanged.} other{{count} rules still reference this group. Their group references will remain unchanged.}}",
+  "@aclDeleteGroupReferencedDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aclGroupName": "Group name",
+  "aclGroupNameEmpty": "Group name cannot be empty",
+  "aclGroupNameDuplicate": "Group “{name}” already exists",
+  "@aclGroupNameDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclGroupSecret": "Group secret",
+  "aclGroupSecretHelper": "Shared secret used to prove membership in this group",
+  "aclGroupSecretGenerate": "Generate secret",
+  "aclGroupSecretCopy": "Copy secret",
+  "aclGroupSecretCopied": "Group secret copied",
+  "aclGroupSecretSet": "Secret configured",
+  "aclGroupSecretUnset": "No secret",
+  "aclGroupsMembersTitle": "This device's groups",
+  "aclGroupsMembersDescription": "Select which groups this node belongs to",
+  "aclGroupsMembersEmpty": "This device does not belong to any group",
+  "aclGroupsMembersCustomHint": "Add custom group name",
+  "aclGroupsAddMember": "Add",
+  "aclTemplateDialogTitle": "Create ACL from template",
+  "aclTemplateReplaceTitle": "Replace existing ACL?",
+  "aclTemplateReplaceDescription": "Applying a template will replace the current ACL chains and groups.",
+  "aclTemplateReplaceConfirm": "Replace",
+  "aclTemplateApplied": "Applied ACL template",
+  "aclTemplatePortsTitle": "Allow specific ports only",
+  "aclTemplatePortsDescription": "Drop inbound traffic by default, allowing TCP 22, 80, 443 and ICMP",
+  "aclTemplateGuestTitle": "Guest group isolation",
+  "aclTemplateGuestDescription": "Restrict the guest group to TCP 80/443 and drop other guest traffic",
+  "aclTemplateProxyTitle": "Subnet proxy whitelist",
+  "aclTemplateProxyDescription": "Allow only proxy_allowed group members to forward traffic to 192.168.1.0/24",
+  "aclImportDialogTitle": "Import ACL (TOML / JSON)",
+  "aclImportHint": "Paste an EasyTier [acl] TOML block or JSON object",
+  "aclImportPickFile": "Choose file",
+  "aclImportAction": "Import",
+  "aclImportReplaceTitle": "Replace existing ACL?",
+  "aclImportReplaceDescription": "Importing this configuration will replace the current ACL chains and groups.",
+  "aclImportReplaceConfirm": "Replace",
+  "aclImportInvalid": "Invalid ACL configuration: {reason}",
+  "@aclImportInvalid": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aclImportSuccess": "ACL imported",
+  "aclExportSuccess": "ACL exported",
+  "aclExportFailed": "Export failed: {error}",
+  "@aclExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "advancedVpnPortalClients": "WireGuard clients",
+  "advancedVpnPortalNoClients": "No clients configured",
+  "advancedVpnPortalAddClient": "Add client",
+  "advancedVpnPortalEditClient": "Edit client",
+  "advancedVpnPortalDeleteClient": "Delete client",
+  "advancedVpnPortalClientName": "Client name",
+  "advancedVpnPortalClientNameEmpty": "Client name cannot be empty",
+  "advancedVpnPortalClientVirtualIp": "Virtual IP / CIDR",
+  "advancedVpnPortalClientVirtualIpHelper": "Example: 10.14.14.2/24",
+  "advancedVpnPortalClientGroups": "Groups",
+  "advancedVpnPortalClientGroupsHelper": "ACL groups assigned to this WireGuard client",
+  "aclStatsAction": "ACL status",
+  "aclStatsTitle": "ACL status",
+  "aclStatsTitleNamed": "ACL status · {name}",
+  "@aclStatsTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclStatsRefresh": "Refresh",
+  "aclStatsRuleHits": "{packets} pkts · {bytes}",
+  "@aclStatsRuleHits": {
+    "placeholders": {
+      "packets": {
+        "type": "int"
+      },
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "aclStatsTotalHits": "Rule hits",
+  "aclStatsTotalTraffic": "Matched traffic",
+  "aclStatsActiveConnections": "Active connections",
+  "aclStatsChainDisabled": "Disabled",
+  "aclStatsOtherRules": "Other runtime rules",
+  "aclStatsNoRuntimeRules": "No ACL rules reported by runtime",
+  "aclStatsConnTrackTitle": "Active connection tracking",
+  "aclStatsConnTrackEmpty": "No active tracked connections",
+  "aclStatsConnStateEstablished": "Established",
+  "aclStatsConnStateRelated": "Related",
+  "aclStatsConnStateInvalid": "Invalid",
+  "aclStatsConnStateUnknown": "Unknown",
+  "aclStatsUnavailableTitle": "ACL statistics unavailable",
+  "aclStatsUnavailableMessage": "The running EasyTier backend did not return ACL runtime statistics.",
+  "aclStatsLoadFailed": "Failed to load ACL statistics"
 }

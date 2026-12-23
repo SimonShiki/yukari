@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'acl.dart';
 import 'network_flags.dart';
 import 'network_components.dart';
 import 'node.dart';
@@ -77,7 +78,7 @@ final class Network {
 
   /// A deep, independent copy of this network.
   Network copy() => Network.fromJson(toJson())
-    ..acl = acl == null ? null : _copyMap(acl!)
+    ..acl = acl?.copy()
     ..additionalFlags = _copyMap(additionalFlags)
     ..additionalConfiguration = _copyMap(additionalConfiguration);
 
@@ -121,7 +122,7 @@ final class Network {
   Uri? socks5Proxy;
   List<PortForward> portForwards;
   SecureMode? secureMode;
-  Map<String, Object?>? acl;
+  AclConfig? acl;
   List<String> tcpWhitelist;
   List<String> udpWhitelist;
   List<String> stunServers;

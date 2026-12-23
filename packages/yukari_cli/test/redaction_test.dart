@@ -18,6 +18,7 @@ void main() {
     'SENTINEL_NET_SECRET_XYZ',
     'SENTINEL_WG_PRIV_KEY_XYZ',
     'SENTINEL_CRED_SECRET_XYZ',
+    'SENTINEL_ACL_GROUP_SECRET_XYZ',
   ];
 
   late String dataDir;
@@ -43,7 +44,15 @@ void main() {
           secret: sentinels[2],
           expiryUnix: 1900000000,
         ),
-      ];
+      ]
+      ..acl = AclConfig(
+        group: AclGroupInfo(
+          declares: [
+            AclGroupIdentity(groupName: 'ops', groupSecret: sentinels[3]),
+          ],
+          members: ['ops'],
+        ),
+      );
     await NetworkStore.inDirectory(dataDir).save({'net-1': secretNet});
   });
 

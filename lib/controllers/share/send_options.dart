@@ -6,13 +6,18 @@ extension QrShareSendOptions on QrShareSendController {
   ShareOptions get _currentOptions => ShareOptions(
     selfPeerMode: selfPeerMode.value,
     selfHost: selfHost.value.trim().isEmpty ? null : selfHost.value.trim(),
-    includeSelfPublicKey: includeSelfPublicKey.value,
+    includeSelfPublicKey: shareMode.value == ShareMode.guest
+        ? true
+        : includeSelfPublicKey.value,
     resolvedSelfPublicKey: _resolvedPublicKey,
     resolvedSelfPublicKeys: _resolvedPublicKeys,
     excludedPeerIndices: excludedPeerIndices.value,
     includeDns: includeDns.value,
     includeTransport: includeTransport.value,
     includeStun: includeStun.value,
+    guestCredential: shareMode.value == ShareMode.guest
+        ? _issuedGuestPayload
+        : null,
   );
 
   bool _canBeEmptyFor(SelfPeerMode mode) =>
@@ -51,12 +56,15 @@ extension QrShareSendOptions on QrShareSendController {
     _applyOptions(next, allowEmpty: _canBeEmptyFor(selfPeerMode.value));
   }
 
-  void setIncludeSelfPublicKey(bool value) => _setFlag(
-    available: extras.selfPublicKeyAvailable,
-    signal: includeSelfPublicKey,
-    value: value,
-    next: _currentOptions.copyWith(includeSelfPublicKey: value),
-  );
+  void setIncludeSelfPublicKey(bool value) {
+    if (shareMode.value == ShareMode.guest) return;
+    _setFlag(
+      available: selfPublicKeyAvailable.value,
+      signal: includeSelfPublicKey,
+      value: value,
+      next: _currentOptions.copyWith(includeSelfPublicKey: value),
+    );
+  }
 
   void togglePeerIncluded(int index, bool included) {
     if (_disposed || exporting.value) return;
@@ -139,7 +147,7 @@ extension QrShareSendOptions on QrShareSendController {
       tasks.add(_loadHostCandidatesSafely());
     }
     if (!_resolvedKeyAttempted &&
-        extras.selfPublicKeyAvailable &&
+        selfPublicKeyAvailable.value &&
         (resolvePublicKey != null || resolvePublicKeys != null)) {
       _resolvedKeyAttempted = true;
       tasks.add(_loadPublicKeysSafely());
@@ -178,7 +186,8 @@ extension QrShareSendOptions on QrShareSendController {
       if (singleKey != null) _resolvedPublicKey = singleKey;
       if (multiKeys.isNotEmpty) _resolvedPublicKeys = Map.unmodifiable(multiKeys);
       if (selfPeerMode.value != SelfPeerMode.off &&
-          includeSelfPublicKey.value) {
+          includeSelfPublicKey.value &&
+          !awaitingGuestIssue.value) {
         _applyOptions(
           _currentOptions,
           allowEmpty: _canBeEmptyFor(selfPeerMode.value),
@@ -193,6 +202,12 @@ extension QrShareSendOptions on QrShareSendController {
     final resolve = this.resolve;
     if (resolve == null) return false;
     final target = resolve(options);
+    if (awaitingGuestIssue.value) {
+      selfHostInvalid.value = target.extras.selfHostInvalid;
+      documents.value = const [];
+      preview.value = _guestDraftPreview();
+      return true;
+    }
     if (target.documents.isEmpty && !(allowEmpty && target.reason == null)) {
       selfHostInvalid.value = target.extras.selfHostInvalid;
       return false;

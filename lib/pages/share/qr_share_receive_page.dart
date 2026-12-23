@@ -48,11 +48,8 @@ class _QrShareReceivePageState extends State<QrShareReceivePage> {
   late final QrShareReceiveController _controller =
       widget.controller ??
       QrShareReceiveController(
-        // A save or a different share can finish after the user left; the
-        // message then has no page to show it on.
-        showMessage: (message) {
-          if (mounted) showAppSnackBar(context, message);
-        },
+        // A save or another share can finish after the user leaves the page.
+        showMessage: showSnackBar,
       );
 
   @override
@@ -63,18 +60,14 @@ class _QrShareReceivePageState extends State<QrShareReceivePage> {
 
   /// Picks an image or GIF and feeds it to the receiver.
   Future<void> _scanPickedImage() async {
+    final l10n = context.l10n;
     try {
       final bytes = await (widget.pickImage ?? _pickImage)();
       if (bytes == null) return;
       await _controller.scanImage(bytes);
     } on Object catch (error) {
       // The picker itself failed, before the controller could report anything.
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          context.l10n.shareReceiveImageFailed('$error'),
-        );
-      }
+      showSnackBar(l10n.shareReceiveImageFailed('$error'));
     }
   }
 

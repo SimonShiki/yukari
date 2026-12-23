@@ -103,6 +103,21 @@ class ServiceBackend extends NetworkBackend {
   Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
 
   @override
+  Future<AclStats?> getAclStats(String id) async {
+    try {
+      final raw = await _request('getAclStats', {'id': id});
+      if (raw == null) return null;
+      if (raw is! Map<String, Object?>) {
+        throw const FormatException('getAclStats did not return a JSON object');
+      }
+      return AclStats.fromJson(raw);
+    } on RpcException catch (error) {
+      if (error.code == -32601) return null;
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> applyAppProxy(AppProxyConfig config) async {
     try {
       await _request('reloadAppProxy');

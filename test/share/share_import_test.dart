@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/constants/builtin_bookmarks.dart';
 import 'package:yukari/signals/bookmarks.dart' as saved;
 import 'package:yukari/signals/networks.dart' as networks;
+import 'package:yukari/share/share_configs.dart';
 import 'package:yukari/share/share_document.dart';
 import 'package:yukari/share/share_import.dart';
 import 'package:yukari/share/share_masking.dart';
 import 'package:yukari/share/share_options.dart';
 import 'package:yukari/share/share_self_peer.dart';
 import 'package:yukari/share/share_targets.dart';
+import 'package:yukari/utils/crypto_utils.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/network_flags.dart';
@@ -616,5 +618,37 @@ void main() {
     );
     expect(ready.reason, isNull);
     expect(ready.documents.single.peers.single.address, 'tcp://192.168.1.25:11010');
+  });
+
+  test('importing a guest share keeps guest privateKey and derives its publicKey', () async {
+    final guestKey = base64.encode(List<int>.filled(32, 23));
+    final expectedPub = await derivePublicKey(guestKey);
+    await seedWith({});
+
+    final doc = ShareDocument.decode(
+      ShareDocument(
+        kind: ShareKind.network,
+        name: 'guest-mesh',
+        configs: const SharedConfigs(secureMode: true),
+        guest: SharedGuestCredential(
+          id: 'g-1',
+          privateKey: guestKey,
+          expiryUnix: 1900000000,
+        ),
+        peers: [
+          SharedPeer(url: Uri.parse('tcp://198.51.100.7:11010')),
+        ],
+      ).encode(),
+    );
+
+    final name = await addSharedNetwork(doc);
+    await networks.settled();
+    final imported = networks.networks.value.values.singleWhere(
+      (n) => n.networkName == name,
+    );
+    expect(imported.networkSecret, isNull);
+    expect(imported.secureMode?.enabled, isTrue);
+    expect(imported.secureMode?.localPrivateKey, guestKey);
+    expect(imported.secureMode?.localPublicKey, expectedPub);
   });
 }

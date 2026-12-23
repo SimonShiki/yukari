@@ -38,6 +38,10 @@ abstract class NetworkBackend {
   /// Stops the instances with [ids].
   Future<void> stop(List<String> ids);
 
+  /// Runtime ACL statistics for running instance [id], or null when
+  /// unsupported or unavailable.
+  Future<AclStats?> getAclStats(String id) async => null;
+
   /// Whether [network] may create its TUN device, asking the user if needed.
   Future<TunAccess> tunAccess(Network network);
 

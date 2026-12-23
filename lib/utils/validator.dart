@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:yukari_core/diagnostics/acl_validator.dart';
 import 'package:yukari_core/diagnostics/validation_rules.dart' as core_rules;
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
@@ -29,6 +30,17 @@ String? validateCidr(String value, InternetAddressType type) {
   return type == InternetAddressType.IPv4
       ? l10n.value.validationIpv4Cidr
       : l10n.value.validationIpv6Cidr;
+}
+
+/// A non-empty IPv4 or IPv6 CIDR such as `192.168.1.0/24` or `fd00::/64`.
+String? validateAnyCidr(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isNotEmpty &&
+      (core_rules.isValidCidr(trimmed, InternetAddressType.IPv4) ||
+          core_rules.isValidCidr(trimmed, InternetAddressType.IPv6))) {
+    return null;
+  }
+  return l10n.value.validationCidr(value);
 }
 
 /// A DHCP IPv4 subnet must be a network address with at least two usable
@@ -161,6 +173,14 @@ String? validateOptionalIntRange(
 String? validateIp(String value) =>
     core_rules.isValidIp(value) ? null : l10n.value.validationIp(value);
 
+/// A non-empty IPv4/IPv6 address or CIDR literal.
+String? validateIpOrCidr(String value) {
+  final trimmed = value.trim();
+  return core_rules.isValidIpOrCidr(trimmed)
+      ? null
+      : l10n.value.validationIpOrCidr(value);
+}
+
 /// An IPv4 network such as `10.0.0.0/24`, without host bits.
 String? validateIpv4Network(String value) =>
     core_rules.ipv4NetworkPrefix(value) != null
@@ -275,5 +295,8 @@ String? validateNetwork(Network network) {
       (network.vpnPortal == null
           ? null
           : validateSocketAddress(network.vpnPortal!.wireguardListen)) ??
+      (network.acl == null
+          ? null
+          : validateAclConfig(network.acl!).firstOrNull?.message) ??
       validatePrivateKey(network.secureMode?.localPrivateKey ?? '');
 }

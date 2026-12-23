@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart'
     show M3ESlider, M3EToggleButton, M3EToggleButtonGroup;
@@ -6,14 +8,16 @@ import 'package:yukari/controllers/share/qr_share_send_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/pages/share/qr_share_send_page.dart';
 import 'package:yukari/pages/share/widgets/qr_matrix_view.dart';
+import 'package:yukari/pages/share/widgets/qr_stream_card.dart';
 import 'package:yukari/pages/share/widgets/qr_stream_settings.dart';
+import 'package:yukari/pages/share/widgets/share_extra_options.dart';
 import 'package:yukari/pages/share/widgets/share_item_row.dart';
 import 'package:yukari/share/share_configs.dart';
 import 'package:yukari/share/share_document.dart';
-import 'package:yukari_core/models/network.dart';
-import 'package:yukari_core/models/network_flags.dart';
-import 'package:yukari_core/models/node.dart';
+import 'package:yukari/signals/instances.dart' as running;
+import 'package:yukari_core/models/models.dart';
 
+import '../fake_backend.dart';
 import '../networks_fixture.dart';
 import '../share/share_fixture.dart';
 import 'network_test_support.dart';
@@ -790,5 +794,140 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('guest mode gates on secure mode, avoids premature pollution, and issues QR', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': networkWithPeer()..listeners = ['tcp://198.51.100.7:11010'],
+      }),
+    );
+    final backend = FakeBackend(collected: () => {'n1': {'running': true}});
+    await tester.runAsync(() => running.refreshInstances(backend));
+
+    await pumpPage(
+      tester,
+      QrShareSendPage(kind: ShareKind.network, ids: const ['n1'], backend: backend),
+    );
+
+    await tester.tap(find.text(strings.shareModeGuest).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.shareGuestSecureModeRequired), findsOneWidget);
+    expect(find.text(strings.shareQrGuestNotIssued), findsOneWidget);
+    expect(find.byType(QrMatrixView), findsNothing);
+    expect((await persisted('n1')).managedCredentials, isEmpty);
+
+    // One-click enable secure mode.
+    await saving(
+      tester,
+      () => tester.tap(find.text(strings.shareGuestEnableSecureMode)),
+    );
+    expect(find.text(strings.shareGuestIssueAndGenerate), findsOneWidget);
+    expect(find.byType(QrMatrixView), findsNothing);
+    expect((await persisted('n1')).managedCredentials, isEmpty);
+
+    // Issue guest credential -> writes managedCredentials, patches, shows QR.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, strings.shareGuestCredentialId),
+      'guest-bob',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(strings.shareGuestIssueAndGenerate));
+    await tester.pumpAndSettle();
+    await saving(tester, () async {
+      await tester.tap(find.text(strings.shareGuestIssueAndGenerate));
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (backend.patched.isEmpty && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      await pumpEventQueue();
+    });
+
+    expect((await persisted('n1')).managedCredentials.map((c) => c.id), [
+      'guest-bob',
+    ]);
+    expect(backend.patched, hasLength(1));
+    expect(backend.patched.single.patch, contains('managed_credentials'));
+    expect(find.text(strings.shareGuestIssuedBanner('guest-bob')), findsOneWidget);
+    expect(find.byType(QrMatrixView), findsOneWidget);
+    expect(find.text(strings.shareQrSecretWarning), findsNothing);
+  });
+
+  testWidgets('opening with initialCredentialId shows existing guest QR without re-issuing', (
+    tester,
+  ) async {
+    final cred = ManagedCredential(
+      id: 'existing-guest',
+      secret: base64.encode(List<int>.filled(32, 66)),
+      expiryUnix: 1900000000,
+    );
+    await tester.runAsync(
+      () => seedWith({
+        'n1': networkWithPeer()
+          ..listeners = ['tcp://198.51.100.7:11010']
+          ..secureMode = SecureMode(
+            enabled: true,
+            localPublicKey: base64.encode(List<int>.filled(32, 67)),
+          )
+          ..managedCredentials = [cred],
+      }),
+    );
+
+    await pumpPage(
+      tester,
+      const QrShareSendPage(
+        kind: ShareKind.network,
+        ids: ['n1'],
+        initialCredentialId: 'existing-guest',
+      ),
+    );
+
+    expect(
+      find.text(strings.shareGuestExistingBanner('existing-guest')),
+      findsOneWidget,
+    );
+    expect(find.byType(QrMatrixView), findsOneWidget);
+    expect((await persisted('n1')).managedCredentials, hasLength(1));
+  });
+
+  testWidgets('wide screens pin the QR stream card on the right while scrolling left options', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => seedWith({
+        'n1': networkWithPeer()
+          ..listeners = ['tcp://198.51.100.7:11010']
+          ..secureMode = SecureMode(
+            enabled: true,
+            localPublicKey: base64.encode(List<int>.filled(32, 71)),
+          )
+          ..flags = (NetworkFlags()..noTun = true),
+      }),
+    );
+
+    await pumpPage(
+      tester,
+      const QrShareSendPage(kind: ShareKind.network, ids: ['n1']),
+      size: const Size(1100, 640),
+    );
+
+    await tester.tap(find.text(strings.shareModeGuest).first);
+    await tester.pumpAndSettle();
+
+    final optionsRect = tester.getRect(find.byType(ShareExtraOptions));
+    final qrRectBefore = tester.getRect(find.byType(QrStreamCard));
+    expect(qrRectBefore.left, greaterThanOrEqualTo(optionsRect.right));
+
+    final summaryBefore = tester.getRect(find.text('alpha'));
+    await tester.drag(find.byType(ShareExtraOptions), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    final summaryAfter = tester.getRect(find.text('alpha'));
+    final qrRectAfter = tester.getRect(find.byType(QrStreamCard));
+    expect(summaryAfter.top, lessThan(summaryBefore.top));
+    expect(qrRectAfter, qrRectBefore);
   });
 }

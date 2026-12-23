@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:signals/signals.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,12 +18,15 @@ import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as stored;
+import '../../utils/acl_groups.dart';
 import '../../utils/crypto_utils.dart';
 import 'package:yukari_core/diagnostics/listener_conflicts.dart';
 import 'package:yukari_core/utils/line_formats.dart';
 import 'package:yukari_core/utils/network_config_patch.dart';
 
 import 'network_tun_access.dart';
+
+part 'editor_acl.dart';
 
 part 'editor_apply.dart';
 
@@ -97,6 +101,13 @@ class NetworkEditorController {
 
   final ReadonlySignal<NetworkBackend> _backend;
   final ReadonlySignal<Map<String, Instance>> _runningInstances;
+
+  /// Active backend used by this editor (shared with child pages such as ACL).
+  NetworkBackend get activeBackend => _backend.peek();
+
+  /// Running instance map observed by child pages such as the ACL editor.
+  ReadonlySignal<Map<String, Instance>> get runningInstances =>
+      _runningInstances;
 
   /// A deep, independent copy of the saved network, or null for an unknown id.
   final Signal<Network?> working = signal(null);
@@ -192,6 +203,16 @@ class NetworkEditorController {
   /// The static Magic DNS zones, for the static DNS zone editor.
   late final Signal<List<DnsZone>> dnsZones = signal(
     working.value?.dns?.zones ?? const [],
+  );
+
+  /// Declared ACL group names, shared as suggestions with linked editors.
+  late final Signal<List<String>> aclDeclaredGroups = signal(
+    declaredAclGroupsOf(working.value?.acl),
+  );
+
+  /// VPN portal WireGuard clients.
+  late final Signal<List<VpnPortalClient>> vpnPortalClients = signal(
+    List.unmodifiable(working.value?.vpnPortal?.clients ?? const []),
   );
 
   final _fields = <_FieldSignal<Object?>>[];
@@ -313,6 +334,8 @@ class NetworkEditorController {
       listeners,
       mappedListeners,
       dnsZones,
+      aclDeclaredGroups,
+      vpnPortalClients,
     ]) {
       signal.dispose();
     }

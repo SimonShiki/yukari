@@ -163,4 +163,15 @@ void main() {
       'beta',
     ]);
   });
+
+  test('accepts v3 bundles for backward compatibility', () {
+    final v3Bundle = jsonEncode({
+      'v': 3,
+      'kind': shareBundleKind,
+      'items': [
+        {...networkShare('alpha').toJson(), 'v': 3},
+      ],
+    });
+    expect(decodeShareItems(v3Bundle).single.name, 'alpha');
+  });
 }

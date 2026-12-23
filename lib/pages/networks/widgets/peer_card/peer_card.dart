@@ -1,17 +1,58 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/peer.dart';
 
+import '../../../../models/peer_card_data.dart';
 import '../../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../../widgets/overflow_text/overflow_text.dart';
-import '../../../../models/peer_card_data.dart';
+import 'credential_context_menu.dart';
+import 'peer_tag_chip.dart';
 
 class PeerCard extends StatelessWidget {
-  const PeerCard({super.key, required this.data});
+  const PeerCard({
+    super.key,
+    required this.data,
+    this.onShowLeaseQr,
+    this.onRenewLease,
+    this.onEditLease,
+    this.onRevokeLease,
+    this.leaseExpired = false,
+    this.leaseActionsBusy = false,
+  });
 
   final PeerCardData data;
+  final VoidCallback? onShowLeaseQr;
+  final VoidCallback? onRenewLease;
+  final VoidCallback? onEditLease;
+  final VoidCallback? onRevokeLease;
+  final bool leaseExpired;
+  final bool leaseActionsBusy;
 
   @override
   Widget build(BuildContext context) {
+    final lease = data.lease;
+    final hasMenu =
+        lease != null &&
+        (onShowLeaseQr != null ||
+            onRenewLease != null ||
+            onEditLease != null ||
+            onRevokeLease != null);
+    if (!hasMenu) return _buildContent(context);
+    return CredentialContextMenu(
+      credentialId: lease.credentialId,
+      expired: leaseExpired,
+      busy: leaseActionsBusy,
+      onShowQr: onShowLeaseQr,
+      onRenew: onRenewLease,
+      onEdit: onEditLease,
+      onRevoke: onRevokeLease,
+      builder: (context, menuButton) => _buildContent(
+        context,
+        menuButton: menuButton,
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, {Widget? menuButton}) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final textTheme = theme.textTheme;
@@ -38,7 +79,7 @@ class PeerCard extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: textScaler.scale(64)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: EdgeInsets.fromLTRB(16, 8, menuButton == null ? 16 : 8, 8),
         child: Row(
           children: [
             Expanded(
@@ -89,7 +130,7 @@ class PeerCard extends StatelessWidget {
                         ),
                       for (final protocol in data.protocols)
                         MetadataChip.protocol(protocol),
-                      for (final tag in data.tags) _PeerTagChip(tag: tag),
+                      for (final tag in data.tags) PeerTagChip(tag: tag),
                     ],
                   ),
                 ],
@@ -105,53 +146,10 @@ class PeerCard extends StatelessWidget {
               ),
               label: Text(data.connectionStatus, style: textTheme.labelSmall),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PeerTagChip extends StatelessWidget {
-  const _PeerTagChip({required this.tag});
-
-  final PeerTag tag;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (background, foreground) = switch (tag.tone) {
-      PeerTagTone.positive => (
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
-      ),
-      PeerTagTone.caution => (
-        colors.tertiaryContainer,
-        colors.onTertiaryContainer,
-      ),
-      PeerTagTone.neutral ||
-      null => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
-    };
-    // Tapping also shows the explanation, so it is reachable on touch.
-    return Tooltip(
-      message: tag.description,
-      triggerMode: TooltipTriggerMode.tap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
-        decoration: ShapeDecoration(
-          color: background,
-          shape: const StadiumBorder(),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            Icon(tag.icon, size: 14, color: foreground),
-            Text(
-              tag.label,
-              style: theme.textTheme.labelSmall?.copyWith(color: foreground),
-            ),
+            if (menuButton != null) ...[
+              const SizedBox(width: 4),
+              menuButton,
+            ],
           ],
         ),
       ),

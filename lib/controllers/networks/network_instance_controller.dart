@@ -1,20 +1,25 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:signals/signals.dart';
 
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/log_entry.dart';
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/deep_equals.dart';
 
+import '../../models/peer_card_data.dart';
 import '../../signals/backend.dart' as backends;
 import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
-import '../../models/peer_card_data.dart';
-
+import '../../utils/acl_groups.dart';
+import '../../utils/crypto_utils.dart';
 import '../signal_scope.dart';
 
+part 'instance_credentials.dart';
 part 'instance_logs.dart';
 
 /// The tabs of the instance page, and the tab a route asks for.
@@ -23,7 +28,7 @@ enum InstanceTab { peers, logs }
 /// The log categories the instance page can filter by.
 enum LogFilter { all, errors, peers, connections, listeners }
 
-/// One network's instance page: its peers, and its recorded events.
+/// One network's instance page: its peers, credentials, and recorded events.
 class NetworkInstanceController with SignalScope {
   NetworkInstanceController({
     required this.id,
@@ -31,8 +36,11 @@ class NetworkInstanceController with SignalScope {
     Signal<InstanceTab>? tab,
     NetworkBackend? backend,
     this.refreshInterval = const Duration(seconds: 2),
+    this.showMessage,
+    DateTime Function()? clock,
   }) : _tab = tab,
-       _injected = backend {
+       _injected = backend,
+       _clock = clock ?? DateTime.now {
     // The route's tab, or the list page's, drives the page's own selection.
     if (tab != null) {
       addCleanup(
@@ -42,6 +50,13 @@ class NetworkInstanceController with SignalScope {
         }),
       );
     }
+    addCleanup(
+      effect(() {
+        final creds =
+            network.value?.managedCredentials ?? const <ManagedCredential>[];
+        _syncCredentials(creds);
+      }),
+    );
   }
 
   /// Key of the network in the saved network collection.
@@ -52,6 +67,8 @@ class NetworkInstanceController with SignalScope {
   final Signal<InstanceTab>? _tab;
   final Duration refreshInterval;
   final NetworkBackend? _injected;
+  final void Function(String message)? showMessage;
+  final DateTime Function() _clock;
 
   /// The tab the page shows. The page syncs its `TabController` with this, and
   /// calls [selectTab] when the user switches tabs.
@@ -89,6 +106,11 @@ class NetworkInstanceController with SignalScope {
     () => instance.value != null,
   );
 
+  /// Whether to show the runtime ACL status entry in the AppBar.
+  late final ReadonlySignal<bool> showAclStatsAction = derive(
+    () => isRunning.value && network.value?.acl != null,
+  );
+
   /// The error message EasyTier reported when the instance failed, or null.
   late final ReadonlySignal<String?> errorMessage = derive(
     () => instance.value?.errorMessage,
@@ -108,24 +130,71 @@ class NetworkInstanceController with SignalScope {
     () => _matching(filter.value),
   );
 
+  late final Signal<Map<String, ManagedCredential>> _credentialsByPublicKey =
+      own(const {});
+  late final Signal<DateTime> _clockNow = own(_clock());
+  late final Signal<bool> _updatingCredentials = own(false);
+
+  /// Declared ACL group names on this network, for credential edit suggestions.
+  List<String> get declaredAclGroups => declaredAclGroupsOf(network.peek()?.acl);
+
+  /// Whether a credential mutation is currently persisting or hot-patching.
+  ReadonlySignal<bool> get updatingCredentials => _updatingCredentials;
+
   /// This device first, then the peers in EasyTier order.
   late final ReadonlySignal<List<PeerCardData>> peerCards = derive(() {
     final current = instance.value;
     if (current == null) return const [];
     final strings = l10n.value;
+    final credentialsByKey = _credentialsByPublicKey.value;
+    // Only subscribe to the wall-clock signal when lease tags need it, so
+    // ordinary networks keep peer cards stable across ticks.
+    final now = credentialsByKey.isNotEmpty ? _clockNow.value : null;
     return [
       if (current.myself case final self?) PeerCardData.fromSelf(self, strings),
-      for (final peer in current.peers) PeerCardData.fromPeer(peer, strings),
+      for (final peer in current.peers)
+        PeerCardData.fromPeer(
+          peer,
+          strings,
+          credential: _matchCredential(peer, credentialsByKey),
+          now: now,
+        ),
     ];
   });
 
+  /// Managed credentials not currently matched to any online peer.
+  late final ReadonlySignal<List<ManagedCredential>> unmatchedCredentials =
+      derive(() {
+        final creds = network.value?.managedCredentials;
+        if (creds == null || creds.isEmpty) return const [];
+        final byKey = _credentialsByPublicKey.value;
+        final matchedIds = <String>{};
+        if (instance.value case final current?) {
+          for (final peer in current.peers) {
+            if (_matchCredential(peer, byKey) case final cred?) {
+              matchedIds.add(cred.id);
+            }
+          }
+        }
+        return List<ManagedCredential>.unmodifiable([
+          for (final cred in creds)
+            if (!matchedIds.contains(cred.id)) cred,
+        ]);
+      });
+
   final _counts = <LogFilter, Computed<int>>{};
+  final _publicKeyCache = <String, String?>{};
+  List<Map<String, dynamic>>? _lastCredentialsSnapshot;
+  int _credentialDerivationGen = 0;
   bool _refreshing = false;
   bool _disposed = false;
   bool _active = false;
   Timer? _timer;
 
   NetworkBackend get _backend => _injected ?? backends.backend.value;
+
+  /// Active backend used by this controller (passed to runtime ACL status).
+  NetworkBackend get activeBackend => _backend;
 
   /// Selects [tab], which the route's tab signal follows when it has one.
   void selectTab(InstanceTab tab) {
@@ -141,8 +210,12 @@ class NetworkInstanceController with SignalScope {
     _timer?.cancel();
     _timer = null;
     if (!active) return;
+    _tickClockIfNeeded();
     unawaited(refresh());
-    _timer = Timer.periodic(refreshInterval, (_) => unawaited(refresh()));
+    _timer = Timer.periodic(refreshInterval, (_) {
+      _tickClockIfNeeded();
+      unawaited(refresh());
+    });
   }
 
   /// Collects every running instance into the shared store, swallowing
@@ -164,6 +237,9 @@ class NetworkInstanceController with SignalScope {
     _active = false;
     _timer?.cancel();
     _timer = null;
+    _credentialDerivationGen++;
+    _publicKeyCache.clear();
+    _lastCredentialsSnapshot = null;
     _counts.clear();
     // [loaded] lives in the shared store, which outlives this controller.
     disposeSignals();

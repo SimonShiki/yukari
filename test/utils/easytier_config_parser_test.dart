@@ -319,4 +319,51 @@ expiry_unix = 100
       throwsFormatException,
     );
   });
+
+  test('round-trips full ACL config through TOML and EasyTier parseConfig', () {
+    final network = Network()
+      ..networkName = 'acl-net'
+      ..acl = AclConfig(
+        group: AclGroupInfo(
+          declares: [
+            AclGroupIdentity(groupName: 'ops', groupSecret: 'ops-secret'),
+          ],
+          members: ['ops'],
+        ),
+        chains: [
+          AclChain(
+            name: 'inbound_policy',
+            chainType: AclChainType.inbound,
+            description: 'Main inbound chain',
+            enabled: true,
+            defaultAction: AclAction.drop,
+            rules: [
+              AclRule(
+                name: 'allow_ssh',
+                description: 'SSH from ops',
+                priority: 1000,
+                enabled: true,
+                protocol: AclProtocol.tcp,
+                ports: ['22', '2222'],
+                sourceIps: ['10.0.0.0/24'],
+                destinationIps: ['10.0.0.10/32'],
+                sourcePorts: ['1024-65535'],
+                action: AclAction.allow,
+                rateLimit: 100,
+                burstLimit: 200,
+                stateful: true,
+                sourceGroups: ['ops'],
+                destinationGroups: ['servers'],
+              ),
+            ],
+          ),
+        ],
+      );
+
+    final toml = network.toEasyTierToml();
+    expect(() => ffi.parseConfig(toml), returnsNormally);
+
+    final reparsed = parseEasyTierConfig(toml);
+    expect(reparsed.acl!.toJson(), network.acl!.toJson());
+  });
 }

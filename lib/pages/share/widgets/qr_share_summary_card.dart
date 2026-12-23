@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../share/share_document.dart';
+import '../../../utils/credential_format.dart';
 import '../../../widgets/card_surface/card_surface.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
 import 'share_config_summary.dart';
@@ -65,7 +66,11 @@ class QrShareSummaryCard extends StatelessWidget {
             if (network && document.configs != null)
               for (final line in [
                 formatAddressFamilySummary(document.configs!, l10n),
-                formatSecuritySummary(document.configs!, l10n),
+                formatSecuritySummary(
+                  document.configs!,
+                  l10n,
+                  isGuest: document.isGuest,
+                ),
                 formatOptionalConfigsSummary(document.configs!, l10n),
               ].nonNulls)
                 Text(
@@ -74,7 +79,24 @@ class QrShareSummaryCard extends StatelessWidget {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-            if (network && document.hasSecret)
+            if (network && document.guest != null)
+              Text(
+                l10n.shareSummaryGuestCredential(
+                  document.guest!.id,
+                  document.guest!.expiryUnix == 0
+                      ? l10n.credentialPermanent
+                      : formatLeaseExpiryTimestamp(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            document.guest!.expiryUnix * 1000,
+                            isUtc: true,
+                          ),
+                        ),
+                ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            if (network && document.hasSecret && !document.isGuest)
               Text(
                 l10n.shareQrSecretWarning,
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.error),

@@ -31,9 +31,27 @@ void main() {
         allowedProxyCidrs: const ['10.0.0.0/24'],
         reusable: false,
       ),
-    ];
+    ]
+    ..acl = AclConfig(
+      group: AclGroupInfo(
+        declares: [
+          AclGroupIdentity(
+            groupName: 'ops',
+            groupSecret: 'SENTINEL_ACL_GROUP_SECRET',
+          ),
+        ],
+        members: ['ops'],
+      ),
+      chains: [
+        AclChain(
+          name: 'inbound_ops',
+          chainType: AclChainType.inbound,
+          defaultAction: AclAction.drop,
+        ),
+      ],
+    );
 
-  test('redactNetworkJson removes all 4 secret types and keeps metadata', () {
+  test('redactNetworkJson removes all 5 secret types and keeps metadata', () {
     final json = redactNetworkJson(sampleWithSecrets());
     final encoded = jsonEncode(json);
 
@@ -41,6 +59,14 @@ void main() {
     expect(encoded, isNot(contains('SENTINEL_WG_PRIVATE_KEY')));
     expect(encoded, isNot(contains(privateKey32)));
     expect(encoded, isNot(contains('SENTINEL_CRED_SECRET')));
+    expect(encoded, isNot(contains('SENTINEL_ACL_GROUP_SECRET')));
+
+    final acl = json['acl'] as Map<String, Object?>;
+    final group = (acl['acl_v1'] as Map<String, Object?>)['group'] as Map<String, Object?>;
+    final declares = group['declares'] as List<Object?>;
+    expect(declares, [
+      {'group_name': 'ops'},
+    ]);
 
     expect(json['hasSecret'], isTrue);
     expect(json.containsKey('networkSecret'), isFalse);
@@ -78,13 +104,16 @@ void main() {
     expect(redactedToml, isNot(contains('SENTINEL_WG_PRIVATE_KEY')));
     expect(redactedToml, isNot(contains(privateKey32)));
     expect(redactedToml, isNot(contains('SENTINEL_CRED_SECRET')));
+    expect(redactedToml, isNot(contains('SENTINEL_ACL_GROUP_SECRET')));
     expect(redactedToml, contains('PUBLIC_KEY_OK'));
     expect(redactedToml, contains('cred-1'));
+    expect(redactedToml, contains('inbound_ops'));
 
     expect(fullToml, contains('SENTINEL_NETWORK_SECRET'));
     expect(fullToml, contains('SENTINEL_WG_PRIVATE_KEY'));
     expect(fullToml, contains(privateKey32));
     expect(fullToml, contains('SENTINEL_CRED_SECRET'));
+    expect(fullToml, contains('SENTINEL_ACL_GROUP_SECRET'));
   });
 
   test('redacts URI credentials in JSON and non-secret TOML and keeps PortForward.comment', () {

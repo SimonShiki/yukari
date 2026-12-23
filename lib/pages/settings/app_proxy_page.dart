@@ -27,12 +27,7 @@ class _AppProxyPageState extends State<AppProxyPage> {
   static const double _searchBarHeight = 72;
 
   late final AppProxyController _controller =
-      widget.controller ??
-      AppProxyController(
-        showMessage: (message) {
-          if (mounted) showAppSnackBar(context, message);
-        },
-      );
+      widget.controller ?? AppProxyController(showMessage: showSnackBar);
 
   @override
   void initState() {

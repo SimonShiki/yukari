@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
+import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
+import 'package:yukari_core/models/network_components.dart';
 
 import '../../controllers/share/qr_share_send_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../share/share_document.dart';
+import '../../share/share_options.dart';
 import '../../share/share_self_peer.dart';
 import '../../share/share_targets.dart';
 import '../../signals/networks.dart' as networks;
@@ -12,7 +16,7 @@ import '../../widgets/empty_state/empty_state.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/qr_share_summary_card.dart';
 import 'widgets/share_extra_options.dart';
-import 'widgets/share_page_body.dart';
+import 'widgets/share_send_layout.dart';
 import 'widgets/qr_stream_card.dart';
 import 'widgets/qr_stream_settings.dart';
 
@@ -24,6 +28,10 @@ class QrShareSendPage extends StatefulWidget {
     required this.kind,
     required this.ids,
     this.controller,
+    this.initialMode = ShareMode.member,
+    this.initialCredentialId,
+    this.initialCredential,
+    this.backend,
   });
 
   /// Whether [ids] name saved networks or bookmarks.
@@ -34,6 +42,18 @@ class QrShareSendPage extends StatefulWidget {
 
   /// A controller for tests; the page resolves and owns its own otherwise.
   final QrShareSendController? controller;
+
+  /// Initial mode when sharing a single network.
+  final ShareMode initialMode;
+
+  /// Existing credential ID to re-show in guest mode without re-issuing.
+  final String? initialCredentialId;
+
+  /// Existing credential instance to re-show in guest mode without re-issuing.
+  final ManagedCredential? initialCredential;
+
+  /// Optional backend override for guest issuance hot-patching in tests.
+  final NetworkBackend? backend;
 
   @override
   State<QrShareSendPage> createState() => _QrShareSendPageState();
@@ -62,10 +82,42 @@ class _QrShareSendPageState extends State<QrShareSendPage>
       _unavailable = target.reason ?? ShareUnavailableReason.unsupported;
       return;
     }
+    final singleNetworkId =
+        widget.kind == ShareKind.network && widget.ids.length == 1
+        ? widget.ids.single
+        : null;
+    ManagedCredential? initialCred;
+    if (widget.initialCredential != null ||
+        widget.initialCredentialId != null) {
+      if (singleNetworkId == null) {
+        _unavailable = ShareUnavailableReason.unsupported;
+        return;
+      }
+      initialCred =
+          widget.initialCredential ??
+          networks
+              .latestNetwork(singleNetworkId)
+              ?.managedCredentials
+              .where((c) => c.id == widget.initialCredentialId)
+              .firstOrNull;
+      if (initialCred == null ||
+          initialCred.id.trim().isEmpty ||
+          initialCred.secret.trim().isEmpty ||
+          !isValidPrivateKey(initialCred.secret) ||
+          initialCred.expiryUnix < 0) {
+        _unavailable = ShareUnavailableReason.unsupported;
+        return;
+      }
+    }
     final controller = QrShareSendController(
       documents: target.documents,
       refreshRate: View.of(context).display.refreshRate,
       extras: target.extras,
+      networkId: singleNetworkId,
+      initialMode: initialCred != null ? ShareMode.guest : widget.initialMode,
+      initialGuestCredential: initialCred,
+      backend: widget.backend,
+      showMessage: showSnackBar,
       resolve: (options) =>
           resolveShareItems(widget.kind, widget.ids, options: options),
       resolvePublicKeys: widget.kind != ShareKind.network
@@ -82,9 +134,9 @@ class _QrShareSendPageState extends State<QrShareSendPage>
               return resolved;
             },
     );
-    // The page owns this controller, so it starts the stream: opening the share
-    // is the user asking to send, not asking to press play first.
-    controller.play();
+    // Start streaming automatically when documents are ready (never in unissued
+    // guest mode, where documents stay empty until issued).
+    if (controller.documents.value.isNotEmpty) controller.play();
     _own = controller;
   }
 
@@ -116,6 +168,7 @@ class _QrShareSendPageState extends State<QrShareSendPage>
   Future<void> _exportGif() async {
     final controller = _controller;
     if (controller == null || controller.exporting.value) return;
+    final l10n = context.l10n;
     try {
       final bytes = await controller.exportGif();
       if (bytes == null || !mounted) return;
@@ -125,13 +178,9 @@ class _QrShareSendPageState extends State<QrShareSendPage>
         mimeType: 'image/gif',
       );
       // A dismissed save dialog says nothing: the user chose not to save it.
-      if (written && mounted) {
-        showAppSnackBar(context, context.l10n.shareQrGifSaved);
-      }
+      if (written) showSnackBar(l10n.shareQrGifSaved);
     } catch (error) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.shareQrGifFailed('$error'));
-      }
+      showSnackBar(l10n.shareQrGifFailed('$error'));
     }
   }
 
@@ -146,20 +195,17 @@ class _QrShareSendPageState extends State<QrShareSendPage>
     );
   }
 
-  Widget _content(QrShareSendController controller) => SharePageBody(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        SignalBuilder(
-          builder: (context) => QrShareSummaryCard(
-            documents: controller.summaryDocuments.value,
-          ),
-        ),
-        ShareExtraOptions(controller: controller),
-        QrStreamCard(controller: controller),
-        QrStreamSettings(controller: controller, onExportGif: _exportGif),
-      ],
+  Widget _content(QrShareSendController controller) => ShareSendLayout(
+    summary: SignalBuilder(
+      builder: (context) => QrShareSummaryCard(
+        documents: controller.summaryDocuments.value,
+      ),
+    ),
+    options: ShareExtraOptions(controller: controller),
+    streamCard: QrStreamCard(controller: controller),
+    streamSettings: QrStreamSettings(
+      controller: controller,
+      onExportGif: _exportGif,
     ),
   );
 

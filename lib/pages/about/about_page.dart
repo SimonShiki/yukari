@@ -34,9 +34,8 @@ class _AboutPageState extends State<AboutPage> {
   late final AboutController _controller =
       widget.controller ?? _createController();
 
-  AboutController _createController() => AboutController(
-    showMessage: (message) => showAppSnackBar(context, message),
-  );
+  AboutController _createController() =>
+      AboutController(showMessage: showSnackBar);
 
   @override
   void initState() {

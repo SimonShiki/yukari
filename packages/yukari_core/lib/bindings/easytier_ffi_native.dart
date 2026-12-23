@@ -239,3 +239,26 @@ void patchNetworkConfig(String instanceName, Map<String, Object?> patch) {
     },
   );
 }
+
+/// Fetches runtime ACL statistics for the running instance named
+/// [instanceName] via `api.instance.AclManageRpcService/GetAclStats`.
+///
+/// Uses `instance_selector.name` in the request payload rather than
+/// `domainName` because EasyTier rejects ambiguous domain selectors when
+/// multiple instances run simultaneously.
+Map<String, Object?>? getAclStats(String instanceName) {
+  final response = callJsonRpc(
+    serviceName: 'api.instance.AclManageRpcService',
+    methodName: 'GetAclStats',
+    payload: {
+      'instance': {
+        'instance_selector': {'name': instanceName},
+      },
+    },
+  );
+  if (response == null) return null;
+  if (response is! Map<String, Object?>) {
+    throw const FormatException('GetAclStats did not return a JSON object');
+  }
+  return response;
+}

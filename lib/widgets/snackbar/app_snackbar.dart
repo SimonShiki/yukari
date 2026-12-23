@@ -46,6 +46,17 @@ void showAppSnackBar(BuildContext context, String message) {
   );
 }
 
+/// Snackbar helper for [State] subclasses.
+extension AppSnackBarState on State {
+  /// Shows [message] in a Material 3 snackbar while this state is [mounted].
+  ///
+  /// Checks [mounted] before reading [context] so callbacks invoked after
+  /// unmount return safely instead of throwing from [State.context].
+  void showSnackBar(String message) {
+    if (mounted) showAppSnackBar(context, message);
+  }
+}
+
 /// The text of an app snackbar, and the snackbar's exit animation.
 ///
 /// Material 3's floating snackbar animates its height on the way in but not on
