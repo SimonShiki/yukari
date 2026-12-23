@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -45,6 +46,7 @@ final class Peer {
     this.virtualIpv6,
     this.fecActive = false,
     this.fecRecovered = 0,
+    this.remotePublicKey,
   });
 
   final String id;
@@ -72,6 +74,9 @@ final class Peer {
   /// Total packets recovered by UDP FEC across connections to this peer.
   final int fecRecovered;
 
+  /// Remote Noise static public key, normalized as standard base64 when known.
+  final String? remotePublicKey;
+
   factory Peer.fromJson(Map<String, Object?> json) {
     final route = json['route'] as Map<String, Object?>?;
     if (route == null) {
@@ -83,10 +88,14 @@ final class Peer {
     Map<String, Object?> connection = const {};
     var fecActive = false;
     var fecRecovered = 0;
+    String? remotePublicKey;
     final protocols = <NodeProtocol>{};
     for (final conn in connections) {
       if (conn is! Map<String, Object?>) continue;
       if (connection.isEmpty) connection = conn;
+      remotePublicKey ??= _parseRemotePublicKey(
+        conn['noise_remote_static_pubkey'],
+      );
       if (conn['fec'] case final Map<String, Object?> fec) {
         if (fec['active'] == true) fecActive = true;
         fecRecovered += _int(fec['recovered']);
@@ -129,6 +138,7 @@ final class Peer {
         connection['secure_auth_level'],
       ),
       protocols: protocols.toList(growable: false),
+      remotePublicKey: remotePublicKey,
     );
   }
 
@@ -256,6 +266,30 @@ final class Peer {
     'SymmetricEasyInc',
     'SymmetricEasyDec',
   ];
+
+  static String? _parseRemotePublicKey(Object? raw) {
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return null;
+      try {
+        final bytes = base64.decode(base64.normalize(trimmed));
+        return bytes.length == 32 ? base64.encode(bytes) : null;
+      } on FormatException {
+        return null;
+      }
+    }
+    if (raw is List<Object?>) {
+      if (raw.length != 32) return null;
+      final bytes = Uint8List(32);
+      for (var i = 0; i < 32; i++) {
+        final entry = raw[i];
+        if (entry is! int || entry < 0 || entry > 255) return null;
+        bytes[i] = entry;
+      }
+      return base64.encode(bytes);
+    }
+    return null;
+  }
 
   static int _int(Object? value) => switch (value) {
     int value => value,

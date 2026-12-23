@@ -7,6 +7,7 @@ import '../../controllers/networks/network_instance_controller.dart';
 import '../../l10n/l10n.dart';
 import 'widgets/missing_network_state.dart';
 import '../../widgets/foreground_active.dart';
+import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/instance_tabs.dart';
 
 export '../../controllers/networks/network_instance_controller.dart' show InstanceTab;
@@ -52,6 +53,9 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
         id: widget.id,
         initialTab: widget.initialTab ?? InstanceTab.peers,
         tab: widget.tab,
+        showMessage: (message) {
+          if (mounted) showAppSnackBar(context, message);
+        },
       );
   late final TabController _tabs = TabController(
     length: 2,

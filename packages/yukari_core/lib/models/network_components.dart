@@ -109,6 +109,28 @@ final class ManagedCredential {
   List<String> allowedProxyCidrs;
   bool reusable;
 
+  ManagedCredential copyWith({
+    String? id,
+    String? secret,
+    int? expiryUnix,
+    List<String>? groups,
+    bool? allowRelay,
+    List<String>? allowedProxyCidrs,
+    bool? reusable,
+  }) => ManagedCredential(
+    id: id ?? this.id,
+    secret: secret ?? this.secret,
+    expiryUnix: expiryUnix ?? this.expiryUnix,
+    groups: List<String>.from(groups ?? this.groups),
+    allowRelay: allowRelay ?? this.allowRelay,
+    allowedProxyCidrs: List<String>.from(
+      allowedProxyCidrs ?? this.allowedProxyCidrs,
+    ),
+    reusable: reusable ?? this.reusable,
+  );
+
+  ManagedCredential copy() => copyWith();
+
   factory ManagedCredential.fromJson(Map<String, dynamic> json) =>
       _$ManagedCredentialFromJson(json);
 

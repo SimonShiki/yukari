@@ -161,4 +161,22 @@ void main() {
     expect(ok.status, InstanceStatus.running);
     expect(ok.errorMessage, isNull);
   });
+
+  test('reads noise_remote_static_pubkey from peer connections', () {
+    final bytes = List<int>.generate(32, (i) => i + 5);
+    final expected = base64.encode(bytes);
+    final json = collected();
+    final pair =
+        (json['peer_route_pairs'] as List<Object?>).single
+            as Map<String, Object?>;
+    final conn =
+        ((pair['peer'] as Map<String, Object?>)['conns'] as List<Object?>)
+                .single
+            as Map<String, Object?>;
+    conn['noise_remote_static_pubkey'] = bytes;
+
+    final instance = Instance.fromJsonAndNetwork(json, Network());
+    expect(instance.peers.single.remotePublicKey, expected);
+    expect(instance.myself!.remotePublicKey, isNull);
+  });
 }

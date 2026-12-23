@@ -31,6 +31,17 @@ String? validateCidr(String value, InternetAddressType type) {
       : l10n.value.validationIpv6Cidr;
 }
 
+/// A non-empty IPv4 or IPv6 CIDR such as `192.168.1.0/24` or `fd00::/64`.
+String? validateAnyCidr(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isNotEmpty &&
+      (core_rules.isValidCidr(trimmed, InternetAddressType.IPv4) ||
+          core_rules.isValidCidr(trimmed, InternetAddressType.IPv6))) {
+    return null;
+  }
+  return l10n.value.validationCidr(value);
+}
+
 /// A DHCP IPv4 subnet must be a network address with at least two usable
 /// host addresses, as required by EasyTier's DHCP allocator.
 String? validateDhcpIpv4Cidr(String value) {

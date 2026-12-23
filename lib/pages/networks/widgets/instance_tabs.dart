@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:m3e_core/m3e_core.dart';
@@ -8,7 +9,9 @@ import '../../../controllers/networks/network_instance_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/empty_state/empty_state.dart';
 import 'log_entry/log_entry_list.dart';
+import 'peer_card/credential_actions.dart';
 import 'peer_card/peer_card.dart';
+import 'peer_card/unmatched_credential_card.dart';
 
 /// The peers of one running network, this device first.
 class InstancePeersTab extends StatelessWidget {
@@ -38,9 +41,10 @@ class InstancePeersTab extends StatelessWidget {
         );
       }
       final peers = controller.peerCards.value;
-      return CustomScrollView(
-        slivers: [
-          if (peers.isEmpty)
+      final unmatched = controller.unmatchedCredentials.value;
+      if (peers.isEmpty && unmatched.isEmpty) {
+        return CustomScrollView(
+          slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
@@ -48,8 +52,17 @@ class InstancePeersTab extends StatelessWidget {
                 title: l10n.networkNoPeers,
                 message: l10n.networkNoPeersDescription,
               ),
-            )
-          else
+            ),
+          ],
+        );
+      }
+      final hasLeases =
+          unmatched.isNotEmpty || peers.any((peer) => peer.lease != null);
+      final busy = hasLeases && controller.updatingCredentials.value;
+      final now = hasLeases ? controller.currentTime : null;
+      return CustomScrollView(
+        slivers: [
+          if (peers.isNotEmpty)
             SliverLayoutBuilder(
               builder: (context, constraints) {
                 // Keep the peers in an 840px max-width column on wide windows,
@@ -59,16 +72,116 @@ class InstancePeersTab extends StatelessWidget {
                   (constraints.crossAxisExtent - 840) / 2,
                 );
                 return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16 + inset, 12, 16 + inset, 96),
+                  padding: EdgeInsets.fromLTRB(
+                    16 + inset,
+                    12,
+                    16 + inset,
+                    unmatched.isEmpty ? 96 : 24,
+                  ),
                   sliver: SliverM3ESegmentedList(
                     itemCount: peers.length,
-                    itemBuilder: (context, index) =>
-                        PeerCard(data: peers[index]),
+                    itemBuilder: (context, index) {
+                      final peer = peers[index];
+                      final lease = peer.lease;
+                      if (lease == null || now == null) {
+                        return PeerCard(data: peer);
+                      }
+                      final expired = lease.isExpiredAt(now);
+                      return PeerCard(
+                        data: peer,
+                        leaseExpired: expired,
+                        leaseActionsBusy: busy,
+                        onRenewLease: () => unawaited(
+                          promptRenewCredential(
+                            context,
+                            controller,
+                            lease.credentialId,
+                          ),
+                        ),
+                        onEditLease: () => unawaited(
+                          promptEditCredential(
+                            context,
+                            controller,
+                            lease.credentialId,
+                          ),
+                        ),
+                        onRevokeLease: () => unawaited(
+                          promptRevokeCredential(
+                            context,
+                            controller,
+                            lease.credentialId,
+                            expired: expired,
+                          ),
+                        ),
+                      );
+                    },
                     padding: const EdgeInsets.all(12),
                   ),
                 );
               },
             ),
+          if (unmatched.isNotEmpty && now != null) ...[
+            SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final inset = math.max(
+                  0.0,
+                  (constraints.crossAxisExtent - 840) / 2,
+                );
+                return SliverPadding(
+                  padding: EdgeInsets.fromLTRB(32 + inset, 8, 32 + inset, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      l10n.credentialUnmatchedSection,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final inset = math.max(
+                  0.0,
+                  (constraints.crossAxisExtent - 840) / 2,
+                );
+                return SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 96),
+                  sliver: SliverM3ESegmentedList(
+                    itemCount: unmatched.length,
+                    itemBuilder: (context, index) {
+                      final cred = unmatched[index];
+                      final expired =
+                          cred.expiryUnix > 0 &&
+                          cred.expiryUnix * 1000 <=
+                              now.toUtc().millisecondsSinceEpoch;
+                      return UnmatchedCredentialCard(
+                        credential: cred,
+                        now: now,
+                        busy: busy,
+                        onRenew: () => unawaited(
+                          promptRenewCredential(context, controller, cred.id),
+                        ),
+                        onEdit: () => unawaited(
+                          promptEditCredential(context, controller, cred.id),
+                        ),
+                        onRevoke: () => unawaited(
+                          promptRevokeCredential(
+                            context,
+                            controller,
+                            cred.id,
+                            expired: expired,
+                          ),
+                        ),
+                      );
+                    },
+                    padding: const EdgeInsets.all(12),
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       );
     },

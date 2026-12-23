@@ -171,4 +171,5 @@ bool _samePeer(Peer? a, Peer? b) =>
         a.virtualIpv4 == b.virtualIpv4 &&
         a.virtualIpv6 == b.virtualIpv6 &&
         a.fecActive == b.fecActive &&
-        a.fecRecovered == b.fecRecovered);
+        a.fecRecovered == b.fecRecovered &&
+        a.remotePublicKey == b.remotePublicKey);

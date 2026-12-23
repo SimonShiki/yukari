@@ -1897,5 +1897,160 @@
         "type": "String"
       }
     }
+  },
+  "peerLeaseRemaining": "Lease {id} · {remaining} left",
+  "@peerLeaseRemaining": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "peerLeaseExpired": "Lease {id} · Expired",
+  "@peerLeaseExpired": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "peerLeasePermanent": "Lease {id} · Permanent",
+  "@peerLeasePermanent": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRemaining": "{remaining} left",
+  "@credentialRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialPermanent": "Permanent",
+  "credentialStatusPending": "Pending",
+  "credentialStatusExpired": "Expired",
+  "credentialExpiresAt": "Expires: {time}",
+  "@credentialExpiresAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialExpiredAt": "Expired: {time}",
+  "@credentialExpiredAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialExpiresNever": "Expires: Never",
+  "credentialTooltipGroups": "Groups: {groups}",
+  "@credentialTooltipGroups": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialTooltipUsageReusable": "Usage: Reusable",
+  "credentialTooltipUsageOneTime": "Usage: One-time",
+  "credentialTooltipRelayAllowed": "Relay: Allowed",
+  "credentialTooltipRelayDenied": "Relay: Denied",
+  "credentialTooltipProxyCidrs": "Allowed proxy CIDRs: {cidrs}",
+  "@credentialTooltipProxyCidrs": {
+    "placeholders": {
+      "cidrs": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialOneTime": "One-time",
+  "credentialRelayAllowed": "Relay",
+  "credentialUnmatchedSection": "Pending / expired credentials",
+  "credentialRenew": "Renew lease",
+  "credentialEditPermissions": "Edit permissions",
+  "credentialRevoke": "Revoke",
+  "credentialCleanUp": "Remove",
+  "credentialRenewTitle": "Renew {id}",
+  "@credentialRenewTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRenewConfirm": "Renew",
+  "credentialRenewPreset1h": "+1h",
+  "credentialRenewPreset24h": "+24h",
+  "credentialRenewPreset7d": "+7d",
+  "credentialRenewCustom": "Custom",
+  "credentialRenewCustomAmount": "Duration",
+  "credentialRenewUnitMinutes": "Minutes",
+  "credentialRenewUnitHours": "Hours",
+  "credentialRenewUnitDays": "Days",
+  "credentialEditTitle": "Edit permissions for {id}",
+  "@credentialEditTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialGroups": "Groups",
+  "credentialGroupsHelper": "ACL groups this credential belongs to",
+  "credentialAllowedProxyCidrs": "Allowed proxy CIDRs",
+  "credentialAllowedProxyCidrsHelper": "IPv4 or IPv6 CIDR subnets this peer may proxy",
+  "credentialAllowRelay": "Allow relay",
+  "credentialAllowRelaySubtitle": "Let this peer relay traffic for other peers",
+  "credentialReusable": "Reusable",
+  "credentialReusableSubtitle": "Allow reconnecting with this credential multiple times",
+  "credentialRevokeTitle": "Revoke {id}?",
+  "@credentialRevokeTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialRevokeDescription": "This peer will no longer be allowed to authenticate with credential “{id}”.",
+  "@credentialRevokeDescription": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialCleanUpTitle": "Remove {id}?",
+  "@credentialCleanUpTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "credentialCleanUpDescription": "Remove expired credential “{id}” from this network?",
+  "@credentialCleanUpDescription": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "validationCidr": "Invalid IPv4 or IPv6 CIDR: {value}",
+  "@validationCidr": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
   }
 }

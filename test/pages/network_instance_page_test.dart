@@ -11,9 +11,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari/controllers/networks/network_instance_controller.dart';
 import 'package:yukari/pages/networks/network_instance_page.dart';
+import 'package:yukari/pages/networks/widgets/peer_card/unmatched_credential_card.dart';
 import 'package:yukari/signals/instance_logs.dart';
 import 'package:yukari/signals/instances.dart';
 import 'package:yukari/signals/networks.dart' as saved;
+import 'package:yukari/utils/crypto_utils.dart';
+import 'package:yukari_core/models/models.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -555,6 +558,196 @@ void main() {
     expect(find.text(strings.cardFailed), findsOneWidget);
     expect(find.text('Address already in use (os error 98)'), findsOneWidget);
   });
+
+  testWidgets('hides unmatched credentials section when network has none', (
+    tester,
+  ) async {
+    await tester.runAsync(seedNetworks);
+    await pumpInstance(tester);
+
+    expect(find.text(strings.credentialUnmatchedSection), findsNothing);
+    expect(find.byType(UnmatchedCredentialCard), findsNothing);
+  });
+
+  testWidgets(
+    'shows matched lease menu and pending/expired credential section flows',
+    (tester) async {
+      final fixedNow = DateTime.utc(2026, 12, 23, 12, 0);
+      final nowUnix = fixedNow.millisecondsSinceEpoch ~/ 1000;
+      final onlineSecret = base64.encode(List<int>.filled(32, 81));
+      final onlinePub = (await tester.runAsync(
+        () => derivePublicKey(onlineSecret),
+      ))!;
+      final pendingSecret = base64.encode(List<int>.filled(32, 82));
+      final expiredSecret = base64.encode(List<int>.filled(32, 83));
+
+      await tester.runAsync(
+        () => seedWith({
+          'n1': Network()
+            ..networkName = 'alpha'
+            ..managedCredentials = [
+              ManagedCredential(
+                id: 'online-guest',
+                secret: onlineSecret,
+                expiryUnix: nowUnix + 2 * 3600,
+              ),
+              ManagedCredential(
+                id: 'pending-guest',
+                secret: pendingSecret,
+                expiryUnix: nowUnix + 45 * 60,
+                reusable: false,
+                allowRelay: true,
+                groups: ['visitors'],
+              ),
+              ManagedCredential(
+                id: 'expired-guest',
+                secret: expiredSecret,
+                expiryUnix: nowUnix - 120,
+              ),
+            ],
+        }),
+      );
+
+      final collected = {
+        'running': true,
+        'my_node_info': {
+          'peer_id': 1,
+          'hostname': 'me',
+          'version': '2.7.0',
+          'stun_info': {'udp_nat_type': 'FullCone'},
+          'virtual_ipv4': {
+            'address': {'addr': (10 << 24) | (144 << 16) | 1},
+          },
+        },
+        'peer_route_pairs': [
+          {
+            'route': {
+              'peer_id': 2,
+              'hostname': 'peer-guest',
+              'next_hop_peer_id': 2,
+            },
+            'peer': {
+              'conns': [
+                {
+                  'peer_identity_type': 'Credential',
+                  'secure_auth_level': 'PeerVerified',
+                  'noise_remote_static_pubkey': onlinePub,
+                  'tunnel': {'tunnel_type': 'tcp'},
+                },
+              ],
+            },
+          },
+        ],
+      };
+
+      final controller = NetworkInstanceController(
+        id: 'n1',
+        backend: FakeBackend(collected: () => {'n1': collected}),
+        clock: () => fixedNow,
+      );
+      addTearDown(controller.dispose);
+      await pumpApp(
+        tester,
+        NetworkInstancePage(id: 'n1', controller: controller),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(strings.peerLeaseRemaining('online-guest', '2h')),
+        findsOneWidget,
+      );
+      expect(find.text(strings.credentialUnmatchedSection), findsOneWidget);
+      expect(find.byType(UnmatchedCredentialCard), findsNWidgets(2));
+      expect(find.text(strings.credentialStatusPending), findsOneWidget);
+      expect(find.text(strings.credentialStatusExpired), findsOneWidget);
+
+      Future<void> confirmAndWait(Finder button) async {
+        await saving(tester, () async {
+          await tester.tap(button);
+          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          await pumpEventQueue();
+          while (controller.updatingCredentials.peek() &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+        });
+      }
+
+      // Renew online guest with +1h preset.
+      await tester.tap(
+        find.byTooltip(strings.cardMoreOptions('online-guest')),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => tester.tap(find.text(strings.credentialRenew)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.credentialRenewPreset1h));
+      await tester.pumpAndSettle();
+      await confirmAndWait(find.text(strings.credentialRenewConfirm));
+      expect(controller.updatingCredentials.value, isFalse);
+      expect(
+        find.text(strings.peerLeaseRemaining('online-guest', '3h')),
+        findsOneWidget,
+      );
+
+      // Edit permissions on pending guest.
+      await tapVisible(
+        tester,
+        find.byTooltip(strings.cardMoreOptions('pending-guest')),
+      );
+      await tester.runAsync(
+        () => tester.tap(find.text(strings.credentialEditPermissions)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(field(strings.credentialGroups), 'team\ndev');
+      await tester.enterText(
+        field(strings.credentialAllowedProxyCidrs),
+        '192.168.1.0/24',
+      );
+      await confirmAndWait(find.text(strings.commonSave));
+      final pending = (await persisted('n1')).managedCredentials.firstWhere(
+        (c) => c.id == 'pending-guest',
+      );
+      expect(pending.groups, ['team', 'dev']);
+      expect(pending.allowedProxyCidrs, ['192.168.1.0/24']);
+
+      // Renew expired guest with custom duration (2 days).
+      await tapVisible(
+        tester,
+        find.byTooltip(strings.cardMoreOptions('expired-guest')),
+      );
+      await tester.runAsync(() => tester.tap(find.text(strings.credentialRenew)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.credentialRenewCustom));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(strings.credentialRenewCustomAmount), '2');
+      await tester.tap(find.text(strings.credentialRenewUnitDays));
+      await tester.pumpAndSettle();
+      await confirmAndWait(find.text(strings.credentialRenewConfirm));
+      final renewedExpired = (await persisted('n1')).managedCredentials
+          .firstWhere((c) => c.id == 'expired-guest');
+      expect(renewedExpired.expiryUnix, nowUnix + 2 * 86400);
+
+      // Remove both unmatched credentials; bottom section disappears.
+      for (final id in ['pending-guest', 'expired-guest']) {
+        await tapVisible(
+          tester,
+          find.byTooltip(strings.cardMoreOptions(id)),
+        );
+        await tester.runAsync(
+          () => tester.tap(find.text(strings.credentialRevoke)),
+        );
+        await tester.pumpAndSettle();
+        await confirmAndWait(
+          find.widgetWithText(FilledButton, strings.credentialRevoke),
+        );
+      }
+
+      expect(find.text(strings.credentialUnmatchedSection), findsNothing);
+      expect(find.byType(UnmatchedCredentialCard), findsNothing);
+    },
+  );
 }
 
 /// The EasyTier information of one running instance with one peer.

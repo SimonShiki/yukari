@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/node.dart';
 import 'package:yukari_core/models/peer.dart';
 
 import '../l10n/l10n.dart';
+import '../utils/credential_format.dart';
+import 'peer_lease_info.dart';
+
+export 'peer_lease_info.dart';
 
 enum PeerTagTone { neutral, positive, caution }
 
@@ -28,6 +33,7 @@ class PeerCardData {
     this.virtualIpv6,
     this.tags = const [],
     this.isSelf = false,
+    this.lease,
   });
 
   final String id;
@@ -43,7 +49,21 @@ class PeerCardData {
   /// Whether this is the local node rather than a remote peer.
   final bool isSelf;
 
-  factory PeerCardData.fromPeer(Peer peer, AppLocalizations l10n) {
+  /// Matched managed credential metadata when this peer authenticated with one.
+  final PeerLeaseInfo? lease;
+
+  factory PeerCardData.fromPeer(
+    Peer peer,
+    AppLocalizations l10n, {
+    ManagedCredential? credential,
+    DateTime? now,
+  }) {
+    final lease = credential == null
+        ? null
+        : PeerLeaseInfo.fromCredential(credential);
+    final identityTag = lease == null
+        ? _identityTag(peer.identityType, l10n)
+        : buildLeaseTag(lease, l10n, now ?? DateTime.now());
     return PeerCardData(
       id: peer.id,
       hostname: peer.hostname,
@@ -53,8 +73,9 @@ class PeerCardData {
       connectionType: peer.connectionType,
       virtualIpv4: peer.virtualIpv4,
       virtualIpv6: peer.virtualIpv6,
+      lease: lease,
       tags: [
-        ?_identityTag(peer.identityType, l10n),
+        ?identityTag,
         ?_securityTag(peer.secureAuthLevel, l10n),
         ?_fecTag(peer, l10n),
       ],
