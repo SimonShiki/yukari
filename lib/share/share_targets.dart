@@ -114,18 +114,21 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
 
   ShareDocument? preview;
   if (missingOrInvalidHost) {
+    final guest = options.guestCredential;
     final trimmedSecret = singleNetwork.networkSecret?.trim();
     preview = ShareDocument(
       kind: ShareKind.network,
       name: singleNetwork.networkName,
-      secret: trimmedSecret == null || trimmedSecret.isEmpty
+      secret: guest != null || trimmedSecret == null || trimmedSecret.isEmpty
           ? null
           : trimmedSecret,
+      guest: guest,
       configs: configsOf(
         singleNetwork,
         includeDns: options.includeDns,
         includeTransport: options.includeTransport,
         includeStun: options.includeStun,
+        forceSecureMode: guest != null,
       ),
       peers: const [],
     );
@@ -141,6 +144,8 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
     dnsConfigs: dnsConfigs,
     transportConfigs: transportConfigs,
     stunConfigs: stunConfigs,
+    guestModeAvailable: single,
+    secureModeEnabled: singleNetwork?.secureMode?.enabled ?? false,
     selectablePeers: singleNetwork != null && singleNetwork.nodes.length > 1
         ? List.unmodifiable(singleNetwork.nodes)
         : const [],

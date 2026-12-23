@@ -739,6 +739,41 @@ void main() {
       ['tcp://home.example.com:11010', 'tcp://home.example.com:11011'],
     );
   });
+
+  test('guest share strips networkSecret and forces self public key + secureMode', () {
+    final selfPub = base64.encode(List<int>.filled(32, 9));
+    final guestKey = base64.encode(List<int>.filled(32, 12));
+    final sender = Network()
+      ..networkName = 'alpha'
+      ..networkSecret = 'top-secret'
+      ..listeners = ['tcp://198.51.100.7:11010']
+      ..secureMode = SecureMode(enabled: true, localPublicKey: selfPub);
+
+    final doc = shareNetwork(
+      sender,
+      options: ShareOptions(
+        selfPeerMode: SelfPeerMode.directOnly,
+        includeSelfPublicKey: false,
+        guestCredential: SharedGuestCredential(
+          id: 'guest-1',
+          privateKey: guestKey,
+          expiryUnix: 1900000000,
+        ),
+      ),
+    );
+
+    expect(doc.secret, isNull);
+    expect(doc.hasSecret, isFalse);
+    expect(doc.isGuest, isTrue);
+    expect(doc.configs?.secureMode, isTrue);
+    expect(doc.peers.single.publicKey, selfPub);
+
+    final imported = networkFromShare(doc, takenNames: const []);
+    expect(imported.networkSecret, isNull);
+    expect(imported.secureMode?.enabled, isTrue);
+    expect(imported.secureMode?.localPrivateKey, guestKey);
+    expect(imported.secureMode?.localPublicKey, isNull);
+  });
 }
 
 /// A network with one saved peer and the listeners a test gives it, so the

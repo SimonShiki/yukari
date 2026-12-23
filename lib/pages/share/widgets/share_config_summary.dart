@@ -47,6 +47,7 @@ String? formatSecuritySummary(
   SharedConfigs configs,
   AppLocalizations l10n, {
   bool isReceiver = false,
+  bool isGuest = false,
 }) {
   final parts = <String>[];
   if (!configs.enableEncryption) {
@@ -61,7 +62,7 @@ String? formatSecuritySummary(
   }
   if (configs.secureMode) {
     parts.add(
-      isReceiver
+      isReceiver && !isGuest
           ? l10n.shareConfigSecureModeNewKey
           : l10n.shareConfigSecureMode,
     );

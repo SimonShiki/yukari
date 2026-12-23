@@ -6,6 +6,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../../controllers/share/qr_share_send_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../share/share_host_candidates.dart';
+import '../../../share/share_options.dart';
 import '../../../share/share_self_peer.dart';
 import '../../../widgets/form_section/form_segments.dart';
 import 'share_choice_group.dart';
@@ -90,17 +91,26 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (extras.selfPeerNeedsHost) _hostPicker(context),
-                if (extras.selfPublicKeyAvailable)
-                  SignalBuilder(
-                    builder: (context) => SwitchSegment(
+                SignalBuilder(
+                  builder: (context) {
+                    if (!controller.selfPublicKeyAvailable.value) {
+                      return const SizedBox.shrink();
+                    }
+                    final isGuest = controller.shareMode.value == ShareMode.guest;
+                    return SwitchSegment(
                       icon: Icons.key_outlined,
                       title: l10n.shareSendIncludePublicKey,
-                      subtitle: l10n.shareSendIncludePublicKeyHint,
-                      value: controller.includeSelfPublicKey.value,
-                      enabled: !controller.exporting.value,
+                      subtitle: isGuest
+                          ? l10n.shareSendIncludePublicKeyForcedHint
+                          : l10n.shareSendIncludePublicKeyHint,
+                      value: isGuest
+                          ? true
+                          : controller.includeSelfPublicKey.value,
+                      enabled: !isGuest && !controller.exporting.value,
                       onChanged: controller.setIncludeSelfPublicKey,
-                    ),
-                  ),
+                    );
+                  },
+                ),
               ],
             );
           },

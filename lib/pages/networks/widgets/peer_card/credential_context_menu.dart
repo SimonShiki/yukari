@@ -9,6 +9,7 @@ class CredentialContextMenu extends StatelessWidget {
     super.key,
     required this.credentialId,
     required this.builder,
+    this.onShowQr,
     this.onRenew,
     this.onEdit,
     this.onRevoke,
@@ -17,6 +18,7 @@ class CredentialContextMenu extends StatelessWidget {
   });
 
   final String credentialId;
+  final VoidCallback? onShowQr;
   final VoidCallback? onRenew;
   final VoidCallback? onEdit;
   final VoidCallback? onRevoke;
@@ -30,6 +32,12 @@ class CredentialContextMenu extends StatelessWidget {
     return M3EContextMenu(
       tooltip: l10n.cardMoreOptions(credentialId),
       actions: [
+        if (onShowQr != null)
+          M3EMenuAction(
+            icon: Icons.qr_code_2_rounded,
+            label: l10n.credentialShowQr,
+            onPressed: busy ? null : onShowQr,
+          ),
         M3EMenuAction(
           icon: Icons.more_time_rounded,
           label: l10n.credentialRenew,

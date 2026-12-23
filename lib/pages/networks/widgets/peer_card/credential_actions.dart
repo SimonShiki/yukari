@@ -1,10 +1,23 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../controllers/networks/network_instance_controller.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../share/share_routes.dart';
 import '../../../../widgets/dialog/confirm_dialog.dart';
 import 'credential_edit_dialog.dart';
 import 'credential_renew_dialog.dart';
+
+/// Opens the guest QR share page for an existing [credentialId] without re-issuing.
+void openGuestCredentialQr(
+  BuildContext context,
+  String networkId,
+  String credentialId,
+) {
+  GoRouter.maybeOf(
+    context,
+  )?.push(shareGuestSendPath(networkId, credentialId: credentialId));
+}
 
 /// Opens the renew dialog and applies the selected duration.
 Future<void> promptRenewCredential(

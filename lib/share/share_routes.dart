@@ -16,6 +16,18 @@ String shareSendPaths(ShareKind kind, List<String> ids) =>
 /// The location that streams [id] ([kind]) as a QR stream.
 String shareSendPath(ShareKind kind, String id) => shareSendPaths(kind, [id]);
 
+/// The location that opens the sender for [networkId] in guest mode,
+/// optionally re-showing an existing [credentialId] without re-issuing.
+String shareGuestSendPath(String networkId, {String? credentialId}) {
+  final base = shareSendPath(ShareKind.network, networkId);
+  final query = <String, String>{
+    'mode': 'guest',
+    if (credentialId != null && credentialId.isNotEmpty)
+      'credential': credentialId,
+  };
+  return Uri(path: base, queryParameters: query).toString();
+}
+
 /// The ids [shareSendPaths] wrote, read back from the route's `:id` parameter.
 ///
 /// Ids are comma-free — a saved uuid or a `host:port` — so a comma separates

@@ -10,8 +10,12 @@ import 'package:yukari/share/share_host_candidates.dart';
 import 'package:yukari/share/share_options.dart';
 import 'package:yukari/share/share_self_peer.dart';
 import 'package:yukari/share/share_targets.dart';
-import 'package:yukari_core/models/node.dart';
+import 'package:yukari/signals/instances.dart' as running;
+import 'package:yukari/signals/networks.dart' as saved;
+import 'package:yukari_core/models/models.dart';
 
+import '../fake_backend.dart';
+import '../networks_fixture.dart';
 import '../share/share_fixture.dart';
 
 QrShareSendController controllerFor(
@@ -641,5 +645,178 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(controller.documents.value.single.peers.single.publicKey, 'derived-key');
+  });
+
+  group('guest mode', () {
+    final fixedNow = DateTime.utc(2026, 12, 23, 12, 0);
+    final nowUnix = fixedNow.millisecondsSinceEpoch ~/ 1000;
+
+    Network secureNet() => Network()
+      ..networkName = 'mesh'
+      ..networkSecret = 'admin-secret'
+      ..listeners = ['tcp://198.51.100.7:11010']
+      ..secureMode = SecureMode(
+        enabled: true,
+        localPrivateKey: base64.encode(List<int>.filled(32, 31)),
+        localPublicKey: base64.encode(List<int>.filled(32, 32)),
+      );
+
+    test('switching to guest mode clears stream and does not pollute store', () async {
+      await seedWith({'n1': secureNet()});
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        clock: () => fixedNow,
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.documents.value.single.hasSecret, isTrue);
+      controller.setShareMode(ShareMode.guest);
+
+      expect(controller.shareMode.value, ShareMode.guest);
+      expect(controller.awaitingGuestIssue.value, isTrue);
+      expect(controller.documents.value, isEmpty);
+      expect(controller.frame.value, isNull);
+      expect(controller.selfPeerMode.value, SelfPeerMode.directOnly);
+      expect(controller.includeSelfPublicKey.value, isTrue);
+      controller.setIncludeSelfPublicKey(false);
+      expect(controller.includeSelfPublicKey.value, isTrue);
+      expect((await persisted('n1')).managedCredentials, isEmpty);
+
+      // Switching back restores member share without polluting credentials.
+      controller.setShareMode(ShareMode.member);
+      expect(controller.documents.value.single.hasSecret, isTrue);
+      expect((await persisted('n1')).managedCredentials, isEmpty);
+    });
+
+    test('enableSecureMode persists generated X25519 key pair', () async {
+      final net = Network()
+        ..networkName = 'plain'
+        ..listeners = ['tcp://198.51.100.7:11010'];
+      await seedWith({'n1': net});
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        initialMode: ShareMode.guest,
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.secureModeEnabled.value, isFalse);
+      expect(await controller.enableSecureMode(), isTrue);
+      expect(controller.secureModeEnabled.value, isTrue);
+      final updated = await persisted('n1');
+      expect(updated.secureMode?.enabled, isTrue);
+      expect(base64.decode(updated.secureMode!.localPrivateKey!), hasLength(32));
+      expect(base64.decode(updated.secureMode!.localPublicKey!), hasLength(32));
+    });
+
+    test('issueGuestCredential persists, hot-patches, and rolls back on failure', () async {
+      await seedWith({'n1': secureNet()});
+      final backend = FakeBackend(
+        collected: () => {'n1': {'running': true}},
+      );
+      await running.refreshInstances(backend);
+
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final messages = <String>[];
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        initialMode: ShareMode.guest,
+        backend: backend,
+        showMessage: messages.add,
+        clock: () => fixedNow,
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      controller
+        ..setGuestCredentialId('guest-alice')
+        ..setGuestDuration(const Duration(hours: 2))
+        ..setGuestReusable(false)
+        ..setGuestAllowRelay(true)
+        ..setGuestAllowedProxyCidrsText('192.168.1.0/24')
+        ..setGuestGroupsText('visitors');
+
+      // Patch failure rolls back persisted credential.
+      backend.patchError = StateError('patch boom');
+      expect(await controller.issueGuestCredential(), isFalse);
+      expect((await persisted('n1')).managedCredentials, isEmpty);
+      expect(controller.issuedCredential.value, isNull);
+      expect(messages.single, contains('patch boom'));
+
+      // Retry succeeds, persists, hot-patches, and starts secret-free guest QR.
+      backend.patchError = null;
+      expect(await controller.issueGuestCredential(), isTrue);
+      final stored = (await persisted('n1')).managedCredentials.single;
+      expect(stored.id, 'guest-alice');
+      expect(stored.expiryUnix, nowUnix + 7200);
+      expect(stored.reusable, isFalse);
+      expect(stored.allowRelay, isTrue);
+      expect(stored.allowedProxyCidrs, ['192.168.1.0/24']);
+      expect(stored.groups, ['visitors']);
+      expect(backend.patched.last.patch, contains('managed_credentials'));
+      final doc = controller.documents.value.single;
+      expect(doc.secret, isNull);
+      expect(doc.guest?.id, 'guest-alice');
+      expect(controller.frame.value, isNotNull);
+    });
+
+    test('re-showing existing credential does not mutate managedCredentials', () async {
+      final existing = ManagedCredential(
+        id: 'existing-1',
+        secret: base64.encode(List<int>.filled(32, 41)),
+        expiryUnix: nowUnix + 3600,
+      );
+      await seedWith({
+        'n1': secureNet()..managedCredentials = [existing],
+      });
+      final backend = FakeBackend();
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        initialGuestCredential: existing,
+        backend: backend,
+        clock: () => fixedNow,
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.isReShowingExistingCredential, isTrue);
+      expect(controller.documents.value.single.secret, isNull);
+      expect(controller.documents.value.single.guest?.id, 'existing-1');
+      expect(controller.frame.value, isNotNull);
+      expect(backend.patched, isEmpty);
+      expect(saved.networks.peek()['n1']!.managedCredentials, hasLength(1));
+    });
   });
 }

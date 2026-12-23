@@ -12,6 +12,10 @@ import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari/controllers/networks/network_instance_controller.dart';
 import 'package:yukari/pages/networks/network_instance_page.dart';
 import 'package:yukari/pages/networks/widgets/peer_card/unmatched_credential_card.dart';
+import 'package:yukari/pages/share/qr_share_send_page.dart';
+import 'package:yukari/share/share_document.dart';
+import 'package:yukari/share/share_options.dart';
+import 'package:yukari/share/share_routes.dart';
 import 'package:yukari/signals/instance_logs.dart';
 import 'package:yukari/signals/instances.dart';
 import 'package:yukari/signals/networks.dart' as saved;
@@ -746,6 +750,131 @@ void main() {
 
       expect(find.text(strings.credentialUnmatchedSection), findsNothing);
       expect(find.byType(UnmatchedCredentialCard), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'app bar has no guest QR action; credential menu routes to existing guest QR',
+    (tester) async {
+      final secret = base64.encode(List<int>.filled(32, 91));
+      final pub = (await tester.runAsync(() => derivePublicKey(secret)))!;
+      final nowUnix = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+      await tester.runAsync(
+        () => seedWith({
+          'n1': Network()
+            ..networkName = 'alpha'
+            ..listeners = ['tcp://198.51.100.7:11010']
+            ..secureMode = SecureMode(
+              enabled: true,
+              localPrivateKey: base64.encode(List<int>.filled(32, 93)),
+              localPublicKey: base64.encode(List<int>.filled(32, 92)),
+            )
+            ..managedCredentials = [
+              ManagedCredential(
+                id: 'guest-menu-qr',
+                secret: secret,
+                expiryUnix: nowUnix + 3600,
+              ),
+            ],
+        }),
+      );
+
+      final collected = {
+        'running': true,
+        'my_node_info': {
+          'peer_id': 1,
+          'hostname': 'me',
+          'version': '2.7.0',
+          'stun_info': {'udp_nat_type': 'FullCone'},
+          'virtual_ipv4': {
+            'address': {'addr': (10 << 24) | (144 << 16) | 1},
+          },
+        },
+        'peer_route_pairs': [
+          {
+            'route': {
+              'peer_id': 2,
+              'hostname': 'peer-guest',
+              'next_hop_peer_id': 2,
+            },
+            'peer': {
+              'conns': [
+                {
+                  'peer_identity_type': 'Credential',
+                  'secure_auth_level': 'PeerVerified',
+                  'noise_remote_static_pubkey': pub,
+                  'tunnel': {'tunnel_type': 'tcp'},
+                },
+              ],
+            },
+          },
+        ],
+      };
+
+      final controller = NetworkInstanceController(
+        id: 'n1',
+        backend: FakeBackend(collected: () => {'n1': collected}),
+      );
+      addTearDown(controller.dispose);
+      final router = GoRouter(
+        initialLocation: '/instance',
+        routes: [
+          GoRoute(
+            path: '/instance',
+            builder: (context, state) => NetworkInstancePage(
+              id: 'n1',
+              controller: controller,
+            ),
+          ),
+          GoRoute(
+            path: shareSendRoutePattern,
+            builder: (context, state) => QrShareSendPage(
+              kind: ShareKind.network,
+              ids: shareSendIds(state.pathParameters['id']),
+              initialMode: state.uri.queryParameters['mode'] == 'guest'
+                  ? ShareMode.guest
+                  : ShareMode.member,
+              initialCredentialId: state.uri.queryParameters['credential'],
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: const [AppLocalizations.delegate],
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+
+      // AppBar stays clean with no duplicate QR icon even when secureMode is on.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.qr_code_2_rounded),
+        ),
+        findsNothing,
+      );
+
+      // Credential context menu routes straight to the existing guest QR.
+      await tester.tap(
+        find.byTooltip(strings.cardMoreOptions('guest-menu-qr')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.credentialShowQr));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QrShareSendPage), findsOneWidget);
+      expect(
+        find.text(strings.shareGuestExistingBanner('guest-menu-qr')),
+        findsOneWidget,
+      );
+      expect((await persisted('n1')).managedCredentials, hasLength(1));
     },
   );
 }

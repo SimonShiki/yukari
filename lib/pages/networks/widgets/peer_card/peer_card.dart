@@ -11,6 +11,7 @@ class PeerCard extends StatelessWidget {
   const PeerCard({
     super.key,
     required this.data,
+    this.onShowLeaseQr,
     this.onRenewLease,
     this.onEditLease,
     this.onRevokeLease,
@@ -19,6 +20,7 @@ class PeerCard extends StatelessWidget {
   });
 
   final PeerCardData data;
+  final VoidCallback? onShowLeaseQr;
   final VoidCallback? onRenewLease;
   final VoidCallback? onEditLease;
   final VoidCallback? onRevokeLease;
@@ -30,12 +32,16 @@ class PeerCard extends StatelessWidget {
     final lease = data.lease;
     final hasMenu =
         lease != null &&
-        (onRenewLease != null || onEditLease != null || onRevokeLease != null);
+        (onShowLeaseQr != null ||
+            onRenewLease != null ||
+            onEditLease != null ||
+            onRevokeLease != null);
     if (!hasMenu) return _buildContent(context);
     return CredentialContextMenu(
       credentialId: lease.credentialId,
       expired: leaseExpired,
       busy: leaseActionsBusy,
+      onShowQr: onShowLeaseQr,
       onRenew: onRenewLease,
       onEdit: onEditLease,
       onRevoke: onRevokeLease,

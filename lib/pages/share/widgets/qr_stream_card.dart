@@ -123,7 +123,13 @@ class _QrFrame extends StatelessWidget {
         if (frame == null) {
           final theme = Theme.of(context);
           final colors = theme.colorScheme;
+          final awaitingGuest = controller.awaitingGuestIssue.value;
           final needsHost = controller.needsHost.value;
+          final hint = awaitingGuest
+              ? l10n.shareQrGuestNotIssued
+              : needsHost
+              ? l10n.shareQrNeedsHost
+              : null;
           return AspectRatio(
             aspectRatio: 1,
             child: ColoredBox(
@@ -140,9 +146,9 @@ class _QrFrame extends StatelessWidget {
                         size: 72,
                         color: colors.onSurfaceVariant,
                       ),
-                      if (needsHost)
+                      if (hint != null)
                         Text(
-                          l10n.shareQrNeedsHost,
+                          hint,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colors.onSurfaceVariant,

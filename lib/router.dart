@@ -14,6 +14,7 @@ import 'pages/settings/theming_page.dart';
 import 'pages/share/qr_share_receive_page.dart';
 import 'pages/share/qr_share_send_page.dart';
 import 'share/share_document.dart';
+import 'share/share_options.dart';
 import 'share/share_routes.dart';
 import 'signals/settings.dart';
 import 'widgets/navigation/app_shell.dart';
@@ -135,13 +136,19 @@ final GoRouter appRouter = GoRouter(
       path: shareSendRoutePattern,
       pageBuilder: (context, state) {
         final kind = ShareKind.values.asNameMap()[state.pathParameters['kind']];
+        final mode = state.uri.queryParameters['mode'] == 'guest'
+            ? ShareMode.guest
+            : ShareMode.member;
+        final credentialId = state.uri.queryParameters['credential'];
         return MaterialPage(
-          key: ValueKey<String>(state.uri.path),
+          key: ValueKey<String>(state.uri.toString()),
           child: QrShareSendPage(
             kind: kind ?? ShareKind.node,
             ids: kind == null
                 ? const <String>[]
                 : shareSendIds(state.pathParameters['id']),
+            initialMode: mode,
+            initialCredentialId: credentialId,
           ),
         );
       },

@@ -3,6 +3,9 @@ import 'package:yukari_core/models/node.dart';
 import 'share_document.dart';
 import 'share_self_peer.dart';
 
+/// Whether a single-network share grants full member access or issues a guest lease.
+enum ShareMode { member, guest }
+
 /// Customizations a sender applies when building a network share.
 final class ShareOptions {
   const ShareOptions({
@@ -15,6 +18,7 @@ final class ShareOptions {
     this.includeDns = false,
     this.includeTransport = false,
     this.includeStun = false,
+    this.guestCredential,
   });
 
   final SelfPeerMode selfPeerMode;
@@ -26,6 +30,7 @@ final class ShareOptions {
   final bool includeDns;
   final bool includeTransport;
   final bool includeStun;
+  final SharedGuestCredential? guestCredential;
 
   ShareOptions copyWith({
     SelfPeerMode? selfPeerMode,
@@ -37,6 +42,8 @@ final class ShareOptions {
     bool? includeDns,
     bool? includeTransport,
     bool? includeStun,
+    SharedGuestCredential? guestCredential,
+    bool clearGuestCredential = false,
   }) => ShareOptions(
     selfPeerMode: selfPeerMode ?? this.selfPeerMode,
     selfHost: selfHost ?? this.selfHost,
@@ -49,6 +56,9 @@ final class ShareOptions {
     includeDns: includeDns ?? this.includeDns,
     includeTransport: includeTransport ?? this.includeTransport,
     includeStun: includeStun ?? this.includeStun,
+    guestCredential: clearGuestCredential
+        ? null
+        : (guestCredential ?? this.guestCredential),
   );
 }
 
@@ -67,6 +77,8 @@ final class ShareExtras {
     this.dnsConfigs = false,
     this.transportConfigs = false,
     this.stunConfigs = false,
+    this.guestModeAvailable = false,
+    this.secureModeEnabled = false,
     this.selectablePeers = const [],
     this.preview,
   });
@@ -80,6 +92,8 @@ final class ShareExtras {
   final bool dnsConfigs;
   final bool transportConfigs;
   final bool stunConfigs;
+  final bool guestModeAvailable;
+  final bool secureModeEnabled;
   final List<Node> selectablePeers;
   final ShareDocument? preview;
 }

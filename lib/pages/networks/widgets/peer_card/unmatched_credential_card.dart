@@ -15,6 +15,7 @@ class UnmatchedCredentialCard extends StatelessWidget {
     super.key,
     required this.credential,
     required this.now,
+    this.onShowQr,
     this.onRenew,
     this.onEdit,
     this.onRevoke,
@@ -23,6 +24,7 @@ class UnmatchedCredentialCard extends StatelessWidget {
 
   final ManagedCredential credential;
   final DateTime now;
+  final VoidCallback? onShowQr;
   final VoidCallback? onRenew;
   final VoidCallback? onEdit;
   final VoidCallback? onRevoke;
@@ -53,6 +55,7 @@ class UnmatchedCredentialCard extends StatelessWidget {
       credentialId: credential.id,
       expired: expired,
       busy: busy,
+      onShowQr: onShowQr,
       onRenew: onRenew,
       onEdit: onEdit,
       onRevoke: onRevoke,

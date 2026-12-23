@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:go_router/go_router.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
@@ -60,6 +61,7 @@ class InstancePeersTab extends StatelessWidget {
           unmatched.isNotEmpty || peers.any((peer) => peer.lease != null);
       final busy = hasLeases && controller.updatingCredentials.value;
       final now = hasLeases ? controller.currentTime : null;
+      final hasRouter = hasLeases && GoRouter.maybeOf(context) != null;
       return CustomScrollView(
         slivers: [
           if (peers.isNotEmpty)
@@ -91,6 +93,13 @@ class InstancePeersTab extends StatelessWidget {
                         data: peer,
                         leaseExpired: expired,
                         leaseActionsBusy: busy,
+                        onShowLeaseQr: hasRouter
+                            ? () => openGuestCredentialQr(
+                                context,
+                                controller.id,
+                                lease.credentialId,
+                              )
+                            : null,
                         onRenewLease: () => unawaited(
                           promptRenewCredential(
                             context,
@@ -160,6 +169,13 @@ class InstancePeersTab extends StatelessWidget {
                         credential: cred,
                         now: now,
                         busy: busy,
+                        onShowQr: hasRouter
+                            ? () => openGuestCredentialQr(
+                                context,
+                                controller.id,
+                                cred.id,
+                              )
+                            : null,
                         onRenew: () => unawaited(
                           promptRenewCredential(context, controller, cred.id),
                         ),

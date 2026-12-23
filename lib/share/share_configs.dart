@@ -154,6 +154,7 @@ SharedConfigs? configsOf(
   bool includeDns = false,
   bool includeTransport = false,
   bool includeStun = false,
+  bool forceSecureMode = false,
 }) {
   final flags = network.flags;
   final addr = effectiveAddressFamilyOf(network);
@@ -168,7 +169,7 @@ SharedConfigs? configsOf(
     enableIpv6: flags.enableIpv6,
     enableEncryption: flags.enableEncryption,
     encryptionAlgorithm: flags.encryptionAlgorithm,
-    secureMode: network.secureMode?.enabled ?? false,
+    secureMode: forceSecureMode || (network.secureMode?.enabled ?? false),
     privateMode: flags.privateMode,
     acceptDns: acceptDns,
     dnsZone: acceptDns ? _zoneToShare(network.effectiveDnsDomain) : null,

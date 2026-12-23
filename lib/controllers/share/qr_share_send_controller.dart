@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show InternetAddressType;
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:qrs_dart/qrs_dart.dart';
 import 'package:signals/signals.dart';
+import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
+import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/line_formats.dart';
 
 import '../../share/share_bundle.dart';
 import '../../share/share_document.dart';
@@ -13,15 +18,21 @@ import '../../share/share_host_candidates.dart';
 import '../../share/share_options.dart';
 import '../../share/share_self_peer.dart';
 import '../../share/share_targets.dart';
+import '../../signals/backend.dart' as backends;
+import '../../signals/instances.dart' as running;
+import '../../signals/locale.dart';
+import '../../signals/networks.dart' as saved;
+import '../../utils/crypto_utils.dart';
 
 import '../signal_scope.dart';
 
 part 'send_gif.dart';
+part 'send_guest.dart';
 part 'send_options.dart';
 part 'send_settings.dart';
 
 /// Drives the sender half of "Share via QR": the fountain-coded stream of masked
-/// [ShareDocument]s, its playback, customizations, and GIF export.
+/// [ShareDocument]s, its playback, customizations, guest issuance, and GIF export.
 class QrShareSendController with SignalScope {
   QrShareSendController({
     required List<ShareDocument> documents,
@@ -33,18 +44,47 @@ class QrShareSendController with SignalScope {
     Future<HostCandidate?> Function()? probePublicHost,
     this.resolvePublicKey,
     this.resolvePublicKeys,
+    this.networkId,
+    ShareMode initialMode = ShareMode.member,
+    ManagedCredential? initialGuestCredential,
+    NetworkBackend? backend,
+    this.showMessage,
+    DateTime Function()? clock,
   }) : _loadLocalHosts = loadLocalHosts ?? detectLocalHostCandidates,
-       _probePublicHost = probePublicHost ?? detectPublicHostCandidate {
+       _probePublicHost = probePublicHost ?? detectPublicHostCandidate,
+       _injectedBackend = backend,
+       _clock = clock ?? DateTime.now,
+       _guestPreviewName = documents.firstOrNull?.name ?? extras.preview?.name,
+       isReShowingExistingCredential = initialGuestCredential != null {
     this.documents = own(documents);
     fps = own(defaultShareFps(refreshRate));
+    shareMode = own(
+      initialGuestCredential != null ? ShareMode.guest : initialMode,
+    );
+    issuedCredential = own(initialGuestCredential?.copy());
+    if (shareMode.peek() == ShareMode.guest) {
+      _activateGuestSelfPeer();
+      if (initialGuestCredential != null && resolve != null) {
+        final target = resolve!(_currentOptions);
+        this.documents.value = target.documents;
+        preview.value = target.extras.preview;
+        selfHostInvalid.value = target.extras.selfHostInvalid;
+      } else if (initialGuestCredential == null) {
+        this.documents.value = const [];
+        preview.value = _guestDraftPreview();
+      }
+      _rebuild();
+      unawaited(_prepareSelfPeerResources());
+      return;
+    }
     _rebuild();
     if (extras.selfPeerRequired || extras.selfPublicKeyAvailable) {
       unawaited(_prepareSelfPeerResources());
     }
   }
 
-  /// The masked documents being streamed; may be empty only while waiting for
-  /// a reachable host on a 0-peer network with wildcard listeners.
+  /// The masked documents being streamed; empty while waiting for a host or
+  /// before issuing a guest credential.
   late final Signal<List<ShareDocument>> documents;
   late final Signal<ShareDocument?> preview = own(extras.preview);
 
@@ -55,6 +95,24 @@ class QrShareSendController with SignalScope {
   final Future<HostCandidate?> Function() _probePublicHost;
   final Future<String?> Function()? resolvePublicKey;
   final Future<Map<String, String>> Function()? resolvePublicKeys;
+  final String? networkId;
+  final NetworkBackend? _injectedBackend;
+  final void Function(String message)? showMessage;
+  final DateTime Function() _clock;
+  final String? _guestPreviewName;
+  final bool isReShowingExistingCredential;
+
+  late final Signal<ShareMode> shareMode;
+  late final Signal<bool> secureModeEnabled = own(extras.secureModeEnabled);
+  late final Signal<ManagedCredential?> issuedCredential;
+  late final Signal<bool> issuingGuest = own(false);
+  late final Signal<bool> enablingSecureMode = own(false);
+  late final Signal<String> guestCredentialId = own(_generateGuestCredentialId());
+  late final Signal<Duration> guestDuration = own(const Duration(hours: 24));
+  late final Signal<bool> guestReusable = own(true);
+  late final Signal<bool> guestAllowRelay = own(false);
+  late final Signal<String> guestAllowedProxyCidrsText = own('');
+  late final Signal<String> guestGroupsText = own('');
 
   late final Signal<SelfPeerMode> selfPeerMode = own(
     extras.selfPeerRequired ? SelfPeerMode.directOnly : SelfPeerMode.off,
@@ -69,16 +127,31 @@ class QrShareSendController with SignalScope {
   late final Signal<List<HostCandidate>> hostCandidates = own(const []);
   late final Signal<bool> probingPublicHost = own(false);
 
+  late final Computed<bool> selfPublicKeyAvailable = derive(
+    () => extras.selfPublicKeyAvailable || secureModeEnabled.value,
+  );
+  late final Computed<bool> awaitingGuestIssue = derive(
+    () => shareMode.value == ShareMode.guest && issuedCredential.value == null,
+  );
   late final Computed<List<ShareDocument>> summaryDocuments = derive(
     () => documents.value.isNotEmpty ? documents.value : [?preview.value],
   );
   late final Computed<bool> needsHost = derive(
     () =>
         documents.value.isEmpty &&
+        !awaitingGuestIssue.value &&
         extras.selfPeerNeedsHost &&
         (extras.selfPeerRequired ||
             selfPeerMode.value == SelfPeerMode.directOnly),
   );
+  late final Computed<bool> guestHostBlocked = derive(() {
+    final mode = selfPeerMode.value;
+    if (mode != SelfPeerMode.off && selfHostInvalid.value) return true;
+    final requiresHost =
+        extras.selfPeerNeedsHost &&
+        (extras.selfPeerRequired || mode == SelfPeerMode.directOnly);
+    return requiresHost && selfHost.value.trim().isEmpty;
+  });
 
   late final Signal<SendFrame?> frame = own(null);
   late final Signal<bool> playing = own(false);
@@ -90,7 +163,7 @@ class QrShareSendController with SignalScope {
   late final Signal<bool> exporting = own(false);
   late final Signal<int> exported = own(0);
 
-  late Uint8List _payload;
+  Uint8List _payload = Uint8List(0);
   late int _compressedBytes;
   late final _staticShare = own(false);
   bool get staticShare => _staticShare.value;
@@ -109,6 +182,10 @@ class QrShareSendController with SignalScope {
   bool _resolvedKeyAttempted = false;
   String? _resolvedPublicKey;
   Map<String, String> _resolvedPublicKeys = const {};
+  SelfPeerMode? _memberSelfPeerMode;
+  bool? _memberIncludePublicKey;
+
+  NetworkBackend get _backend => _injectedBackend ?? backends.backend.value;
 
   @visibleForTesting
   SendSession get session => _session!;
@@ -121,6 +198,8 @@ class QrShareSendController with SignalScope {
     _cancelPreRender();
     if (documents.value.isEmpty) {
       _session = null;
+      _payload = Uint8List(0);
+      _compressedBytes = 0;
       _staticShare.value = true;
       frame.value = null;
       framesSent.value = 0;
@@ -174,7 +253,11 @@ class QrShareSendController with SignalScope {
   }
 
   void play() {
-    if (_disposed || exporting.value || _session == null || staticShare || playing.value) {
+    if (_disposed ||
+        exporting.value ||
+        _session == null ||
+        staticShare ||
+        playing.value) {
       return;
     }
     playing.value = true;
