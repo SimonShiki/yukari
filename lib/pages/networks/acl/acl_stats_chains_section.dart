@@ -51,7 +51,7 @@ class AclStatsChainsSection extends StatelessWidget {
                       _ChainStatsSection(
                         chainIndex: i,
                         chain: chains[i],
-                        matchedStats: controller.matchedStats,
+                        hitCountAt: controller.hitCountAt,
                       ),
                   ],
                 );
@@ -80,12 +80,13 @@ class _ChainStatsSection extends StatelessWidget {
   const _ChainStatsSection({
     required this.chainIndex,
     required this.chain,
-    required this.matchedStats,
+    required this.hitCountAt,
   });
 
   final int chainIndex;
   final AclChain chain;
-  final ReadonlySignal<AclStatsMatch> matchedStats;
+  final ReadonlySignal<AclRuleHitCount?> Function(int chainIndex, int ruleIndex)
+  hitCountAt;
 
   @override
   Widget build(BuildContext context) {
@@ -168,9 +169,7 @@ class _ChainStatsSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             itemBuilder: (context, index) => AclStatsRuleRow.live(
               rule: chain.rules[index],
-              matchedStats: matchedStats,
-              chainIndex: chainIndex,
-              ruleIndex: index,
+              hitCount: hitCountAt(chainIndex, index),
             ),
           ),
       ],

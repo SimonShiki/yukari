@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart'
-    show M3ESlider, M3EToggleButton, M3EToggleButtonGroup;
+    show M3EButton, M3ESlider, M3EToggleButton, M3EToggleButtonGroup;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/share/qr_share_send_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
@@ -930,4 +930,51 @@ void main() {
     expect(summaryAfter.top, lessThan(summaryBefore.top));
     expect(qrRectAfter, qrRectBefore);
   });
+
+  testWidgets(
+    'advancing frames triggers zero rebuilds on playback control and Export GIF button',
+    (tester) async {
+      final controller = streamingController();
+      await pumpPage(
+        tester,
+        QrShareSendPage(
+          kind: ShareKind.network,
+          ids: const ['n1'],
+          controller: controller,
+        ),
+      );
+
+      final playFinder = find.ancestor(
+        of: find.byTooltip(strings.shareQrPlay),
+        matching: find.byType(IconButton),
+      );
+      final playBefore = tester.widget<IconButton>(playFinder);
+      final exportFinder = find.ancestor(
+        of: find.text(strings.shareQrExportGif),
+        matching: find.byType(M3EButton),
+      );
+      final exportBefore = tester.widget<M3EButton>(exportFinder);
+      final initialSent = controller.framesSent.peek();
+
+      controller.frame.value = controller.session.next();
+      controller.framesSent.value = initialSent + 1;
+      await tester.pump();
+      controller.frame.value = controller.session.next();
+      controller.framesSent.value = initialSent + 2;
+      await tester.pump();
+
+      expect(frameStats(tester), startsWith('Frame ${initialSent + 2} · '));
+      expect(
+        identical(tester.widget<IconButton>(playFinder), playBefore),
+        isTrue,
+      );
+      expect(identical(tester.widget<M3EButton>(exportFinder), exportBefore), isTrue);
+
+      // Transitioning to null disables Export GIF and hides playback controls.
+      controller.frame.value = null;
+      await tester.pump();
+      expect(find.byTooltip(strings.shareQrPlay), findsNothing);
+      expect(tester.widget<M3EButton>(exportFinder).onPressed, isNull);
+    },
+  );
 }

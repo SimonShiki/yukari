@@ -163,6 +163,8 @@ class QrShareSendController with SignalScope {
   });
 
   late final Signal<SendFrame?> frame = own(null);
+  late final Computed<bool> hasFrame = derive(() => frame.value != null)
+    ..peek();
   late final Signal<bool> playing = own(false);
   late final Signal<int> fps;
   late final Signal<QrShareDensity> density = own(QrShareDensity.easy);

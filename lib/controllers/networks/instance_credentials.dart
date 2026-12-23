@@ -184,3 +184,21 @@ List<String> _dedupeTrimmed(List<String> raw) {
   }
   return result;
 }
+
+bool _sameCredentialList(
+  List<ManagedCredential> a,
+  List<ManagedCredential> b,
+) =>
+    identical(a, b) ||
+    (a.length == b.length &&
+        a.indexed.every((e) => _sameCredential(e.$2, b[e.$1])));
+
+bool _sameCredential(ManagedCredential a, ManagedCredential b) =>
+    identical(a, b) ||
+    (a.id == b.id &&
+        a.secret == b.secret &&
+        a.expiryUnix == b.expiryUnix &&
+        a.allowRelay == b.allowRelay &&
+        a.reusable == b.reusable &&
+        listEquals(a.groups, b.groups) &&
+        listEquals(a.allowedProxyCidrs, b.allowedProxyCidrs));

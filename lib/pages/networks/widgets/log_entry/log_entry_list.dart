@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/log_entry.dart';
 
 import '../../../../l10n/l10n.dart';
@@ -17,7 +18,7 @@ class LogEntryList extends StatefulWidget {
   });
 
   final List<LogEntry> entries;
-  final bool Function(LogEntry entry) isExpanded;
+  final ReadonlySignal<bool> Function(LogEntry entry) isExpanded;
   final ValueChanged<LogEntry> onToggle;
 
   @override
@@ -69,13 +70,15 @@ class _LogEntryListState extends State<LogEntryList> {
 
   Widget _tile(int index) {
     final entry = widget.entries[index];
-    return LogEntryTile(
+    return SignalBuilder(
       key: ObjectKey(entry),
-      entry: entry,
-      index: index,
-      totalCount: widget.entries.length,
-      expanded: widget.isExpanded(entry),
-      onToggle: () => widget.onToggle(entry),
+      builder: (context) => LogEntryTile(
+        entry: entry,
+        index: index,
+        totalCount: widget.entries.length,
+        expanded: widget.isExpanded(entry).value,
+        onToggle: () => widget.onToggle(entry),
+      ),
     );
   }
 

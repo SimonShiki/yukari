@@ -60,6 +60,10 @@ class BookmarksController with SignalScope {
   /// The current search text.
   late final Signal<String> query;
 
+  /// Whether the search field has any text, so the clear button stays still
+  /// while typing.
+  late final hasQuery = derive(() => query.value.isNotEmpty)..peek();
+
   /// The single selected category, null for all categories.
   late final Signal<String?> category;
 

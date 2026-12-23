@@ -634,6 +634,37 @@ void main() {
         isTrue,
         reason: 'the security section rebuilt',
       );
+
+      // Toggling UDP FEC or Magic DNS mounts only its conditional fields.
+      final encryption = find.ancestor(
+        of: find.text(strings.advancedEnableEncryption),
+        matching: find.byType(SwitchSegment),
+      );
+      final encryptionBefore = tester.widget<SwitchSegment>(encryption);
+      await tester.runAsync(() async {
+        controller.update((n) => n.flags.enableUdpFec = true);
+        await saved.settled();
+      });
+      await tester.pump();
+      expect(find.byKey(const ValueKey('enableUdpFecKcp')), findsOneWidget);
+      expect(find.byKey(const ValueKey('enableUdpFecQuic')), findsOneWidget);
+      expect(
+        identical(tester.widget<SwitchSegment>(encryption), encryptionBefore),
+        isTrue,
+      );
+      expect(identical(tester.widget<EditorTextField>(mtu), mtuBefore), isTrue);
+
+      await tester.runAsync(() async {
+        controller.update((n) => n.flags.acceptDns = true);
+        await saved.settled();
+      });
+      await tester.pump();
+      expect(find.byKey(const ValueKey('dnsSuffix')), findsOneWidget);
+      expect(
+        identical(tester.widget<SwitchSegment>(encryption), encryptionBefore),
+        isTrue,
+      );
+      expect(identical(tester.widget<EditorTextField>(mtu), mtuBefore), isTrue);
     },
   );
 

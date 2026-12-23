@@ -5,6 +5,9 @@ import 'package:yukari_core/models/acl_stats.dart';
 import '../l10n/l10n.dart';
 import 'byte_units.dart';
 
+/// Primitive hit counter record for a single matched ACL rule.
+typedef AclRuleHitCount = ({int packetCount, int byteCount});
+
 /// 1-to-1 assignment of runtime [AclRuleStat] entries to configured chains
 /// plus any leftover unmatched runtime rules.
 final class AclStatsMatch {

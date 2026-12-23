@@ -116,9 +116,7 @@ class ReceiveProgressCard extends StatelessWidget {
               builder: (context) => M3EButton.icon(
                 // One image scan at a time: a second tap would start the picker
                 // over a scan that is already feeding the session.
-                onPressed: controller.imageProgress.value == null
-                    ? onScanImage
-                    : null,
+                onPressed: controller.scanningImage.value ? null : onScanImage,
                 icon: const Icon(Icons.image_outlined),
                 label: Text(l10n.shareReceiveScanImage),
                 style: M3EButtonStyle.tonal,

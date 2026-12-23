@@ -66,6 +66,11 @@ class QrShareReceiveController with SignalScope {
   late final saving = own<bool>(false);
   late final saved = own<bool>(false);
   late final scannerRestart = own<int>(0);
+  late final hasStarted = derive<bool>(
+    () => shares.value.isNotEmpty || frames.value > 0,
+  )..peek();
+  late final scanningImage = derive<bool>(() => imageProgress.value != null)
+    ..peek();
 
   final ShareImporter _importer;
   final ImageScanner _imageScanner;

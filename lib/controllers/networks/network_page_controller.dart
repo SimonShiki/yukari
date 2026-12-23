@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:signals/signals.dart';
 
 import 'package:yukari_core/backend/backend.dart';
@@ -72,7 +73,24 @@ class NetworkPageController with SignalScope {
        invalidInput = invalidInput ?? _never,
        confirmDiscardDialog = confirmDiscardDialog ?? _alwaysAllow,
        pendingChanges = pendingChanges ?? _never,
-       confirmDiscardPendingDialog = confirmDiscardPendingDialog ?? _alwaysAllow;
+       confirmDiscardPendingDialog = confirmDiscardPendingDialog ?? _alwaysAllow {
+    addCleanup(
+      effect(() {
+        final next = _summarizeInstances(running.instances.value);
+        if (!_sameInstanceSummaries(_instanceSummaries.peek(), next)) {
+          _instanceSummaries.value = next;
+        }
+      }),
+    );
+    addCleanup(
+      effect(() {
+        final next = saved.networks.value.keys.toList(growable: false);
+        if (!listEquals(_selectableIds.peek(), next)) {
+          _selectableIds.value = next;
+        }
+      }),
+    );
+  }
 
   final NetworkNavigator navigate;
   final void Function(String message) showMessage;
@@ -123,6 +141,12 @@ class NetworkPageController with SignalScope {
   /// Running instances, keyed by network id, from the shared store.
   ReadonlySignal<Map<String, Instance>> get instances => running.instances;
 
+  /// Per-network status projection deduplicated from [instances] so peer
+  /// traffic/latency/event polls do not rebuild the network cards list.
+  late final Signal<Map<String, _InstanceSummary>> _instanceSummaries = own(
+    const {},
+  );
+
   /// Start/stop requests that have not settled yet, keyed by network id.
   late final Signal<Map<String, NetworkTransition>> transitions = own(const {});
 
@@ -155,8 +179,8 @@ class NetworkPageController with SignalScope {
   /// Whether the selected network is running, which is what the detail pane
   /// decides between the instance page and the editor.
   late final ReadonlySignal<bool> selectionRunning = derive(
-    () => instances.value.containsKey(selectedId.value),
-  );
+    () => _instanceSummaries.value.containsKey(selectedId.value),
+  )..peek();
 
   /// The rows of the list, in display order.
   late final ReadonlySignal<List<NetworkCardData>> cards = derive(() {
@@ -168,9 +192,8 @@ class NetworkPageController with SignalScope {
   });
 
   /// The ids the list can select, in display order.
-  late final ReadonlySignal<List<String>> selectableIds = derive(
-    () => [for (final card in cards.value) card.id],
-  );
+  late final Signal<List<String>> _selectableIds = own(const []);
+  ReadonlySignal<List<String>> get selectableIds => _selectableIds;
 
   /// The gallery-style selection the list runs, entered from the app bar.
   late final MultiSelection selection = MultiSelection(

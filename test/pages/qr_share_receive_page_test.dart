@@ -743,4 +743,53 @@ void main() {
     expect(find.text(strings.shareIncludesConfigs), findsOneWidget);
     expect(find.text(strings.shareConfigEncryptionOff), findsOneWidget);
   });
+
+  testWidgets(
+    'advancing frames and image progress trigger zero rebuilds on reset and Scan Image buttons',
+    (tester) async {
+      final controller = await pumpPage(tester);
+      expect(find.byTooltip(strings.shareReceiveScanAnother), findsNothing);
+
+      controller.frames.value = 1;
+      await tester.pump();
+      final resetFinder = find.ancestor(
+        of: find.byTooltip(strings.shareReceiveScanAnother),
+        matching: find.byType(IconButton),
+      );
+      final resetBefore = tester.widget<IconButton>(resetFinder);
+
+      controller.frames.value = 2;
+      await tester.pump();
+      controller.frames.value = 3;
+      await tester.pump();
+      expect(find.text(strings.shareReceiveFrames(3)), findsOneWidget);
+      expect(
+        identical(tester.widget<IconButton>(resetFinder), resetBefore),
+        isTrue,
+      );
+
+      final scanFinder = find.ancestor(
+        of: find.text(strings.shareReceiveScanImage),
+        matching: find.byType(M3EButton),
+      );
+      controller.imageProgress.value = (done: 0, total: 5);
+      await tester.pump();
+      final scanBefore = tester.widget<M3EButton>(scanFinder);
+      expect(scanBefore.onPressed, isNull);
+
+      controller.imageProgress.value = (done: 1, total: 5);
+      await tester.pump();
+      controller.imageProgress.value = (done: 2, total: 5);
+      await tester.pump();
+      expect(
+        find.text(strings.shareReceiveImageScanning(2, 5)),
+        findsOneWidget,
+      );
+      expect(identical(tester.widget<M3EButton>(scanFinder), scanBefore), isTrue);
+
+      controller.imageProgress.value = null;
+      await tester.pump();
+      expect(tester.widget<M3EButton>(scanFinder).onPressed, isNotNull);
+    },
+  );
 }

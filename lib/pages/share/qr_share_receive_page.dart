@@ -91,10 +91,7 @@ class _QrShareReceivePageState extends State<QrShareReceivePage> {
         actions: [
           SignalBuilder(
             builder: (context) {
-              final started =
-                  _controller.shares.value.isNotEmpty ||
-                  _controller.frames.value > 0;
-              if (!started) return const SizedBox.shrink();
+              if (!_controller.hasStarted.value) return const SizedBox.shrink();
               return IconButton(
                 tooltip: l10n.shareReceiveScanAnother,
                 onPressed: _controller.reset,

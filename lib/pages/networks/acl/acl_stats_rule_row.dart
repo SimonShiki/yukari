@@ -17,23 +17,17 @@ class AclStatsRuleRow extends StatelessWidget {
     super.key,
     required this.rule,
     required AclRuleStat this._stat,
-  }) : _matchedStats = null,
-       _chainIndex = 0,
-       _ruleIndex = 0;
+  }) : _hitCount = null;
 
   const AclStatsRuleRow.live({
     super.key,
     required this.rule,
-    required ReadonlySignal<AclStatsMatch> this._matchedStats,
-    required this._chainIndex,
-    required this._ruleIndex,
+    required ReadonlySignal<AclRuleHitCount?> this._hitCount,
   }) : _stat = null;
 
   final AclRule rule;
   final AclRuleStat? _stat;
-  final ReadonlySignal<AclStatsMatch>? _matchedStats;
-  final int _chainIndex;
-  final int _ruleIndex;
+  final ReadonlySignal<AclRuleHitCount?>? _hitCount;
 
   @override
   Widget build(BuildContext context) {
@@ -75,12 +69,8 @@ class AclStatsRuleRow extends StatelessWidget {
                 MetadataChip.protocol(aclProtocolLabel(rule.protocol, l10n)),
               if (_stat case final current?)
                 AclRuleHitBadge.stat(stat: current)
-              else if (_matchedStats case final matched?)
-                AclRuleHitBadge.matched(
-                  matchedStats: matched,
-                  chainIndex: _chainIndex,
-                  ruleIndex: _ruleIndex,
-                ),
+              else if (_hitCount case final hitCount?)
+                AclRuleHitBadge.matched(hitCount: hitCount),
             ],
           ),
           Text(

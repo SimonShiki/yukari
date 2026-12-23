@@ -20,6 +20,7 @@ import 'package:yukari/pages/networks/widgets/network_drop_zone.dart';
 import 'package:yukari/share/share_document.dart';
 import 'package:yukari/share/share_routes.dart';
 import 'package:yukari/signals/networks.dart' as saved;
+import 'package:yukari/pages/networks/widgets/network_card/network_card.dart';
 import 'package:yukari/pages/networks/widgets/network_card/network_card_list.dart';
 import 'package:yukari/widgets/selection/selection_fab_menu.dart';
 
@@ -1142,6 +1143,126 @@ void main() {
 
       expect(find.byType(NetworkInstancePage), findsOneWidget);
       expect(find.byType(NetworkEditorPage), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'peer traffic, latency, and event polls trigger zero NetworkCardList rebuilds',
+    (tester) async {
+      await tester.runAsync(seedNetworks);
+      var rxBytes = 100;
+      var txBytes = 200;
+      var latencyUs = '5000';
+      var events = const <String>[];
+      String? errorMsg;
+
+      final controller = await pumpList(
+        tester,
+        size: const Size(400, 780),
+        backend: FakeBackend(
+          collected: () => {
+            'n1': {
+              'running': true,
+              'error_msg': ?errorMsg,
+              'events': events,
+              'my_node_info': {'peer_id': 1, 'hostname': 'me'},
+              'peer_route_pairs': [
+                {
+                  'route': {
+                    'peer_id': 2,
+                    'hostname': 'peer-b',
+                    'next_hop_peer_id': 2,
+                  },
+                  'peer': {
+                    'conns': [
+                      {
+                        'tunnel': {'tunnel_type': 'tcp'},
+                        'stats': {
+                          'rx_bytes': rxBytes,
+                          'tx_bytes': txBytes,
+                          'latency_us': latencyUs,
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.pumpAndSettle();
+
+      var cardsEmits = 0;
+      var selectableEmits = 0;
+      final stopCards = effect(() {
+        controller.cards.value;
+        cardsEmits++;
+      });
+      final stopSelectable = effect(() {
+        controller.selectableIds.value;
+        selectableEmits++;
+      });
+      addTearDown(() {
+        stopCards();
+        stopSelectable();
+      });
+      cardsEmits = 0;
+      selectableEmits = 0;
+
+      final cardsBefore = controller.cards.peek();
+      final selectableBefore = controller.selectableIds.peek();
+      final listBefore = tester.widget<NetworkCardList>(
+        find.byType(NetworkCardList),
+      );
+      final cardBefore = tester.widget<NetworkCard>(
+        find.widgetWithText(NetworkCard, 'alpha'),
+      );
+
+      rxBytes = 9999;
+      txBytes = 8888;
+      latencyUs = '42000';
+      events = const [
+        '{"time":"2024-01-01T00:00:02Z","event":{"PeerAdded":"2"}}',
+      ];
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
+
+      expect(cardsEmits, 0);
+      expect(selectableEmits, 0);
+      expect(identical(controller.cards.peek(), cardsBefore), isTrue);
+      expect(
+        identical(controller.selectableIds.peek(), selectableBefore),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<NetworkCardList>(find.byType(NetworkCardList)),
+          listBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<NetworkCard>(
+            find.widgetWithText(NetworkCard, 'alpha'),
+          ),
+          cardBefore,
+        ),
+        isTrue,
+      );
+
+      // A real status/error change still updates the card and list.
+      errorMsg = 'tun failed';
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
+
+      expect(cardsEmits, 1);
+      expect(selectableEmits, 0);
+      expect(controller.cards.peek().first.status, InstanceStatus.failed);
+      expect(controller.cards.peek().first.errorMessage, 'tun failed');
+      expect(find.text(strings.cardFailed), findsOneWidget);
     },
   );
 }

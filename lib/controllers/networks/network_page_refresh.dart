@@ -95,8 +95,8 @@ extension NetworkPageRefresh on NetworkPageController {
 
   NetworkCardData _card(String id, Network network, {required bool settled}) {
     final transition = transitions.value[id];
-    final instance = instances.value[id];
-    final running = instance != null;
+    final summary = _instanceSummaries.value[id];
+    final running = summary != null;
     final busy = isBusy(id);
     final status = switch (transition) {
       NetworkTransition.starting => InstanceStatus.starting,
@@ -104,7 +104,7 @@ extension NetworkPageRefresh on NetworkPageController {
       NetworkTransition.failed => InstanceStatus.failed,
       null =>
         settled
-            ? instance?.status ?? InstanceStatus.stopped
+            ? summary?.status ?? InstanceStatus.stopped
             : InstanceStatus.unknown,
     };
     return NetworkCardData(
@@ -113,7 +113,7 @@ extension NetworkPageRefresh on NetworkPageController {
       status: status,
       running: running,
       busy: busy,
-      errorMessage: instance?.errorMessage,
+      errorMessage: summary?.errorMessage,
       onEdit: () => unawaited(edit(id)),
       onShare: () => shareByQr(id),
       onExport: () => unawaited(exportConfig(id)),
@@ -122,4 +122,28 @@ extension NetworkPageRefresh on NetworkPageController {
       onToggle: busy || !settled ? null : (start) => toggle(id, start),
     );
   }
+}
+
+typedef _InstanceSummary = ({InstanceStatus status, String? errorMessage});
+
+Map<String, _InstanceSummary> _summarizeInstances(
+  Map<String, Instance> instances,
+) => {
+  for (final MapEntry(:key, :value) in instances.entries)
+    key: (status: value.status, errorMessage: value.errorMessage),
+};
+
+bool _sameInstanceSummaries(
+  Map<String, _InstanceSummary> a,
+  Map<String, _InstanceSummary> b,
+) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  final keysA = a.keys.iterator;
+  for (final MapEntry(:key, :value) in b.entries) {
+    if (!keysA.moveNext() || keysA.current != key || a[key] != value) {
+      return false;
+    }
+  }
+  return true;
 }

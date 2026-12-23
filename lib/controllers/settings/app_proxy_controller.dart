@@ -36,6 +36,8 @@ class AppProxyController with SignalScope {
   late final Signal<bool> loading = own(false);
   late final Signal<bool> loadError = own(false);
   late final Signal<String> query = own('');
+  late final Computed<bool> hasQuery = derive(() => query.value.isNotEmpty)
+    ..peek();
   late final Signal<bool> showSystemApps = own(false);
   late final Signal<AppSortBy> sortBy = own(AppSortBy.name);
   late final Signal<bool> ascending = own(true);

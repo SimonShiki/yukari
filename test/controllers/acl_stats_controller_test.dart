@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari/controllers/networks/acl_stats_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
+import 'package:yukari/utils/acl_stats_equality.dart';
 import 'package:yukari/utils/acl_stats_matcher.dart';
 import 'package:yukari_core/models/models.dart';
 
@@ -261,5 +262,84 @@ void main() {
   test('zh strings format rule hits cleanly', () {
     final zh = lookupAppLocalizations(const Locale('zh'));
     expect(formatAclHitCount(4, 1536, zh), '4 包 · 1.5 KB');
+  });
+
+  test('sameAclStats helpers compare structurally and identical polls skip emit', () async {
+    final r1 = AclRule(
+      name: 'r1',
+      priority: 100,
+      protocol: AclProtocol.tcp,
+      ports: ['22'],
+      action: AclAction.allow,
+    );
+    final statA = AclRuleStat(rule: r1.copy(), packetCount: 5, byteCount: 500);
+    final statB = AclRuleStat(rule: r1.copy(), packetCount: 5, byteCount: 500);
+    const connA = AclConnTrackEntry(
+      srcAddr: '10.0.0.2:1',
+      dstAddr: '10.0.0.1:22',
+      protocol: AclProtocol.tcp,
+      state: 'Established',
+      packetCount: 5,
+      byteCount: 500,
+    );
+    const connB = AclConnTrackEntry(
+      srcAddr: '10.0.0.2:1',
+      dstAddr: '10.0.0.1:22',
+      protocol: AclProtocol.tcp,
+      state: 'Established',
+      packetCount: 5,
+      byteCount: 500,
+    );
+    expect(sameAclRuleStat(statA, statB), isTrue);
+    expect(sameAclConnTrackEntry(connA, connB), isTrue);
+    expect(
+      sameAclStats(
+        AclStats(global: const {'hits': 5}, rules: [statA], connTrack: const [connA]),
+        AclStats(global: const {'hits': 5}, rules: [statB], connTrack: const [connB]),
+      ),
+      isTrue,
+    );
+    expect(
+      sameAclRuleStat(
+        statA,
+        AclRuleStat(rule: r1.copy(), packetCount: 6, byteCount: 500),
+      ),
+      isFalse,
+    );
+    expect(
+      sameAclStats(
+        AclStats(global: const {'hits': 5}, rules: [statA], connTrack: const [connA]),
+        AclStats(global: const {'hits': 6}, rules: [statB], connTrack: const [connB]),
+      ),
+      isFalse,
+    );
+
+    final net = Network()..networkName = 'mesh';
+    await seedWith({'n1': net});
+    final backend = _FlakyAclBackend();
+    backend.aclStats['n1'] = AclStats(rules: [statA], connTrack: const [connA]);
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final controller = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.refresh();
+    var emits = 0;
+    final stop = effect(() {
+      controller.stats.value;
+      emits++;
+    });
+    addTearDown(stop);
+    emits = 0;
+
+    backend.aclStats['n1'] = AclStats(rules: [statB], connTrack: const [connB]);
+    await controller.refresh();
+    expect(emits, 0);
   });
 }

@@ -1121,7 +1121,7 @@ void main() {
       await seedBookmarks([
         testBookmark('u1', name: 'Alpha', host: 'one.example.com'),
       ]);
-      await pumpPage(tester);
+      final controller = await pumpPage(tester);
 
       final bar = tester.widget(find.byType(SearchBar));
       final menu = tester.widget(find.byType(M3EFabMenu));
@@ -1152,6 +1152,18 @@ void main() {
         reason: 'the filtered row must rebuild',
       );
       expect(find.byTooltip('Clear search'), findsOneWidget);
+      final clearFinder = find.ancestor(
+        of: find.byTooltip('Clear search'),
+        matching: find.byType(IconButton),
+      );
+      final clearBefore = tester.widget<IconButton>(clearFinder);
+      controller.setQuery('alp');
+      await tester.pump();
+      expect(
+        identical(tester.widget<IconButton>(clearFinder), clearBefore),
+        isTrue,
+        reason: 'hasQuery stays true across non-empty edits',
+      );
     });
   });
 

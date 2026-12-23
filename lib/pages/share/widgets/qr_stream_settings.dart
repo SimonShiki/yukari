@@ -46,9 +46,7 @@ class QrStreamSettings extends StatelessWidget {
               builder: (context) {
                 if (!controller.exporting.value) {
                   return M3EButton.icon(
-                    onPressed: controller.frame.value == null
-                        ? null
-                        : onExportGif,
+                    onPressed: controller.hasFrame.value ? onExportGif : null,
                     icon: const Icon(Icons.gif_box_outlined),
                     label: Text(l10n.shareQrExportGif),
                     style: M3EButtonStyle.tonal,

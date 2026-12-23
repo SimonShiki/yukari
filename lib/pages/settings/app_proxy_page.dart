@@ -70,13 +70,13 @@ class _AppProxyPageState extends State<AppProxyPage> {
               onChanged: _controller.setQuery,
               trailing: [
                 SignalBuilder(
-                  builder: (context) => _controller.query.value.isEmpty
-                      ? const SizedBox.shrink()
-                      : IconButton(
+                  builder: (context) => _controller.hasQuery.value
+                      ? IconButton(
                           icon: const Icon(Icons.clear_rounded),
                           tooltip: l10n.appProxySearchClear,
                           onPressed: _controller.clearQuery,
-                        ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ],
             ),
@@ -123,14 +123,13 @@ class _AppProxyPageState extends State<AppProxyPage> {
                 if (selected.contains(apps[i].packageName)) i,
             };
 
-            return M3ESegmentedList.builder(
+            final list = M3ESegmentedList.builder(
               itemCount: apps.length,
               listPadding: EdgeInsets.fromLTRB(
                 16,
                 12,
                 16,
-                MediaQuery.paddingOf(context).bottom +
-                    (_controller.showRestartBar.value ? 96 : 24),
+                MediaQuery.paddingOf(context).bottom + 24,
               ),
               padding: EdgeInsets.zero,
               gap: 2,
@@ -154,6 +153,14 @@ class _AppProxyPageState extends State<AppProxyPage> {
                   loadIcon: _controller.loadIcon,
                 );
               },
+            );
+            return SignalBuilder(
+              builder: (context) => Padding(
+                padding: EdgeInsets.only(
+                  bottom: _controller.showRestartBar.value ? 72 : 0,
+                ),
+                child: list,
+              ),
             );
           },
         ),

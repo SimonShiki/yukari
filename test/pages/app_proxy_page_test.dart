@@ -267,4 +267,77 @@ void main() {
     expect(find.text('Save and Restart'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'typing keeps clear button stable and showRestartBar skips rebuilding M3ESegmentedList',
+    (tester) async {
+      await initAppProxy(null);
+      addTearDown(() => initAppProxy(null));
+      final appBackend = FakeBackend();
+      await updateAppProxy(
+        const AppProxyConfig(mode: AppProxyMode.allow),
+        activeBackend: appBackend,
+        hasRunningNetworks: false,
+      );
+      final running = signal<Map<String, Instance>>(const {});
+      final controller = AppProxyController(
+        appsSource: _FakeInstalledAppsSource(sampleApps),
+        backend: signal(appBackend),
+        runningInstances: running,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: AppProxyPage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller.setQuery('a');
+      await tester.pump();
+      final clearFinder = find.ancestor(
+        of: find.byTooltip('Clear search'),
+        matching: find.byType(IconButton),
+      );
+      final clearBefore = tester.widget<IconButton>(clearFinder);
+      controller.setQuery('al');
+      await tester.pump();
+      expect(
+        identical(tester.widget<IconButton>(clearFinder), clearBefore),
+        isTrue,
+      );
+
+      // Stage a pending change with a running network, then flip running off.
+      final runningInstance = Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.running,
+        myself: null,
+        peers: const [],
+        events: const [],
+      );
+      running.value = {'n1': runningInstance};
+      await tester.tap(find.text('Alpha Browser'));
+      await tester.pumpAndSettle();
+      expect(controller.showRestartBar.peek(), isTrue);
+      final listBefore = tester.widget<M3ESegmentedList>(
+        find.byType(M3ESegmentedList),
+      );
+
+      running.value = const {};
+      await tester.pump();
+      expect(controller.showRestartBar.peek(), isFalse);
+      expect(
+        identical(
+          tester.widget<M3ESegmentedList>(find.byType(M3ESegmentedList)),
+          listBefore,
+        ),
+        isTrue,
+      );
+    },
+  );
 }

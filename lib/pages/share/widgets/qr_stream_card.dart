@@ -32,7 +32,7 @@ class QrStreamCard extends StatelessWidget {
             const SizedBox(height: 12),
             SignalBuilder(
               builder: (context) {
-                if (controller.frame.value == null) {
+                if (!controller.hasFrame.value) {
                   return const SizedBox.shrink();
                 }
                 if (controller.staticShare) {

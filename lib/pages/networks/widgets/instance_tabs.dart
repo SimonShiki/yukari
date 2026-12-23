@@ -22,153 +22,184 @@ class InstancePeersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SignalBuilder(
-    builder: (context) {
-      final l10n = context.l10n;
-      if (!controller.loaded.value) {
-        return const Center(child: M3ELoadingIndicator());
-      }
-      if (!controller.isRunning.value) {
-        return EmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: l10n.networkNotRunning,
-          message: l10n.networkNotRunningDescription,
-        );
-      }
-      if (controller.errorMessage.value case final error?) {
-        return EmptyState(
+    builder: (context) => switch (controller.peersViewState.value) {
+      InstancePeersViewState.loading => const Center(
+        child: M3ELoadingIndicator(),
+      ),
+      InstancePeersViewState.notRunning => EmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: context.l10n.networkNotRunning,
+        message: context.l10n.networkNotRunningDescription,
+      ),
+      InstancePeersViewState.error => SignalBuilder(
+        builder: (context) => EmptyState(
           icon: Icons.error_outline_rounded,
-          title: l10n.cardFailed,
-          message: error,
-        );
-      }
-      final peers = controller.peerCards.value;
-      final unmatched = controller.unmatchedCredentials.value;
-      if (peers.isEmpty && unmatched.isEmpty) {
-        return CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.group_outlined,
-                title: l10n.networkNoPeers,
-                message: l10n.networkNoPeersDescription,
-              ),
-            ),
-          ],
-        );
-      }
-      final hasLeases =
-          unmatched.isNotEmpty || peers.any((peer) => peer.lease != null);
-      final busy = hasLeases && controller.updatingCredentials.value;
-      final now = hasLeases ? controller.currentTime : null;
-      final hasRouter = hasLeases && GoRouter.maybeOf(context) != null;
-      return CustomScrollView(
+          title: context.l10n.cardFailed,
+          message: controller.errorMessage.value ?? '',
+        ),
+      ),
+      InstancePeersViewState.empty => CustomScrollView(
         slivers: [
-          if (peers.isNotEmpty)
-            SliverLayoutBuilder(
-              builder: (context, constraints) {
-                // Keep the peers in an 840px max-width column on wide windows,
-                // without losing laziness.
-                final inset = math.max(
-                  0.0,
-                  (constraints.crossAxisExtent - 840) / 2,
-                );
-                return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    16 + inset,
-                    12,
-                    16 + inset,
-                    unmatched.isEmpty ? 96 : 24,
-                  ),
-                  sliver: SliverM3ESegmentedList(
-                    itemCount: peers.length,
-                    itemBuilder: (context, index) {
-                      final peer = peers[index];
-                      final lease = peer.lease;
-                      if (lease == null || now == null) {
-                        return PeerCard(data: peer);
-                      }
-                      final expired = lease.isExpiredAt(now);
-                      return PeerCard(
-                        data: peer,
-                        leaseExpired: expired,
-                        leaseActionsBusy: busy,
-                        onShowLeaseQr: hasRouter
-                            ? () => openGuestCredentialQr(
-                                context,
-                                controller.id,
-                                lease.credentialId,
-                              )
-                            : null,
-                        onRenewLease: () => unawaited(
-                          promptRenewCredential(
-                            context,
-                            controller,
-                            lease.credentialId,
-                          ),
-                        ),
-                        onEditLease: () => unawaited(
-                          promptEditCredential(
-                            context,
-                            controller,
-                            lease.credentialId,
-                          ),
-                        ),
-                        onRevokeLease: () => unawaited(
-                          promptRevokeCredential(
-                            context,
-                            controller,
-                            lease.credentialId,
-                            expired: expired,
-                          ),
-                        ),
-                      );
-                    },
-                    padding: const EdgeInsets.all(12),
-                  ),
-                );
-              },
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.group_outlined,
+              title: context.l10n.networkNoPeers,
+              message: context.l10n.networkNoPeersDescription,
             ),
-          if (unmatched.isNotEmpty && now != null) ...[
-            SliverLayoutBuilder(
-              builder: (context, constraints) {
-                final inset = math.max(
-                  0.0,
-                  (constraints.crossAxisExtent - 840) / 2,
-                );
-                return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(32 + inset, 8, 32 + inset, 8),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      l10n.credentialUnmatchedSection,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
+          ),
+        ],
+      ),
+      InstancePeersViewState.ready => CustomScrollView(
+        slivers: [
+          _PeersSliver(controller: controller),
+          _UnmatchedCredentialsSliver(controller: controller),
+        ],
+      ),
+    },
+  );
+}
+
+class _PeersSliver extends StatelessWidget {
+  const _PeersSliver({required this.controller});
+
+  final NetworkInstanceController controller;
+
+  @override
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) {
+      final peers = controller.peerCards.value;
+      if (peers.isEmpty) {
+        return const SliverToBoxAdapter(child: SizedBox.shrink());
+      }
+      final hasUnmatched = controller.hasUnmatchedCredentials.value;
+      final now = peers.any((peer) => peer.lease != null)
+          ? controller.currentTime
+          : null;
+      final hasRouter = now != null && GoRouter.maybeOf(context) != null;
+      return SliverLayoutBuilder(
+        builder: (context, constraints) {
+          // Keep the peers in an 840px max-width column on wide windows,
+          // without losing laziness.
+          final inset = math.max(0.0, (constraints.crossAxisExtent - 840) / 2);
+          return SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16 + inset,
+              12,
+              16 + inset,
+              hasUnmatched ? 24 : 96,
+            ),
+            sliver: SliverM3ESegmentedList(
+              itemCount: peers.length,
+              itemBuilder: (context, index) {
+                final peer = peers[index];
+                final lease = peer.lease;
+                if (lease == null || now == null) {
+                  return PeerCard(data: peer);
+                }
+                final expired = lease.isExpiredAt(now);
+                return SignalBuilder(
+                  builder: (context) => PeerCard(
+                    data: peer,
+                    leaseExpired: expired,
+                    leaseActionsBusy: controller.updatingCredentials.value,
+                    onShowLeaseQr: hasRouter
+                        ? () => openGuestCredentialQr(
+                            context,
+                            controller.id,
+                            lease.credentialId,
+                          )
+                        : null,
+                    onRenewLease: () => unawaited(
+                      promptRenewCredential(
+                        context,
+                        controller,
+                        lease.credentialId,
+                      ),
+                    ),
+                    onEditLease: () => unawaited(
+                      promptEditCredential(
+                        context,
+                        controller,
+                        lease.credentialId,
+                      ),
+                    ),
+                    onRevokeLease: () => unawaited(
+                      promptRevokeCredential(
+                        context,
+                        controller,
+                        lease.credentialId,
+                        expired: expired,
                       ),
                     ),
                   ),
                 );
               },
+              padding: const EdgeInsets.all(12),
             ),
-            SliverLayoutBuilder(
-              builder: (context, constraints) {
-                final inset = math.max(
-                  0.0,
-                  (constraints.crossAxisExtent - 840) / 2,
-                );
-                return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 96),
-                  sliver: SliverM3ESegmentedList(
-                    itemCount: unmatched.length,
-                    itemBuilder: (context, index) {
-                      final cred = unmatched[index];
-                      final expired =
-                          cred.expiryUnix > 0 &&
-                          cred.expiryUnix * 1000 <=
-                              now.toUtc().millisecondsSinceEpoch;
-                      return UnmatchedCredentialCard(
+          );
+        },
+      );
+    },
+  );
+}
+
+class _UnmatchedCredentialsSliver extends StatelessWidget {
+  const _UnmatchedCredentialsSliver({required this.controller});
+
+  final NetworkInstanceController controller;
+
+  @override
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) {
+      final unmatched = controller.unmatchedCredentials.value;
+      if (unmatched.isEmpty) {
+        return const SliverToBoxAdapter(child: SizedBox.shrink());
+      }
+      final now = controller.currentTime;
+      final hasRouter = GoRouter.maybeOf(context) != null;
+      return SliverMainAxisGroup(
+        slivers: [
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final inset = math.max(
+                0.0,
+                (constraints.crossAxisExtent - 840) / 2,
+              );
+              return SliverPadding(
+                padding: EdgeInsets.fromLTRB(32 + inset, 8, 32 + inset, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    context.l10n.credentialUnmatchedSection,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final inset = math.max(
+                0.0,
+                (constraints.crossAxisExtent - 840) / 2,
+              );
+              return SliverPadding(
+                padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 96),
+                sliver: SliverM3ESegmentedList(
+                  itemCount: unmatched.length,
+                  itemBuilder: (context, index) {
+                    final cred = unmatched[index];
+                    final expired =
+                        cred.expiryUnix > 0 &&
+                        cred.expiryUnix * 1000 <=
+                            now.toUtc().millisecondsSinceEpoch;
+                    return SignalBuilder(
+                      builder: (context) => UnmatchedCredentialCard(
                         credential: cred,
                         now: now,
-                        busy: busy,
+                        busy: controller.updatingCredentials.value,
                         onShowQr: hasRouter
                             ? () => openGuestCredentialQr(
                                 context,
@@ -190,14 +221,14 @@ class InstancePeersTab extends StatelessWidget {
                             expired: expired,
                           ),
                         ),
-                      );
-                    },
-                    padding: const EdgeInsets.all(12),
-                  ),
-                );
-              },
-            ),
-          ],
+                      ),
+                    );
+                  },
+                  padding: const EdgeInsets.all(12),
+                ),
+              );
+            },
+          ),
         ],
       );
     },
@@ -238,11 +269,10 @@ class InstanceLogsTab extends StatelessWidget {
                 message: context.l10n.networkNoEventsDescription,
               );
             }
-            final expanded = controller.expanded.value;
             return LogEntryList(
               key: ValueKey(controller.filter.value),
               entries: entries,
-              isExpanded: (entry) => expanded.contains(entry.raw),
+              isExpanded: controller.entryExpanded,
               onToggle: controller.toggleExpanded,
             );
           },

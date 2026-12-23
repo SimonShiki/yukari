@@ -29,13 +29,13 @@ class BookmarksSearchBar extends StatelessWidget {
       onChanged: controller.setQuery,
       trailing: [
         SignalBuilder(
-          builder: (context) => controller.query.value.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
+          builder: (context) => controller.hasQuery.value
+              ? IconButton(
                   icon: const Icon(Icons.clear),
                   tooltip: context.l10n.bookmarksSearchClear,
                   onPressed: controller.clearQuery,
-                ),
+                )
+              : const SizedBox.shrink(),
         ),
       ],
     ),

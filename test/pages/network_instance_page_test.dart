@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/log_entry.dart';
+import 'package:yukari/pages/networks/widgets/log_entry/log_entry_list.dart';
+import 'package:yukari/pages/networks/widgets/log_entry/log_entry_tile.dart';
 import 'package:yukari/pages/networks/widgets/log_entry/log_summary.dart';
 import 'package:yukari/pages/networks/widgets/peer_card/peer_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -877,6 +880,303 @@ void main() {
       expect((await persisted('n1')).managedCredentials, hasLength(1));
     },
   );
+
+  testWidgets(
+    '2s peer metric updates skip outer scroll view and unmatched credentials, and updatingCredentials skips non-lease peer cards',
+    (tester) async {
+      final fixedNow = DateTime.utc(2026, 1, 1, 12);
+      final onlineSecret = generatePrivateKey();
+      final pendingSecret = generatePrivateKey();
+      final onlinePub = (await tester.runAsync(
+        () => derivePublicKey(onlineSecret),
+      ))!;
+      final net = seededNetwork()
+        ..managedCredentials = [
+          ManagedCredential(
+            id: 'online-guest',
+            secret: onlineSecret,
+            expiryUnix:
+                fixedNow.add(const Duration(hours: 2)).millisecondsSinceEpoch ~/
+                1000,
+          ),
+          ManagedCredential(
+            id: 'pending-guest',
+            secret: pendingSecret,
+            expiryUnix:
+                fixedNow.add(const Duration(hours: 4)).millisecondsSinceEpoch ~/
+                1000,
+          ),
+        ];
+      await tester.runAsync(() => seedWith({'n1': net}));
+
+      var latencyUs = '5000';
+      var rxBytes = 100;
+      var failCollect = false;
+      Completer<void>? patchStarted;
+      Completer<void>? patchGate;
+      final backend = _BlockingPatchBackend(
+        onPatch: () {
+          patchStarted?.complete();
+          return patchGate?.future ?? Future<void>.value();
+        },
+        collected: () {
+          if (failCollect) throw StateError('transient refresh failure');
+          return {
+            'running': true,
+            'my_node_info': {
+              'peer_id': 1,
+              'hostname': 'me',
+              'virtual_ipv4': {
+                'address': {'addr': (10 << 24) | (144 << 16) | 1},
+              },
+            },
+            'peer_route_pairs': [
+              {
+                'route': {
+                  'peer_id': 2,
+                  'hostname': 'peer-plain',
+                  'next_hop_peer_id': 2,
+                },
+                'peer': {
+                  'conns': [
+                    {
+                      'tunnel': {'tunnel_type': 'tcp'},
+                      'stats': {'latency_us': latencyUs, 'rx_bytes': rxBytes},
+                    },
+                  ],
+                },
+              },
+              {
+                'route': {
+                  'peer_id': 3,
+                  'hostname': 'peer-guest',
+                  'next_hop_peer_id': 3,
+                },
+                'peer': {
+                  'conns': [
+                    {
+                      'peer_identity_type': 'Credential',
+                      'secure_auth_level': 'PeerVerified',
+                      'noise_remote_static_pubkey': onlinePub,
+                      'tunnel': {'tunnel_type': 'tcp'},
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+        },
+      );
+      final controller = NetworkInstanceController(
+        id: 'n1',
+        backend: backend,
+        clock: () => fixedNow,
+      );
+      addTearDown(controller.dispose);
+      await pumpApp(
+        tester,
+        NetworkInstancePage(id: 'n1', controller: controller),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+
+      final scrollBefore = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final unmatchedBefore = controller.unmatchedCredentials.peek();
+      final unmatchedHeaderBefore = tester.widget<Text>(
+        find.text(strings.credentialUnmatchedSection),
+      );
+      final unmatchedCardBefore = tester.widget<UnmatchedCredentialCard>(
+        find.byType(UnmatchedCredentialCard),
+      );
+
+      // Simulate a 2s peer metric update with unmatched credentials unchanged.
+      latencyUs = '12000';
+      rxBytes = 5000;
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
+
+      expect(find.text('12 ms'), findsOneWidget);
+      expect(
+        identical(
+          tester.widget<CustomScrollView>(find.byType(CustomScrollView)),
+          scrollBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(controller.unmatchedCredentials.peek(), unmatchedBefore),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<Text>(find.text(strings.credentialUnmatchedSection)),
+          unmatchedHeaderBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<UnmatchedCredentialCard>(
+            find.byType(UnmatchedCredentialCard),
+          ),
+          unmatchedCardBefore,
+        ),
+        isTrue,
+      );
+
+      // Hold a credential update in flight inside runAsync so Completer
+      // continuations stay in the real zone. Snapshotting once patchConfig
+      // starts and letting the follow-up refresh fail isolates the
+      // updatingCredentials true -> false toggle from saved-network churn.
+      late Future<bool> renewFuture;
+      await tester.runAsync(() async {
+        patchStarted = Completer<void>();
+        patchGate = Completer<void>();
+        renewFuture = controller.renewCredential(
+          'online-guest',
+          const Duration(hours: 1),
+        );
+        await patchStarted!.future.timeout(const Duration(seconds: 2));
+        await pumpEventQueue();
+      });
+      await tester.pump();
+
+      expect(controller.updatingCredentials.peek(), isTrue);
+      final selfCardBusy = tester.widget<PeerCard>(
+        find.widgetWithText(PeerCard, 'me'),
+      );
+      final plainPeerCardBusy = tester.widget<PeerCard>(
+        find.widgetWithText(PeerCard, 'peer-plain'),
+      );
+      final leasePeerCardBusy = tester.widget<PeerCard>(
+        find.widgetWithText(PeerCard, 'peer-guest'),
+      );
+      final unmatchedCardBusy = tester.widget<UnmatchedCredentialCard>(
+        find.byType(UnmatchedCredentialCard),
+      );
+      expect(leasePeerCardBusy.leaseActionsBusy, isTrue);
+      expect(unmatchedCardBusy.busy, isTrue);
+
+      failCollect = true;
+      await tester.runAsync(() async {
+        patchGate!.complete();
+        await renewFuture;
+        await pumpEventQueue();
+      });
+      await tester.pump();
+
+      expect(controller.updatingCredentials.peek(), isFalse);
+      expect(
+        identical(
+          tester.widget<CustomScrollView>(find.byType(CustomScrollView)),
+          scrollBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<PeerCard>(find.widgetWithText(PeerCard, 'me')),
+          selfCardBusy,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<PeerCard>(find.widgetWithText(PeerCard, 'peer-plain')),
+          plainPeerCardBusy,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<PeerCard>(find.widgetWithText(PeerCard, 'peer-guest')),
+          leasePeerCardBusy,
+        ),
+        isFalse,
+      );
+      expect(
+        identical(
+          tester.widget<UnmatchedCredentialCard>(
+            find.byType(UnmatchedCredentialCard),
+          ),
+          unmatchedCardBusy,
+        ),
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<PeerCard>(find.widgetWithText(PeerCard, 'peer-guest'))
+            .leaseActionsBusy,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<UnmatchedCredentialCard>(
+              find.byType(UnmatchedCredentialCard),
+            )
+            .busy,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'toggling one log entry rebuilds only that tile and not LogEntryList or siblings',
+    (tester) async {
+      await tester.runAsync(seedNetworks);
+      recordInstanceEvents('n1', [version, peer]);
+      addTearDown(() => clearInstanceLogs('n1'));
+      final controller = await pumpInstance(tester, initialTab: InstanceTab.logs);
+
+      final listBefore = tester.widget<LogEntryList>(find.byType(LogEntryList));
+      final tilesBefore = tester
+          .widgetList<LogEntryTile>(find.byType(LogEntryTile))
+          .toList();
+      expect(tilesBefore, hasLength(2));
+
+      final firstEntry = tilesBefore[0].entry;
+      controller.toggleExpanded(firstEntry);
+      await tester.pump();
+
+      final listAfter = tester.widget<LogEntryList>(find.byType(LogEntryList));
+      final tilesAfter = tester
+          .widgetList<LogEntryTile>(find.byType(LogEntryTile))
+          .toList();
+      expect(identical(listAfter, listBefore), isTrue);
+      expect(identical(tilesAfter[0], tilesBefore[0]), isFalse);
+      expect(tilesAfter[0].expanded, isTrue);
+      expect(identical(tilesAfter[1], tilesBefore[1]), isTrue);
+
+      // Direct signal write also updates only the targeted tile.
+      controller.expanded.value = {firstEntry.raw, tilesAfter[1].entry.raw};
+      await tester.pump();
+      final tilesDirect = tester
+          .widgetList<LogEntryTile>(find.byType(LogEntryTile))
+          .toList();
+      expect(identical(tester.widget<LogEntryList>(find.byType(LogEntryList)), listBefore), isTrue);
+      expect(identical(tilesDirect[0], tilesAfter[0]), isTrue);
+      expect(identical(tilesDirect[1], tilesAfter[1]), isFalse);
+      expect(tilesDirect[1].expanded, isTrue);
+    },
+  );
+}
+
+class _BlockingPatchBackend extends FakeBackend {
+  _BlockingPatchBackend({
+    required this.onPatch,
+    required Map<String, Object?> Function() collected,
+  }) : super(collected: () => {'n1': collected()});
+
+  final Future<void> Function() onPatch;
+
+  @override
+  Future<void> patchConfig(String id, Network previous, Network next) async {
+    await onPatch();
+    await super.patchConfig(id, previous, next);
+  }
 }
 
 /// The EasyTier information of one running instance with one peer.

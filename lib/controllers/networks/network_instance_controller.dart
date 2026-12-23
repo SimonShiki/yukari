@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:signals/signals.dart';
 
 import 'package:yukari_core/backend/backend.dart';
@@ -29,6 +30,10 @@ enum InstanceTab { peers, logs }
 /// The log categories the instance page can filter by.
 enum LogFilter { all, errors, peers, connections, listeners }
 
+/// Top-level visual state of [InstancePeersTab] so 2s polls never rebuild the
+/// scroll view while [ready].
+enum InstancePeersViewState { loading, notRunning, error, empty, ready }
+
 /// One network's instance page: its peers, credentials, and recorded events.
 class NetworkInstanceController with SignalScope {
   NetworkInstanceController({
@@ -56,6 +61,26 @@ class NetworkInstanceController with SignalScope {
         final creds =
             network.value?.managedCredentials ?? const <ManagedCredential>[];
         _syncCredentials(creds);
+      }),
+    );
+    // Keep derived view signals current so lazy evaluation inside a
+    // SignalBuilder cannot leak upstream sources into that builder.
+    addCleanup(
+      effect(() {
+        peerCards.value;
+        unmatchedCredentials.value;
+        hasPeers.value;
+        hasUnmatchedCredentials.value;
+        peersViewState.value;
+      }),
+    );
+    addCleanup(
+      effect(() {
+        final current = expanded.value;
+        for (final MapEntry(:key, :value) in _expandedEntries.entries) {
+          final isOpen = current.contains(key);
+          if (value.peek() != isOpen) value.value = isOpen;
+        }
       }),
     );
   }
@@ -167,7 +192,9 @@ class NetworkInstanceController with SignalScope {
   late final ReadonlySignal<List<ManagedCredential>> unmatchedCredentials =
       derive(() {
         final creds = network.value?.managedCredentials;
-        if (creds == null || creds.isEmpty) return const [];
+        if (creds == null || creds.isEmpty) {
+          return _lastUnmatchedCredentials = const [];
+        }
         final byKey = _credentialsByPublicKey.value;
         final matchedIds = <String>{};
         if (instance.value case final current?) {
@@ -177,14 +204,41 @@ class NetworkInstanceController with SignalScope {
             }
           }
         }
-        return List<ManagedCredential>.unmodifiable([
+        final next = List<ManagedCredential>.unmodifiable([
           for (final cred in creds)
             if (!matchedIds.contains(cred.id)) cred,
         ]);
+        if (_sameCredentialList(_lastUnmatchedCredentials, next)) {
+          return _lastUnmatchedCredentials;
+        }
+        return _lastUnmatchedCredentials = next;
       });
 
+  /// Whether there is at least one peer card to display.
+  late final ReadonlySignal<bool> hasPeers = derive(
+    () => peerCards.value.isNotEmpty,
+  );
+
+  /// Whether there is at least one unmatched managed credential.
+  late final ReadonlySignal<bool> hasUnmatchedCredentials = derive(
+    () => unmatchedCredentials.value.isNotEmpty,
+  );
+
+  /// Top-level visual state of [InstancePeersTab].
+  late final ReadonlySignal<InstancePeersViewState> peersViewState = derive(() {
+    if (!loaded.value) return InstancePeersViewState.loading;
+    if (!isRunning.value) return InstancePeersViewState.notRunning;
+    if (errorMessage.value != null) return InstancePeersViewState.error;
+    if (!hasPeers.value && !hasUnmatchedCredentials.value) {
+      return InstancePeersViewState.empty;
+    }
+    return InstancePeersViewState.ready;
+  });
+
   final _counts = <LogFilter, Computed<int>>{};
+  final _expandedEntries = <String, Signal<bool>>{};
   final _publicKeyCache = <String, String?>{};
+  List<ManagedCredential> _lastUnmatchedCredentials = const [];
   List<Map<String, dynamic>>? _lastCredentialsSnapshot;
   int _credentialDerivationGen = 0;
   bool _refreshing = false;
@@ -241,6 +295,8 @@ class NetworkInstanceController with SignalScope {
     _credentialDerivationGen++;
     _publicKeyCache.clear();
     _lastCredentialsSnapshot = null;
+    _lastUnmatchedCredentials = const [];
+    _expandedEntries.clear();
     _counts.clear();
     // [loaded] lives in the shared store, which outlives this controller.
     disposeSignals();

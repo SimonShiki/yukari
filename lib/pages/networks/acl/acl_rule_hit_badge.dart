@@ -13,29 +13,23 @@ class AclRuleHitBadge extends StatelessWidget {
     required AclRuleStat this._stat,
   }) : _rule = null,
        _ruleStats = null,
-       _matchedStats = null,
-       _chainIndex = 0,
-       _ruleIndex = 0,
+       _hitCount = null,
        _occurrence = 0;
 
-  /// Subscribes only this badge to [ruleStats] so periodic polling never
-  /// rebuilds the surrounding reorderable rule list.
+  /// Subscribes only this badge to [ruleStats], deriving its own primitive
+  /// counter record so sibling rules do not rebuild when unrelated rules tick.
   const AclRuleHitBadge.live({
     super.key,
     required AclRule this._rule,
     required ReadonlySignal<List<AclRuleStat>> this._ruleStats,
     this._occurrence = 0,
   }) : _stat = null,
-       _matchedStats = null,
-       _chainIndex = 0,
-       _ruleIndex = 0;
+       _hitCount = null;
 
-  /// Subscribes only this badge to a 1-to-1 [AclStatsMatch] slot.
+  /// Subscribes only this badge to a single rule slot's primitive hit record.
   const AclRuleHitBadge.matched({
     super.key,
-    required ReadonlySignal<AclStatsMatch> this._matchedStats,
-    required this._chainIndex,
-    required this._ruleIndex,
+    required ReadonlySignal<AclRuleHitCount?> this._hitCount,
   }) : _stat = null,
        _rule = null,
        _ruleStats = null,
@@ -44,43 +38,36 @@ class AclRuleHitBadge extends StatelessWidget {
   final AclRuleStat? _stat;
   final AclRule? _rule;
   final ReadonlySignal<List<AclRuleStat>>? _ruleStats;
-  final ReadonlySignal<AclStatsMatch>? _matchedStats;
-  final int _chainIndex;
-  final int _ruleIndex;
+  final ReadonlySignal<AclRuleHitCount?>? _hitCount;
   final int _occurrence;
 
   @override
   Widget build(BuildContext context) {
-    if (_stat case final stat?) return _badge(context, stat);
-    if (_matchedStats case final matchedStats?) {
+    if (_stat case final stat?) {
+      return _badge(context, stat.packetCount, stat.byteCount);
+    }
+    if (_hitCount case final hitCount?) {
       return SignalBuilder(
-        builder: (context) {
-          final matched = matchedStats.value.statAt(_chainIndex, _ruleIndex);
-          if (matched == null) return const SizedBox.shrink();
-          return _badge(context, matched);
+        builder: (context) => switch (hitCount.value) {
+          final count? => _badge(context, count.packetCount, count.byteCount),
+          null => const SizedBox.shrink(),
         },
       );
     }
     final rule = _rule;
     final ruleStats = _ruleStats;
     if (rule == null || ruleStats == null) return const SizedBox.shrink();
-    return SignalBuilder(
-      builder: (context) {
-        final matched = matchRuleStat(
-          rule,
-          ruleStats.value,
-          occurrence: _occurrence,
-        );
-        if (matched == null) return const SizedBox.shrink();
-        return _badge(context, matched);
-      },
+    return _LiveHitBadge(
+      rule: rule,
+      ruleStats: ruleStats,
+      occurrence: _occurrence,
     );
   }
 
-  Widget _badge(BuildContext context, AclRuleStat stat) {
+  static Widget _badge(BuildContext context, int packetCount, int byteCount) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final hasHits = stat.packetCount > 0;
+    final hasHits = packetCount > 0;
     return Badge(
       backgroundColor: hasHits
           ? colors.tertiaryContainer
@@ -90,9 +77,68 @@ class AclRuleHitBadge extends StatelessWidget {
           : colors.onSurfaceVariant,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       label: Text(
-        formatAclHitCount(stat.packetCount, stat.byteCount, context.l10n),
+        formatAclHitCount(packetCount, byteCount, context.l10n),
         style: theme.textTheme.labelSmall,
       ),
     );
   }
+}
+
+class _LiveHitBadge extends StatefulWidget {
+  const _LiveHitBadge({
+    required this.rule,
+    required this.ruleStats,
+    required this.occurrence,
+  });
+
+  final AclRule rule;
+  final ReadonlySignal<List<AclRuleStat>> ruleStats;
+  final int occurrence;
+
+  @override
+  State<_LiveHitBadge> createState() => _LiveHitBadgeState();
+}
+
+class _LiveHitBadgeState extends State<_LiveHitBadge> {
+  late Computed<AclRuleHitCount?> _hitCount = _createComputed();
+
+  Computed<AclRuleHitCount?> _createComputed() => computed(() {
+    final matched = matchRuleStat(
+      widget.rule,
+      widget.ruleStats.value,
+      occurrence: widget.occurrence,
+    );
+    return matched == null
+        ? null
+        : (packetCount: matched.packetCount, byteCount: matched.byteCount);
+  })..peek();
+
+  @override
+  void didUpdateWidget(covariant _LiveHitBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.rule, widget.rule) ||
+        !identical(oldWidget.ruleStats, widget.ruleStats) ||
+        oldWidget.occurrence != widget.occurrence) {
+      _hitCount.dispose();
+      _hitCount = _createComputed();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hitCount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) => switch (_hitCount.value) {
+      final count? => AclRuleHitBadge._badge(
+        context,
+        count.packetCount,
+        count.byteCount,
+      ),
+      null => const SizedBox.shrink(),
+    },
+  );
 }

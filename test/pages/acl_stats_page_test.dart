@@ -7,6 +7,7 @@ import 'package:signals/signals.dart';
 import 'package:yukari/controllers/networks/acl_stats_controller.dart';
 import 'package:yukari/controllers/networks/network_instance_controller.dart';
 import 'package:yukari/pages/networks/acl/acl_conn_track_section.dart';
+import 'package:yukari/pages/networks/acl/acl_rule_hit_badge.dart';
 import 'package:yukari/pages/networks/acl/acl_stats_chains_section.dart';
 import 'package:yukari/pages/networks/acl/acl_stats_overview_strip.dart';
 import 'package:yukari/pages/networks/acl/acl_stats_page.dart';
@@ -420,5 +421,277 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(find.text('inbound_guard'), findsOneWidget);
+  });
+
+  testWidgets(
+    'identical poll triggers zero rebuilds and single-rule increment skips sibling badges, unmatched section, and expanded connTrack',
+    (tester) async {
+      final acl = _sampleAcl();
+      final net = seededNetwork()..acl = acl;
+      await tester.runAsync(() => seedWith({'n1': net}));
+
+      final unmatchedRule = AclRule(
+        name: 'tcp_whitelist',
+        priority: 1000,
+        protocol: AclProtocol.tcp,
+        ports: ['443'],
+        action: AclAction.allow,
+      );
+      final connEntries = const [
+        AclConnTrackEntry(
+          srcAddr: '10.144.0.2:51234',
+          dstAddr: '10.144.0.1:22',
+          protocol: AclProtocol.tcp,
+          state: 'Established',
+          packetCount: 19,
+          byteCount: 4096,
+        ),
+      ];
+      final backend = _CountingAclBackend();
+      AclStats makeStats(int rule0Packets, int rule0Bytes) => AclStats(
+        rules: [
+          AclRuleStat(
+            rule: acl.chains.single.rules[0].copy(),
+            packetCount: rule0Packets,
+            byteCount: rule0Bytes,
+          ),
+          AclRuleStat(
+            rule: acl.chains.single.rules[1].copy(),
+            packetCount: 4,
+            byteCount: 512,
+          ),
+          AclRuleStat(
+            rule: unmatchedRule.copy(),
+            packetCount: 7,
+            byteCount: 1024,
+          ),
+        ],
+        connTrack: List<AclConnTrackEntry>.of(connEntries),
+      );
+      backend.aclStats['n1'] = makeStats(15, 3072);
+
+      final runningInstances = signal<Map<String, Instance>>({
+        'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+      });
+      final controller = AclStatsController(
+        id: 'n1',
+        backend: backend,
+        runningInstances: runningInstances,
+        refreshInterval: const Duration(hours: 1),
+      );
+      controller.toggleConnTrack();
+      addTearDown(controller.dispose);
+
+      await pumpApp(
+        tester,
+        AclStatsPage(id: 'n1', controller: controller),
+        settle: false,
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      var statsEmits = 0;
+      final stop = effect(() {
+        controller.stats.value;
+        statsEmits++;
+      });
+      addTearDown(stop);
+      statsEmits = 0;
+
+      final badge0Before = tester.widget<Badge>(
+        find.ancestor(
+          of: find.text('15 pkts · 3.0 KB'),
+          matching: find.byType(Badge),
+        ),
+      );
+      final badge1Before = tester.widget<Badge>(
+        find.ancestor(
+          of: find.text('4 pkts · 512 B'),
+          matching: find.byType(Badge),
+        ),
+      );
+      final unmatchedBadgeBefore = tester.widget<Badge>(
+        find.ancestor(
+          of: find.text('7 pkts · 1.0 KB'),
+          matching: find.byType(Badge),
+        ),
+      );
+      final connTrackListBefore = tester.widget<M3ESegmentedList>(
+        find.descendant(
+          of: find.byType(AclConnTrackSection),
+          matching: find.byType(M3ESegmentedList),
+        ),
+      );
+      final activeCountBefore = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(AclStatsOverviewStrip),
+          matching: find.text('1'),
+        ),
+      );
+
+      // Identical poll skips emitting stats entirely.
+      backend.aclStats['n1'] = makeStats(15, 3072);
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
+
+      expect(statsEmits, 0);
+      expect(
+        identical(
+          tester.widget<Badge>(
+            find.ancestor(
+              of: find.text('15 pkts · 3.0 KB'),
+              matching: find.byType(Badge),
+            ),
+          ),
+          badge0Before,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<Badge>(
+            find.ancestor(
+              of: find.text('4 pkts · 512 B'),
+              matching: find.byType(Badge),
+            ),
+          ),
+          badge1Before,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<M3ESegmentedList>(
+            find.descendant(
+              of: find.byType(AclConnTrackSection),
+              matching: find.byType(M3ESegmentedList),
+            ),
+          ),
+          connTrackListBefore,
+        ),
+        isTrue,
+      );
+
+      // Incrementing only rule 0 rebuilds only rule 0's badge and totals.
+      backend.aclStats['n1'] = makeStats(25, 5120);
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
+
+      expect(statsEmits, 1);
+      expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+      expect(find.text('36'), findsOneWidget);
+      expect(find.text('6.5 KB'), findsOneWidget);
+      expect(
+        identical(
+          tester.widget<Badge>(
+            find.ancestor(
+              of: find.text('4 pkts · 512 B'),
+              matching: find.byType(Badge),
+            ),
+          ),
+          badge1Before,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<Badge>(
+            find.ancestor(
+              of: find.text('7 pkts · 1.0 KB'),
+              matching: find.byType(Badge),
+            ),
+          ),
+          unmatchedBadgeBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<M3ESegmentedList>(
+            find.descendant(
+              of: find.byType(AclConnTrackSection),
+              matching: find.byType(M3ESegmentedList),
+            ),
+          ),
+          connTrackListBefore,
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          tester.widget<Text>(
+            find.descendant(
+              of: find.byType(AclStatsOverviewStrip),
+              matching: find.text('1'),
+            ),
+          ),
+          activeCountBefore,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('AclRuleHitBadge.live skips rebuilding unchanged sibling rule', (
+    tester,
+  ) async {
+    final ruleA = AclRule(
+      name: 'rule_a',
+      priority: 200,
+      protocol: AclProtocol.tcp,
+      ports: ['22'],
+      action: AclAction.allow,
+    );
+    final ruleB = AclRule(
+      name: 'rule_b',
+      priority: 100,
+      protocol: AclProtocol.udp,
+      ports: ['53'],
+      action: AclAction.allow,
+    );
+    final ruleStats = signal<List<AclRuleStat>>([
+      AclRuleStat(rule: ruleA.copy(), packetCount: 1, byteCount: 100),
+      AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
+    ]);
+    addTearDown(ruleStats.dispose);
+
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: Column(
+          children: [
+            AclRuleHitBadge.live(rule: ruleA, ruleStats: ruleStats),
+            AclRuleHitBadge.live(rule: ruleB, ruleStats: ruleStats),
+          ],
+        ),
+      ),
+    );
+
+    final badgeBBefore = tester.widget<Badge>(
+      find.ancestor(
+        of: find.text('2 pkts · 200 B'),
+        matching: find.byType(Badge),
+      ),
+    );
+
+    ruleStats.value = [
+      AclRuleStat(rule: ruleA.copy(), packetCount: 9, byteCount: 900),
+      AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
+    ];
+    await tester.pump();
+
+    expect(find.text('9 pkts · 900 B'), findsOneWidget);
+    expect(
+      identical(
+        tester.widget<Badge>(
+          find.ancestor(
+            of: find.text('2 pkts · 200 B'),
+            matching: find.byType(Badge),
+          ),
+        ),
+        badgeBBefore,
+      ),
+      isTrue,
+    );
   });
 }

@@ -7,6 +7,7 @@ import 'package:yukari_core/models/models.dart';
 import '../../signals/backend.dart' as backends;
 import '../../signals/instances.dart' as running;
 import '../../signals/networks.dart' as saved;
+import '../../utils/acl_stats_equality.dart';
 import '../../utils/acl_stats_matcher.dart';
 import '../signal_scope.dart';
 
@@ -55,6 +56,7 @@ class AclStatsController with SignalScope {
         connTrackCount.value;
         hasAnyRuleStats.value;
         unmatchedRules.value;
+        connTrack.value;
         matchedStats.value;
       }),
     );
@@ -89,21 +91,27 @@ class AclStatsController with SignalScope {
   late final Signal<String?> errorMessage = own(null);
   late final Signal<bool> connTrackExpanded = own(false);
 
-  late final ReadonlySignal<List<AclRuleStat>> ruleStats = derive(
-    () => stats.value?.rules ?? const <AclRuleStat>[],
-  );
+  late final ReadonlySignal<List<AclRuleStat>> ruleStats = derive(() {
+    final next = stats.value?.rules ?? const <AclRuleStat>[];
+    if (sameAclRuleStats(_lastRuleStats, next)) return _lastRuleStats;
+    return _lastRuleStats = next;
+  });
   late final ReadonlySignal<AclStatsMatch> matchedStats = derive(
     () => matchAclRuleStats(chains.value, ruleStats.value),
   );
-  late final ReadonlySignal<List<AclRuleStat>> unmatchedRules = derive(
-    () => matchedStats.value.unmatched,
-  );
+  late final ReadonlySignal<List<AclRuleStat>> unmatchedRules = derive(() {
+    final next = matchedStats.value.unmatched;
+    if (sameAclRuleStats(_lastUnmatchedRules, next)) return _lastUnmatchedRules;
+    return _lastUnmatchedRules = next;
+  });
   late final ReadonlySignal<bool> hasAnyRuleStats = derive(
     () => hasConfiguredChains.value || unmatchedRules.value.isNotEmpty,
   );
-  late final ReadonlySignal<List<AclConnTrackEntry>> connTrack = derive(
-    () => stats.value?.connTrack ?? const <AclConnTrackEntry>[],
-  );
+  late final ReadonlySignal<List<AclConnTrackEntry>> connTrack = derive(() {
+    final next = stats.value?.connTrack ?? const <AclConnTrackEntry>[];
+    if (sameAclConnTrackEntries(_lastConnTrack, next)) return _lastConnTrack;
+    return _lastConnTrack = next;
+  });
   late final ReadonlySignal<int> totalRuleHits = derive(
     () => ruleStats.value.fold<int>(0, (sum, entry) => sum + entry.packetCount),
   );
@@ -120,6 +128,24 @@ class AclStatsController with SignalScope {
     if (errorMessage.value != null) return AclStatsViewState.error;
     return AclStatsViewState.unavailable;
   });
+
+  /// Primitive hit counter projection for one rule slot so only that rule's
+  /// badge rebuilds when its counters change.
+  ReadonlySignal<AclRuleHitCount?> hitCountAt(int chainIndex, int ruleIndex) =>
+      _slotHits.putIfAbsent(
+        (chainIndex, ruleIndex),
+        () => derive(() {
+          final stat = matchedStats.value.statAt(chainIndex, ruleIndex);
+          return stat == null
+              ? null
+              : (packetCount: stat.packetCount, byteCount: stat.byteCount);
+        })..peek(),
+      );
+
+  final _slotHits = <(int, int), Computed<AclRuleHitCount?>>{};
+  List<AclRuleStat> _lastRuleStats = const [];
+  List<AclRuleStat> _lastUnmatchedRules = const [];
+  List<AclConnTrackEntry> _lastConnTrack = const [];
 
   Timer? _timer;
   bool _active = false;
@@ -172,9 +198,10 @@ class AclStatsController with SignalScope {
         });
         return;
       }
+      final unchanged = sameAclStats(stats.peek(), result);
       _loadedOnce = true;
       batch(() {
-        stats.value = result;
+        if (!unchanged) stats.value = result;
         errorMessage.value = null;
         loading.value = false;
         refreshing.value = false;
@@ -209,6 +236,10 @@ class AclStatsController with SignalScope {
     _generation++;
     _timer?.cancel();
     _timer = null;
+    _slotHits.clear();
+    _lastRuleStats = const [];
+    _lastUnmatchedRules = const [];
+    _lastConnTrack = const [];
     disposeSignals();
   }
 }
