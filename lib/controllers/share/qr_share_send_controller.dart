@@ -29,6 +29,7 @@ import '../signal_scope.dart';
 
 part 'send_gif.dart';
 part 'send_guest.dart';
+part 'send_guest_issue.dart';
 part 'send_options.dart';
 part 'send_settings.dart';
 

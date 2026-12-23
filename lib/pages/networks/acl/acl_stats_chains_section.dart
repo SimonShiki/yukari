@@ -7,144 +7,85 @@ import 'package:yukari_core/models/acl_stats.dart';
 import '../../../controllers/networks/acl_stats_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/acl_stats_matcher.dart';
-import '../../../utils/byte_units.dart';
 import '../../../widgets/form_section/form_segments.dart';
 import '../../../widgets/list_editor/list_editor_segments.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../widgets/overflow_text/overflow_text.dart';
-import 'acl_rule_hit_badge.dart';
 import 'acl_rule_summary.dart';
+import 'acl_stats_rule_row.dart';
 
-/// Flat 3-metric overview strip for runtime ACL hit statistics.
-class AclStatsOverviewStrip extends StatelessWidget {
-  const AclStatsOverviewStrip({super.key, required this.controller});
+/// Read-only flat sections showing configured ACL chains with live hit badges
+/// and any unmatched runtime-synthesized rules (such as port whitelists).
+class AclStatsChainsSection extends StatelessWidget {
+  const AclStatsChainsSection({super.key, required this.controller});
 
   final AclStatsController controller;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainer,
-      borderRadius: const BorderRadius.all(Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Row(
+    return SignalBuilder(
+      builder: (context) {
+        if (!controller.hasAnyRuleStats.value) {
+          return FormSegments(
+            children: [
+              EmptyListSegment(
+                icon: Icons.policy_outlined,
+                text: l10n.aclStatsNoRuntimeRules,
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: SignalBuilder(
-                builder: (context) => _Metric(
-                  label: l10n.aclStatsTotalHits,
-                  value: '${controller.totalRuleHits.value}',
-                ),
-              ),
+            SignalBuilder(
+              builder: (context) {
+                final chains = controller.chains.value;
+                if (chains.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 28,
+                  children: [
+                    for (var i = 0; i < chains.length; i++)
+                      _ChainStatsSection(
+                        chainIndex: i,
+                        chain: chains[i],
+                        matchedStats: controller.matchedStats,
+                      ),
+                  ],
+                );
+              },
             ),
-            Expanded(
-              child: SignalBuilder(
-                builder: (context) => _Metric(
-                  label: l10n.aclStatsTotalTraffic,
-                  value: formatBytes(controller.totalRuleBytes.value),
-                ),
-              ),
-            ),
-            Expanded(
-              child: SignalBuilder(
-                builder: (context) => _Metric(
-                  label: l10n.aclStatsActiveConnections,
-                  value: '${controller.connTrackCount.value}',
-                ),
-              ),
+            SignalBuilder(
+              builder: (context) {
+                final unmatched = controller.unmatchedRules.value;
+                if (unmatched.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: EdgeInsets.only(
+                    top: controller.hasConfiguredChains.value ? 28 : 0,
+                  ),
+                  child: _UnmatchedStatsSection(rules: unmatched),
+                );
+              },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(
-          value,
-          style: theme.emphasizedTextTheme.titleMedium?.copyWith(
-            color: colors.onSurface,
-          ),
-        ),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Read-only flat sections showing configured ACL chains with runtime hit counts
-/// and any unmatched runtime-synthesized rules (such as port whitelists).
-class AclStatsChainsSection extends StatelessWidget {
-  const AclStatsChainsSection({
-    super.key,
-    required this.acl,
-    required this.stats,
-  });
-
-  final AclConfig? acl;
-  final AclStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final chains = acl?.chains ?? const <AclChain>[];
-    final unmatched = unmatchedRuleStats(acl, stats.rules);
-
-    if (chains.isEmpty && unmatched.isEmpty) {
-      return FormSegments(
-        children: [
-          EmptyListSegment(
-            icon: Icons.policy_outlined,
-            text: l10n.aclStatsNoRuntimeRules,
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 28,
-      children: [
-        for (final chain in chains)
-          _ChainStatsSection(chain: chain, runtimeRules: stats.rules),
-        if (unmatched.isNotEmpty)
-          _UnmatchedStatsSection(rules: unmatched),
-      ],
+        );
+      },
     );
   }
 }
 
 class _ChainStatsSection extends StatelessWidget {
   const _ChainStatsSection({
+    required this.chainIndex,
     required this.chain,
-    required this.runtimeRules,
+    required this.matchedStats,
   });
 
+  final int chainIndex;
   final AclChain chain;
-  final List<AclRuleStat> runtimeRules;
+  final ReadonlySignal<AclStatsMatch> matchedStats;
 
   @override
   Widget build(BuildContext context) {
@@ -225,13 +166,12 @@ class _ChainStatsSection extends StatelessWidget {
           M3ESegmentedList(
             itemCount: chain.rules.length,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            itemBuilder: (context, index) {
-              final rule = chain.rules[index];
-              return _RuleStatRow(
-                rule: rule,
-                stat: matchRuleStat(rule, runtimeRules),
-              );
-            },
+            itemBuilder: (context, index) => AclStatsRuleRow.live(
+              rule: chain.rules[index],
+              matchedStats: matchedStats,
+              chainIndex: chainIndex,
+              ruleIndex: index,
+            ),
           ),
       ],
     );
@@ -272,75 +212,10 @@ class _UnmatchedStatsSection extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           itemBuilder: (context, index) {
             final entry = rules[index];
-            return _RuleStatRow(rule: entry.rule, stat: entry);
+            return AclStatsRuleRow(rule: entry.rule, stat: entry);
           },
         ),
       ],
-    );
-  }
-}
-
-class _RuleStatRow extends StatelessWidget {
-  const _RuleStatRow({required this.rule, required this.stat});
-
-  final AclRule rule;
-  final AclRuleStat? stat;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (actionBg, actionFg) = switch (rule.action) {
-      AclAction.allow => (colors.secondaryContainer, colors.onSecondaryContainer),
-      AclAction.drop => (colors.errorContainer, colors.onErrorContainer),
-      AclAction.noop => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
-    };
-    final metaParts = <String>[
-      if (rule.name.trim().isNotEmpty) rule.name.trim(),
-      if (rule.description.trim().isNotEmpty) rule.description.trim(),
-      l10n.aclSummaryPriority(rule.priority),
-    ];
-
-    return Opacity(
-      opacity: rule.enabled ? 1 : 0.6,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 4,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Badge(
-                backgroundColor: actionBg,
-                textColor: actionFg,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                label: Text(
-                  aclActionLabel(rule.action, l10n),
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
-              if (rule.protocol != AclProtocol.unspecified)
-                MetadataChip.protocol(aclProtocolLabel(rule.protocol, l10n)),
-              if (stat case final current?) AclRuleHitBadge.stat(stat: current),
-            ],
-          ),
-          Text(
-            formatAclRuleSummary(rule, l10n),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          OverflowText(
-            metaParts.join(' · '),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

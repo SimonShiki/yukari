@@ -9,6 +9,7 @@ import '../../../widgets/empty_state/empty_state.dart';
 import '../../../widgets/foreground_active.dart';
 import 'acl_conn_track_section.dart';
 import 'acl_stats_chains_section.dart';
+import 'acl_stats_overview_strip.dart';
 
 /// Read-only runtime ACL observability page showing rule hit counters and
 /// active stateful connection tracking.
@@ -90,38 +91,33 @@ class _AclStatsPageState extends State<AclStatsPage>
         ],
       ),
       body: SignalBuilder(
-        builder: (context) {
-          if (!_controller.isRunning.value) {
-            return EmptyState(
-              icon: Icons.cloud_off_rounded,
-              title: l10n.networkNotRunning,
-              message: l10n.networkNotRunningDescription,
-            );
-          }
-          final stats = _controller.stats.value;
-          if (_controller.loading.value && stats == null) {
-            return const Center(child: M3ELoadingIndicator());
-          }
-          if (stats == null) {
-            if (_controller.errorMessage.value case final error?) {
-              return EmptyState(
-                icon: Icons.error_outline_rounded,
-                title: l10n.aclStatsLoadFailed,
-                message: error,
-                action: M3EButton(
-                  onPressed: () => _controller.refresh(manual: true),
-                  style: M3EButtonStyle.tonal,
-                  child: Text(l10n.commonRetry),
-                ),
-              );
-            }
-            return EmptyState(
-              icon: Icons.shield_outlined,
-              title: l10n.aclStatsUnavailableTitle,
-              message: l10n.aclStatsUnavailableMessage,
-            );
-          }
-          return SingleChildScrollView(
+        builder: (context) => switch (_controller.viewState.value) {
+          AclStatsViewState.notRunning => EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: l10n.networkNotRunning,
+            message: l10n.networkNotRunningDescription,
+          ),
+          AclStatsViewState.loading => const Center(
+            child: M3ELoadingIndicator(),
+          ),
+          AclStatsViewState.error => SignalBuilder(
+            builder: (context) => EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: l10n.aclStatsLoadFailed,
+              message: _controller.errorMessage.value ?? '',
+              action: M3EButton(
+                onPressed: () => _controller.refresh(manual: true),
+                style: M3EButtonStyle.tonal,
+                child: Text(l10n.commonRetry),
+              ),
+            ),
+          ),
+          AclStatsViewState.unavailable => EmptyState(
+            icon: Icons.shield_outlined,
+            title: l10n.aclStatsUnavailableTitle,
+            message: l10n.aclStatsUnavailableMessage,
+          ),
+          AclStatsViewState.ready => SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
             child: Center(
               child: ConstrainedBox(
@@ -131,16 +127,13 @@ class _AclStatsPageState extends State<AclStatsPage>
                   spacing: 28,
                   children: [
                     AclStatsOverviewStrip(controller: _controller),
-                    AclStatsChainsSection(
-                      acl: _controller.network.value?.acl,
-                      stats: stats,
-                    ),
+                    AclStatsChainsSection(controller: _controller),
                     AclConnTrackSection(controller: _controller),
                   ],
                 ),
               ),
             ),
-          );
+          ),
         },
       ),
     );

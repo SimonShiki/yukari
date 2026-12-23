@@ -6,6 +6,7 @@ import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../controllers/networks/acl_editor_controller.dart';
 import '../../../l10n/l10n.dart';
+import '../../../utils/acl_stats_matcher.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
 import '../../../widgets/empty_state/empty_state.dart';
 import 'acl_chain_card.dart';
@@ -108,6 +109,7 @@ class AclChainsTab extends StatelessWidget {
             ),
           );
         }
+        final occurrences = ruleOccurrencesByChain(chains);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 96),
           child: Center(
@@ -122,6 +124,9 @@ class AclChainsTab extends StatelessWidget {
                       key: ValueKey('acl-chain-$index-${chains[index].name}'),
                       chainIndex: index,
                       chain: chains[index],
+                      ruleKeyBuilder: (ruleIndex) =>
+                          controller.ruleKey(index, ruleIndex),
+                      ruleOccurrences: occurrences[index],
                       onToggleChainEnabled: (enabled) =>
                           controller.toggleChainEnabled(index, enabled),
                       onEditChain: () =>

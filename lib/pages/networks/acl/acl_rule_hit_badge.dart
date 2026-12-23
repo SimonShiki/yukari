@@ -12,7 +12,11 @@ class AclRuleHitBadge extends StatelessWidget {
     super.key,
     required AclRuleStat this._stat,
   }) : _rule = null,
-       _ruleStats = null;
+       _ruleStats = null,
+       _matchedStats = null,
+       _chainIndex = 0,
+       _ruleIndex = 0,
+       _occurrence = 0;
 
   /// Subscribes only this badge to [ruleStats] so periodic polling never
   /// rebuilds the surrounding reorderable rule list.
@@ -20,21 +24,53 @@ class AclRuleHitBadge extends StatelessWidget {
     super.key,
     required AclRule this._rule,
     required ReadonlySignal<List<AclRuleStat>> this._ruleStats,
-  }) : _stat = null;
+    this._occurrence = 0,
+  }) : _stat = null,
+       _matchedStats = null,
+       _chainIndex = 0,
+       _ruleIndex = 0;
+
+  /// Subscribes only this badge to a 1-to-1 [AclStatsMatch] slot.
+  const AclRuleHitBadge.matched({
+    super.key,
+    required ReadonlySignal<AclStatsMatch> this._matchedStats,
+    required this._chainIndex,
+    required this._ruleIndex,
+  }) : _stat = null,
+       _rule = null,
+       _ruleStats = null,
+       _occurrence = 0;
 
   final AclRuleStat? _stat;
   final AclRule? _rule;
   final ReadonlySignal<List<AclRuleStat>>? _ruleStats;
+  final ReadonlySignal<AclStatsMatch>? _matchedStats;
+  final int _chainIndex;
+  final int _ruleIndex;
+  final int _occurrence;
 
   @override
   Widget build(BuildContext context) {
     if (_stat case final stat?) return _badge(context, stat);
+    if (_matchedStats case final matchedStats?) {
+      return SignalBuilder(
+        builder: (context) {
+          final matched = matchedStats.value.statAt(_chainIndex, _ruleIndex);
+          if (matched == null) return const SizedBox.shrink();
+          return _badge(context, matched);
+        },
+      );
+    }
     final rule = _rule;
     final ruleStats = _ruleStats;
     if (rule == null || ruleStats == null) return const SizedBox.shrink();
     return SignalBuilder(
       builder: (context) {
-        final matched = matchRuleStat(rule, ruleStats.value);
+        final matched = matchRuleStat(
+          rule,
+          ruleStats.value,
+          occurrence: _occurrence,
+        );
         if (matched == null) return const SizedBox.shrink();
         return _badge(context, matched);
       },

@@ -9,7 +9,7 @@ import '../../../share/share_host_candidates.dart';
 import '../../../share/share_options.dart';
 import '../../../share/share_self_peer.dart';
 import '../../../widgets/form_section/form_segments.dart';
-import 'share_choice_group.dart';
+import '../../../widgets/choice_group/choice_group.dart';
 
 /// Direct-connection (self peer) controls: mode selector, reachable host
 /// input with LAN/STUN suggestions, and public-key pinning toggle.
@@ -66,7 +66,7 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                 )
               else
                 SignalBuilder(
-                  builder: (context) => ShareChoiceGroup(
+                  builder: (context) => ChoiceGroup(
                     semanticLabel: l10n.shareSendDirectConnection,
                     selectedIndex: controller.selfPeerMode.value.index,
                     enabled: !controller.exporting.value,

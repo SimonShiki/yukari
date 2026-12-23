@@ -1,15 +1,14 @@
-import 'dart:collection';
-
 import 'package:toml/toml.dart';
 
 import '../models/models.dart';
 import 'dns_name.dart';
 import 'easytier_acl_parser.dart';
+import 'toml_table_reader.dart';
 
 /// Converts EasyTier TOML [tomlContent] into an editable [Network].
 Network parseEasyTierConfig(String tomlContent) {
   final doc = TomlDocument.parse(tomlContent);
-  final config = _TrackingMap(doc.toMap());
+  final config = TomlTrackingMap(doc.toMap());
 
   final network = Network();
 
@@ -167,7 +166,7 @@ Network parseEasyTierConfig(String tomlContent) {
   }
 
   if (_optMap(config['flags'], 'flags') case final rawFlags?) {
-    final flags = _TrackingMap(rawFlags);
+    final flags = TomlTrackingMap(rawFlags);
     network.flags = _parseFlags(flags);
     network.additionalFlags = flags.unread;
   }
@@ -181,72 +180,23 @@ Network parseEasyTierConfig(String tomlContent) {
   return network;
 }
 
-/// Tracks which fields the typed parser consumed, so the unread ones become
-/// extensions without a second copy of the schema.
-final class _TrackingMap extends MapBase<dynamic, dynamic> {
-  _TrackingMap(Map<dynamic, dynamic> source) : _source = source;
-
-  final Map<dynamic, dynamic> _source;
-  final _read = <Object?>{};
-
-  Map<String, Object?> get unread => {
-    for (final MapEntry(:key, :value) in _source.entries)
-      if (!_read.contains(key)) key as String: value as Object?,
-  };
-
-  @override
-  Iterable<dynamic> get keys => _source.keys;
-
-  @override
-  dynamic operator [](Object? key) {
-    _read.add(key);
-    return _source[key];
-  }
-
-  @override
-  void operator []=(dynamic key, dynamic value) => _source[key] = value;
-
-  @override
-  void clear() => _source.clear();
-
-  @override
-  dynamic remove(Object? key) => _source.remove(key);
-}
-
-Map<dynamic, dynamic> _reqMap(Object? value, String field) => value is Map
-    ? value
-    : throw FormatException('$field must be a table');
+Map<dynamic, dynamic> _reqMap(Object? value, String field) =>
+    reqMap(value, field);
 
 Map<dynamic, dynamic>? _optMap(Object? value, String field) =>
-    value == null ? null : _reqMap(value, field);
+    optMap(value, field);
 
-List<dynamic>? _optList(Object? value, String field) => value == null
-    ? null
-    : (value is List ? value : throw FormatException('$field must be a list'));
+List<dynamic>? _optList(Object? value, String field) => optList(value, field);
 
-String? _optString(Object? value, String field) => value == null
-    ? null
-    : (value is String
-          ? value
-          : throw FormatException('$field must be a string'));
+String? _optString(Object? value, String field) => optString(value, field);
 
-String _reqString(Object? value, String field) => value is String
-    ? value
-    : throw FormatException('$field must be a string');
+String _reqString(Object? value, String field) => reqString(value, field);
 
-bool? _optBool(Object? value, String field) => value == null
-    ? null
-    : (value is bool
-          ? value
-          : throw FormatException('$field must be a boolean'));
+bool? _optBool(Object? value, String field) => optBool(value, field);
 
-int? _optInt(Object? value, String field) => value == null
-    ? null
-    : (value is int ? value : throw FormatException('$field must be an integer'));
+int? _optInt(Object? value, String field) => optInt(value, field);
 
-int _reqInt(Object? value, String field) => value is int
-    ? value
-    : throw FormatException('$field must be an integer');
+int _reqInt(Object? value, String field) => reqInt(value, field);
 
 List<Node> _parsePeers(List<dynamic> peers) => [
   for (final raw in peers)
@@ -372,7 +322,7 @@ ManagedCredential _parseManagedCredential(Map<dynamic, dynamic> data) =>
     );
 
 DnsConfig _parseDns(Map<dynamic, dynamic> source) {
-  final data = _TrackingMap(source);
+  final data = TomlTrackingMap(source);
   final rawDomain = data['domain'];
   if (rawDomain != null && rawDomain is! String) {
     throw const FormatException('dns.domain must be a string');
@@ -390,7 +340,7 @@ DnsConfig _parseDns(Map<dynamic, dynamic> source) {
       if (entry is! Map) {
         throw const FormatException('DNS zone entry must be a map');
       }
-      final zone = _TrackingMap(entry);
+      final zone = TomlTrackingMap(entry);
       final origin = zone['origin']?.toString().trim() ?? '';
       if (origin.isEmpty) {
         throw const FormatException('DNS zone origin cannot be empty');
@@ -406,7 +356,7 @@ DnsConfig _parseDns(Map<dynamic, dynamic> source) {
           if (rawRecord is! Map) {
             throw const FormatException('DNS record entry must be a map');
           }
-          final record = _TrackingMap(rawRecord);
+          final record = TomlTrackingMap(rawRecord);
           final name = record['name']?.toString().trim() ?? '';
           final value = record['value']?.toString() ?? '';
           final typeText = record['type']?.toString() ?? '';
@@ -453,7 +403,7 @@ int? _parseDnsTtl(Object? value) {
   return value;
 }
 
-NetworkFlags _parseFlags(_TrackingMap data) {
+NetworkFlags _parseFlags(TomlTrackingMap data) {
   CompressionAlgorithm parseCompressionAlgorithm(String value) =>
       switch (value.toLowerCase()) {
         'zstd' => CompressionAlgorithm.zstd,

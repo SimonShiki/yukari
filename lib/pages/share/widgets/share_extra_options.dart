@@ -6,7 +6,7 @@ import '../../../l10n/l10n.dart';
 import '../../../share/share_options.dart';
 import '../../../widgets/card_surface/card_surface.dart';
 import '../../../widgets/form_section/form_segments.dart';
-import 'share_choice_group.dart';
+import '../../../widgets/choice_group/choice_group.dart';
 import 'share_guest_options.dart';
 import 'share_peer_picker.dart';
 import 'share_self_peer_options.dart';
@@ -46,7 +46,7 @@ class ShareExtraOptions extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   SignalBuilder(
-                    builder: (context) => ShareChoiceGroup(
+                    builder: (context) => ChoiceGroup(
                       semanticLabel: l10n.shareModeLabel,
                       selectedIndex: controller.shareMode.value.index,
                       enabled:

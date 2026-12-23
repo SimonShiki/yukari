@@ -6,55 +6,63 @@ import 'package:yukari_core/models/acl.dart';
 
 import '../../../controllers/networks/acl_editor_controller.dart';
 import '../../../l10n/l10n.dart';
+import '../../../widgets/dialog/confirm_dialog.dart';
 import '../../../widgets/form_section/form_section.dart';
 import '../../../widgets/list_editor/list_editor_segments.dart';
 import 'acl_group_dialog.dart';
+import 'acl_group_members_section.dart';
 
 /// Groups tab of [AclEditorPage]: declared group identities and local members.
-class AclGroupsTab extends StatefulWidget {
+class AclGroupsTab extends StatelessWidget {
   const AclGroupsTab({super.key, required this.controller});
 
   final AclEditorController controller;
 
-  @override
-  State<AclGroupsTab> createState() => _AclGroupsTabState();
-}
-
-class _AclGroupsTabState extends State<AclGroupsTab> {
-  final _customMember = TextEditingController();
-
-  @override
-  void dispose() {
-    _customMember.dispose();
-    super.dispose();
-  }
-
-  void _addCustomMember() {
-    final name = _customMember.text.trim();
-    if (name.isEmpty) return;
-    widget.controller.addMember(name);
-    _customMember.clear();
-  }
-
-  Future<void> _editGroup(int index, AclGroupIdentity group) async {
+  Future<void> _editGroup(
+    BuildContext context,
+    int index,
+    AclGroupIdentity group,
+  ) async {
     final existing = [
-      for (var i = 0; i < widget.controller.declares.peek().length; i++)
-        if (i != index) widget.controller.declares.peek()[i].groupName.trim(),
+      for (var i = 0; i < controller.declares.peek().length; i++)
+        if (i != index) controller.declares.peek()[i].groupName.trim(),
     ];
     final updated = await showAclGroupDialog(
       context,
       group: group,
       existingNames: existing,
-      onGenerateSecret: widget.controller.generateGroupSecret,
+      onGenerateSecret: controller.generateGroupSecret,
     );
-    if (updated != null) widget.controller.updateGroup(index, updated);
+    if (updated != null) controller.updateGroup(index, updated);
   }
 
-  Future<void> _copySecret(AclGroupIdentity group) async {
+  Future<void> _deleteGroup(
+    BuildContext context,
+    int index,
+    AclGroupIdentity group,
+  ) async {
+    final refs = controller.rulesReferencingGroupCount(group.groupName);
+    if (refs > 0) {
+      final l10n = context.l10n;
+      final confirmed = await showConfirmDialog(
+        context,
+        icon: Icons.delete_outline_rounded,
+        title: l10n.aclDeleteGroupTitle(group.groupName),
+        message: l10n.aclDeleteGroupReferencedDescription(refs),
+        confirmLabel: l10n.aclDeleteGroup,
+        destructive: true,
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    controller.removeGroup(index);
+  }
+
+  Future<void> _copySecret(BuildContext context, AclGroupIdentity group) async {
     if (group.groupSecret.isEmpty) return;
+    final message = context.l10n.aclGroupSecretCopied;
     await Clipboard.setData(ClipboardData(text: group.groupSecret));
-    if (!mounted) return;
-    widget.controller.showMessage?.call(context.l10n.aclGroupSecretCopied);
+    if (!context.mounted) return;
+    controller.showMessage?.call(message);
   }
 
   @override
@@ -72,7 +80,7 @@ class _AclGroupsTabState extends State<AclGroupsTab> {
             children: [
               SignalBuilder(
                 builder: (context) {
-                  final declares = widget.controller.declares.value;
+                  final declares = controller.declares.value;
                   return FormSection(
                     title: l10n.aclGroupsDeclaresTitle,
                     icon: Icons.groups_rounded,
@@ -110,20 +118,22 @@ class _AclGroupsTabState extends State<AclGroupsTab> {
                                 if (declares[i].groupSecret.isNotEmpty)
                                   IconButton(
                                     tooltip: l10n.aclGroupSecretCopy,
-                                    onPressed: () => _copySecret(declares[i]),
+                                    onPressed: () =>
+                                        _copySecret(context, declares[i]),
                                     icon: const Icon(
                                       Icons.content_copy_rounded,
                                     ),
                                   ),
                                 IconButton(
                                   tooltip: l10n.aclEditGroup,
-                                  onPressed: () => _editGroup(i, declares[i]),
+                                  onPressed: () =>
+                                      _editGroup(context, i, declares[i]),
                                   icon: const Icon(Icons.edit_outlined),
                                 ),
                                 IconButton(
                                   tooltip: l10n.aclDeleteGroup,
                                   onPressed: () =>
-                                      widget.controller.removeGroup(i),
+                                      _deleteGroup(context, i, declares[i]),
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,
                                   ),
@@ -135,82 +145,7 @@ class _AclGroupsTabState extends State<AclGroupsTab> {
                   );
                 },
               ),
-              SignalBuilder(
-                builder: (context) {
-                  final declaredNames =
-                      widget.controller.declaredGroupNames.value;
-                  final members = widget.controller.members.value;
-                  final memberSet = members.toSet();
-                  final customMembers = [
-                    for (final m in members)
-                      if (!declaredNames.contains(m)) m,
-                  ];
-                  return FormSection(
-                    title: l10n.aclGroupsMembersTitle,
-                    icon: Icons.badge_outlined,
-                    description: l10n.aclGroupsMembersDescription,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
-                          children: [
-                            if (declaredNames.isEmpty && customMembers.isEmpty)
-                              Text(
-                                l10n.aclGroupsMembersEmpty,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: colors.onSurfaceVariant),
-                              )
-                            else
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final name in declaredNames)
-                                    FilterChip(
-                                      label: Text(name),
-                                      selected: memberSet.contains(name),
-                                      onSelected: (selected) => widget
-                                          .controller
-                                          .toggleMember(name, selected),
-                                    ),
-                                  for (final name in customMembers)
-                                    InputChip(
-                                      label: Text(name),
-                                      onDeleted: () =>
-                                          widget.controller.removeMember(name),
-                                    ),
-                                ],
-                              ),
-                            Row(
-                              spacing: 8,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _customMember,
-                                    decoration: InputDecoration(
-                                      hintText: l10n.aclGroupsMembersCustomHint,
-                                      border: const OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    onSubmitted: (_) => _addCustomMember(),
-                                  ),
-                                ),
-                                M3EButton(
-                                  onPressed: _addCustomMember,
-                                  style: M3EButtonStyle.tonal,
-                                  child: Text(l10n.aclGroupsAddMember),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
+              AclGroupMembersSection(controller: controller),
             ],
           ),
         ),

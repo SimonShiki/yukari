@@ -4,7 +4,7 @@ import 'package:yukari_core/models/acl.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
 import '../../../widgets/form_section/form_segments.dart';
-import '../../share/widgets/share_choice_group.dart';
+import '../../../widgets/choice_group/choice_group.dart';
 import 'acl_rule_summary.dart';
 
 /// Prompts to create or edit an [AclChain].
@@ -101,7 +101,7 @@ class _AclChainDialogState extends State<_AclChainDialog> {
                       l10n.aclChainDirection,
                       style: theme.textTheme.labelLarge,
                     ),
-                    ShareChoiceGroup(
+                    ChoiceGroup(
                       labels: [
                         for (final type in AclChainType.values)
                           aclChainTypeLabel(type, l10n),
@@ -122,7 +122,7 @@ class _AclChainDialogState extends State<_AclChainDialog> {
                       l10n.aclChainDefaultAction,
                       style: theme.textTheme.labelLarge,
                     ),
-                    ShareChoiceGroup(
+                    ChoiceGroup(
                       labels: [
                         for (final action in _actions)
                           aclActionLabel(action, l10n),

@@ -19,6 +19,7 @@ class AclChainCard extends StatelessWidget {
     super.key,
     required this.chainIndex,
     required this.chain,
+    required this.ruleKeyBuilder,
     required this.onToggleChainEnabled,
     required this.onEditChain,
     required this.onDeleteChain,
@@ -28,11 +29,14 @@ class AclChainCard extends StatelessWidget {
     required this.onDeleteRule,
     required this.onToggleRuleEnabled,
     required this.onReorderRule,
+    this.ruleOccurrences = const [],
     this.ruleStats,
   });
 
   final int chainIndex;
   final AclChain chain;
+  final Object Function(int ruleIndex) ruleKeyBuilder;
+  final List<int> ruleOccurrences;
   final ValueChanged<bool> onToggleChainEnabled;
   final VoidCallback onEditChain;
   final VoidCallback onDeleteChain;
@@ -152,7 +156,7 @@ class AclChainCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           haptic: M3EHapticFeedback.light,
           itemCount: chain.rules.length,
-          keyBuilder: (i) => ValueKey('acl-rule-$chainIndex-$i'),
+          keyBuilder: (i) => ValueKey(ruleKeyBuilder(i)),
           onTap: onEditRule,
           onReorder: onReorderRule,
           emptyBuilder: FormSegments(
@@ -165,6 +169,7 @@ class AclChainCard extends StatelessWidget {
           ),
           itemBuilder: (context, i) => AclRuleTile(
             rule: chain.rules[i],
+            ruleOccurrence: i < ruleOccurrences.length ? ruleOccurrences[i] : 0,
             onEdit: () => onEditRule(i),
             onDuplicate: () => onDuplicateRule(i),
             onDelete: () => onDeleteRule(i),

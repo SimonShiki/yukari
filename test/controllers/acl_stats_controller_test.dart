@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +15,12 @@ import '../pages/network_test_support.dart';
 class _FlakyAclBackend extends FakeBackend {
   Object? error;
   int calls = 0;
+  Completer<AclStats?>? pending;
 
   @override
   Future<AclStats?> getAclStats(String id) async {
     calls++;
+    if (pending case final completer?) return completer.future;
     if (error case final err?) throw err;
     return super.getAclStats(id);
   }
@@ -91,6 +94,48 @@ void main() {
     expect(unmatched.map((e) => e.rule.name), ['tcp_whitelist']);
   });
 
+  test('matchAclRuleStats and occurrence match duplicate rules 1-to-1', () {
+    final dupUnnamed = AclRule(
+      priority: 100,
+      protocol: AclProtocol.tcp,
+      ports: ['443'],
+      action: AclAction.allow,
+    );
+    final dupNamed = AclRule(
+      name: 'dup',
+      priority: 200,
+      protocol: AclProtocol.udp,
+      ports: ['53'],
+      action: AclAction.allow,
+    );
+    final chain = AclChain(
+      name: 'in1',
+      chainType: AclChainType.inbound,
+      rules: [dupUnnamed, dupUnnamed.copy(), dupNamed, dupNamed.copy()],
+    );
+    final stats = [
+      AclRuleStat(rule: dupUnnamed.copy(), packetCount: 11, byteCount: 100),
+      AclRuleStat(rule: dupUnnamed.copy(), packetCount: 22, byteCount: 200),
+      AclRuleStat(rule: dupNamed.copy(), packetCount: 33, byteCount: 300),
+      AclRuleStat(rule: dupNamed.copy(), packetCount: 44, byteCount: 400),
+    ];
+
+    final match = matchAclRuleStats([chain], stats);
+    expect(match.statAt(0, 0)?.packetCount, 11);
+    expect(match.statAt(0, 1)?.packetCount, 22);
+    expect(match.statAt(0, 2)?.packetCount, 33);
+    expect(match.statAt(0, 3)?.packetCount, 44);
+    expect(match.unmatched, isEmpty);
+    expect(unmatchedRuleStats(AclConfig(chains: [chain]), stats), isEmpty);
+
+    expect(ruleOccurrencesByChain([chain]), [
+      [0, 1, 0, 1],
+    ]);
+    expect(matchRuleStat(dupUnnamed, stats, occurrence: 0)?.packetCount, 11);
+    expect(matchRuleStat(dupUnnamed, stats, occurrence: 1)?.packetCount, 22);
+    expect(matchRuleStat(dupUnnamed, stats, occurrence: 2), isNull);
+  });
+
   test('AclStatsController polls while active, handles errors/unavailable, and clears on stop', () async {
     final net = Network()..networkName = 'mesh';
     await seedWith({'n1': net});
@@ -133,6 +178,7 @@ void main() {
     controller.setActive(true);
     await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(backend.calls, greaterThanOrEqualTo(2));
+    expect(controller.viewState.value, AclStatsViewState.ready);
     expect(controller.totalRuleHits.value, 5);
     expect(controller.totalRuleBytes.value, 500);
     expect(controller.connTrackCount.value, 1);
@@ -149,6 +195,7 @@ void main() {
     await controller.refresh(manual: true);
     expect(controller.errorMessage.value, contains('rpc failed'));
     expect(controller.totalRuleHits.value, 5);
+    expect(controller.viewState.value, AclStatsViewState.ready);
 
     backend.error = null;
     await controller.refresh(manual: true);
@@ -158,6 +205,7 @@ void main() {
     backend.aclStats.remove('n1');
     await controller.refresh(manual: true);
     expect(controller.stats.value, isNull);
+    expect(controller.viewState.value, AclStatsViewState.unavailable);
 
     // Stopping instance clears stats immediately.
     backend.aclStats['n1'] = const AclStats();
@@ -166,6 +214,48 @@ void main() {
     runningInstances.value = const {};
     expect(controller.stats.value, isNull);
     expect(controller.errorMessage.value, isNull);
+    expect(controller.viewState.value, AclStatsViewState.notRunning);
+  });
+
+  test('restarting an instance resets loadedOnce so viewState transitions through loading', () async {
+    final net = Network()..networkName = 'mesh';
+    await seedWith({'n1': net});
+    final backend = _FlakyAclBackend();
+    backend.aclStats['n1'] = const AclStats();
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final controller = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(controller.dispose);
+
+    controller.setActive(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.viewState.value, AclStatsViewState.ready);
+
+    final states = <AclStatsViewState>[];
+    final stop = effect(() => states.add(controller.viewState.value));
+    addTearDown(stop);
+
+    runningInstances.value = const {};
+    expect(controller.viewState.value, AclStatsViewState.notRunning);
+
+    final completer = Completer<AclStats?>();
+    backend.pending = completer;
+    runningInstances.value = {
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    };
+    expect(controller.viewState.value, AclStatsViewState.loading);
+    expect(states, isNot(contains(AclStatsViewState.unavailable)));
+
+    completer.complete(const AclStats());
+    backend.pending = null;
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.viewState.value, AclStatsViewState.ready);
   });
 
   test('zh strings format rule hits cleanly', () {

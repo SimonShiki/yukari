@@ -1,4 +1,4 @@
-import 'package:m3e_core/m3e_core.dart' hide M3EMenuAnchor;
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/backend/backend.dart';
@@ -7,12 +7,12 @@ import 'package:yukari_core/models/models.dart';
 import '../../../controllers/networks/acl_editor_controller.dart';
 import '../../../controllers/networks/acl_stats_controller.dart';
 import '../../../l10n/l10n.dart';
-import '../../../widgets/context_menu/m3e_menu_anchor.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
 import '../../../widgets/foreground_active.dart';
 import '../../../widgets/snackbar/app_snackbar.dart';
 import 'acl_chain_dialog.dart';
 import 'acl_chains_tab.dart';
+import 'acl_editor_menu.dart';
 import 'acl_group_dialog.dart';
 import 'acl_groups_tab.dart';
 import 'acl_import_dialog.dart';
@@ -50,16 +50,18 @@ class _AclEditorPageState extends State<AclEditorPage>
         SingleTickerProviderStateMixin,
         WidgetsBindingObserver,
         ForegroundActive<AclEditorPage> {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
   late final AclEditorController _controller =
       widget.controller ??
       AclEditorController(
         initial: widget.initialAcl,
         onChanged: widget.onChanged,
-        showMessage: (message) {
-          if (mounted) showAppSnackBar(context, message);
-        },
+        showMessage: showSnackBar,
       );
+  late final TabController _tabs = TabController(
+    length: 2,
+    vsync: this,
+    initialIndex: _controller.tabIndex.peek(),
+  );
   late final AclStatsController? _statsController =
       widget.statsController ??
       (widget.networkId == null
@@ -69,29 +71,30 @@ class _AclEditorPageState extends State<AclEditorPage>
               backend: widget.backend,
               runningInstances: widget.runningInstances,
             ));
-  final _menuButtonKey = GlobalKey();
-  late final Signal<int> _tabIndex = signal(0);
+  late final void Function() _stopTabEffect;
 
   @override
   void initState() {
     super.initState();
     if (_statsController != null) startForegroundTracking();
-    _tabs.addListener(_onTabChanged);
+    _tabs.addListener(_pushTab);
+    _stopTabEffect = effect(() {
+      final index = _controller.tabIndex.value;
+      if (_tabs.index != index) _tabs.animateTo(index);
+    });
   }
 
   @override
   void setActive(bool active) => _statsController?.setActive(active);
 
-  void _onTabChanged() {
-    if (_tabIndex.peek() != _tabs.index) _tabIndex.value = _tabs.index;
-  }
+  void _pushTab() => _controller.selectTab(_tabs.index);
 
   @override
   void dispose() {
     if (_statsController != null) stopForegroundTracking();
-    _tabs.removeListener(_onTabChanged);
+    _stopTabEffect();
+    _tabs.removeListener(_pushTab);
     _tabs.dispose();
-    _tabIndex.dispose();
     if (widget.statsController == null) _statsController?.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
@@ -126,14 +129,24 @@ class _AclEditorPageState extends State<AclEditorPage>
       if (!confirmed || !mounted) return;
     }
     _controller.applyTemplate(kind);
-    _tabs.animateTo(0);
+    _controller.selectTab(0);
   }
 
   Future<void> _importAcl() async {
-    final raw = await showAclImportDialog(context);
-    if (raw == null || !mounted) return;
-    final error = _controller.importFromText(raw);
-    if (error != null) _controller.showMessage?.call(error);
+    final parsed = await showAclImportDialog(context);
+    if (parsed == null || !mounted) return;
+    if (_controller.hasAcl.peek()) {
+      final l10n = context.l10n;
+      final confirmed = await showConfirmDialog(
+        context,
+        icon: Icons.download_rounded,
+        title: l10n.aclImportReplaceTitle,
+        message: l10n.aclImportReplaceDescription,
+        confirmLabel: l10n.aclImportReplaceConfirm,
+      );
+      if (!confirmed || !mounted) return;
+    }
+    _controller.importConfig(parsed);
   }
 
   Future<void> _clearAcl() async {
@@ -149,12 +162,6 @@ class _AclEditorPageState extends State<AclEditorPage>
     if (confirmed) _controller.clearAcl();
   }
 
-  void _openMenu(M3EMenuAnchorController menu) {
-    if (menu.isOpen) return menu.close();
-    final box = _menuButtonKey.currentContext!.findRenderObject() as RenderBox;
-    menu.openAt(box.localToGlobal(Offset.zero) & box.size);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -166,57 +173,13 @@ class _AclEditorPageState extends State<AclEditorPage>
       appBar: AppBar(
         title: Text(title),
         actions: [
-          SignalBuilder(
-            builder: (context) {
-              final hasAcl = _controller.hasAcl.value;
-              return M3EMenuAnchor(
-                groups: [
-                  [
-                    M3EMenuAction(
-                      icon: Icons.auto_awesome_outlined,
-                      label: l10n.aclMenuFromTemplate,
-                      onPressed: _pickTemplate,
-                    ),
-                    M3EMenuAction(
-                      icon: Icons.download_rounded,
-                      label: l10n.aclMenuImport,
-                      onPressed: _importAcl,
-                    ),
-                  ],
-                  [
-                    M3EMenuAction(
-                      icon: Icons.upload_file_rounded,
-                      label: l10n.aclMenuExportToml,
-                      onPressed: hasAcl
-                          ? () => _controller.exportToml(widget.networkName)
-                          : null,
-                    ),
-                    M3EMenuAction(
-                      icon: Icons.data_object_rounded,
-                      label: l10n.aclMenuExportJson,
-                      onPressed: hasAcl
-                          ? () => _controller.exportJson(widget.networkName)
-                          : null,
-                    ),
-                  ],
-                  if (hasAcl)
-                    [
-                      M3EMenuAction(
-                        icon: Icons.delete_outline_rounded,
-                        label: l10n.aclMenuClear,
-                        destructive: true,
-                        onPressed: _clearAcl,
-                      ),
-                    ],
-                ],
-                childBuilder: (context, menu) => IconButton(
-                  key: _menuButtonKey,
-                  tooltip: l10n.cardMoreOptions(title),
-                  onPressed: () => _openMenu(menu),
-                  icon: const Icon(Icons.more_vert_rounded),
-                ),
-              );
-            },
+          AclEditorMenu(
+            controller: _controller,
+            title: title,
+            networkName: widget.networkName,
+            onPickTemplate: _pickTemplate,
+            onImport: _importAcl,
+            onClear: _clearAcl,
           ),
         ],
         bottom: TabBar(
@@ -240,7 +203,7 @@ class _AclEditorPageState extends State<AclEditorPage>
         ],
       ),
       floatingActionButton: SignalBuilder(
-        builder: (context) => _tabIndex.value == 0
+        builder: (context) => _controller.tabIndex.value == 0
             ? M3EFab(
                 tooltip: l10n.aclAddChain,
                 onPressed: _addChain,

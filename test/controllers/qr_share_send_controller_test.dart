@@ -818,5 +818,77 @@ void main() {
       expect(backend.patched, isEmpty);
       expect(saved.networks.peek()['n1']!.managedCredentials, hasLength(1));
     });
+
+    test('issueGuestCredential re-reads saved network after awaiting public key', () async {
+      await seedWith({'n1': secureNet()});
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        initialMode: ShareMode.guest,
+        backend: FakeBackend(),
+        clock: () => fixedNow,
+        resolvePublicKey: () async {
+          final concurrent = saved.networks.peek()['n1']!.copy()
+            ..hostname = 'updated-concurrently';
+          await saved.updateNetwork('n1', concurrent);
+          return base64.encode(List<int>.filled(32, 9));
+        },
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      controller.setGuestCredentialId('guest-concurrent');
+      expect(await controller.issueGuestCredential(), isTrue);
+      final updated = await persisted('n1');
+      expect(updated.hostname, 'updated-concurrently');
+      expect(
+        updated.managedCredentials.map((c) => c.id),
+        ['guest-concurrent'],
+      );
+    });
+
+    test('issueGuestCredential aborts if the same credential ID appears during await', () async {
+      await seedWith({'n1': secureNet()});
+      final target = resolveShareTarget(ShareKind.network, 'n1');
+      final controller = QrShareSendController(
+        documents: target.documents,
+        refreshRate: 60,
+        extras: target.extras,
+        networkId: 'n1',
+        initialMode: ShareMode.guest,
+        backend: FakeBackend(),
+        clock: () => fixedNow,
+        resolvePublicKey: () async {
+          final concurrent = saved.networks.peek()['n1']!.copy()
+            ..managedCredentials.add(
+              ManagedCredential(
+                id: 'guest-race',
+                secret: base64.encode(List<int>.filled(32, 55)),
+                expiryUnix: nowUnix + 3600,
+              ),
+            );
+          await saved.updateNetwork('n1', concurrent);
+          return base64.encode(List<int>.filled(32, 9));
+        },
+        resolve: (options) => resolveShareTarget(
+          ShareKind.network,
+          'n1',
+          options: options,
+        ),
+      );
+      addTearDown(controller.dispose);
+
+      controller.setGuestCredentialId('guest-race');
+      expect(await controller.issueGuestCredential(), isFalse);
+      expect((await persisted('n1')).managedCredentials, hasLength(1));
+      expect(controller.issuedCredential.value, isNull);
+    });
   });
 }

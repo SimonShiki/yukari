@@ -2267,6 +2267,22 @@
   "aclAddGroup": "Add group",
   "aclEditGroup": "Edit group",
   "aclDeleteGroup": "Delete group",
+  "aclDeleteGroupTitle": "Delete group “{name}”?",
+  "@aclDeleteGroupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclDeleteGroupReferencedDescription": "{count, plural, =1{1 rule still references this group. Its group reference will remain unchanged.} other{{count} rules still reference this group. Their group references will remain unchanged.}}",
+  "@aclDeleteGroupReferencedDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aclGroupName": "Group name",
   "aclGroupNameEmpty": "Group name cannot be empty",
   "aclGroupNameDuplicate": "Group “{name}” already exists",
@@ -2304,6 +2320,9 @@
   "aclImportHint": "Paste an EasyTier [acl] TOML block or JSON object",
   "aclImportPickFile": "Choose file",
   "aclImportAction": "Import",
+  "aclImportReplaceTitle": "Replace existing ACL?",
+  "aclImportReplaceDescription": "Importing this configuration will replace the current ACL chains and groups.",
+  "aclImportReplaceConfirm": "Replace",
   "aclImportInvalid": "Invalid ACL configuration: {reason}",
   "@aclImportInvalid": {
     "placeholders": {

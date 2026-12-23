@@ -3,7 +3,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/share/qr_share_receive_controller.dart';
 import '../../../l10n/l10n.dart';
-import 'share_choice_group.dart';
+import '../../../widgets/choice_group/choice_group.dart';
 
 /// How hard the camera is allowed to scan, when this platform has one.
 class ScanRateSelector extends StatelessWidget {
@@ -21,7 +21,7 @@ class ScanRateSelector extends StatelessWidget {
         children: [
           Text(l10n.shareReceiveScanRate, style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
-          ShareChoiceGroup(
+          ChoiceGroup(
             semanticLabel: l10n.shareReceiveScanRate,
             labels: [
               l10n.shareReceiveRateRelaxed,

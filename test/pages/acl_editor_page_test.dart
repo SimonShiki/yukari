@@ -1,15 +1,19 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart' show M3EReorderableSegmentedList;
+import 'package:m3e_core/m3e_core.dart'
+    show M3EFab, M3EListItem, M3EReorderableSegmentedList;
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari/controllers/networks/acl_editor_controller.dart';
 import 'package:yukari/controllers/networks/acl_stats_controller.dart';
 import 'package:yukari/controllers/networks/network_editor_controller.dart';
+import 'package:yukari/pages/networks/acl/acl_chain_card.dart';
+import 'package:yukari/pages/networks/acl/acl_chains_tab.dart';
 import 'package:yukari/pages/networks/acl/acl_editor_page.dart';
 import 'package:yukari/pages/networks/acl/acl_rule_dialog.dart';
 import 'package:yukari/pages/networks/acl/acl_rule_summary.dart';
+import 'package:yukari/pages/networks/acl/acl_rule_tile.dart';
 import 'package:yukari/pages/networks/network_editor_page.dart';
 import 'package:yukari/pages/networks/widgets/peer_card/credential_edit_dialog.dart';
 import 'package:yukari/pages/share/qr_share_send_page.dart';
@@ -32,6 +36,22 @@ AclConfig _sampleAcl() => AclConfig(
     ],
   ),
 );
+
+const _sampleImportToml = '''
+[[acl.acl_v1.chains]]
+name = "imported_chain"
+chain_type = "Forward"
+enabled = true
+default_action = "Drop"
+
+[[acl.acl_v1.chains.rules]]
+name = "allow_dns"
+priority = 1000
+enabled = true
+protocol = "UDP"
+ports = ["53"]
+action = "Allow"
+''';
 
 void main() {
   useDeterministicCursor();
@@ -191,6 +211,72 @@ void main() {
     await tapVisible(tester, find.text(strings.aclAddRule));
     expect(find.widgetWithText(FilterChip, 'ops'), findsNWidgets(2));
     expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('deleting a referenced group asks for confirmation and preserves rule refs', (
+    tester,
+  ) async {
+    final aclController = AclEditorController(
+      initial: AclConfig(
+        group: AclGroupInfo(
+          declares: [
+            AclGroupIdentity(groupName: 'guest', groupSecret: 'g-sec'),
+            AclGroupIdentity(groupName: 'unused', groupSecret: 'u-sec'),
+          ],
+          members: ['guest'],
+        ),
+        chains: [
+          AclChain(
+            name: 'inbound',
+            chainType: AclChainType.inbound,
+            rules: [
+              AclRule(
+                name: 'drop_guest',
+                sourceGroups: ['guest'],
+                action: AclAction.drop,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    addTearDown(aclController.dispose);
+
+    await pumpApp(
+      tester,
+      AclEditorPage(networkName: 'mesh', controller: aclController),
+    );
+    await switchTab(tester, strings.aclTabGroups);
+
+    // Deleting referenced group warns; cancel keeps it.
+    await tester.tap(find.byTooltip(strings.aclDeleteGroup).first);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.aclDeleteGroupTitle('guest')), findsOneWidget);
+    expect(
+      find.text(strings.aclDeleteGroupReferencedDescription(1)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(strings.commonCancel));
+    await tester.pumpAndSettle();
+    expect(aclController.declaredGroupNames.value, ['guest', 'unused']);
+
+    // Confirm removes declaration & membership while keeping rule sourceGroups.
+    await tester.tap(find.byTooltip(strings.aclDeleteGroup).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.aclDeleteGroup));
+    await tester.pumpAndSettle();
+    expect(aclController.declaredGroupNames.value, ['unused']);
+    expect(aclController.members.value, isEmpty);
+    expect(
+      aclController.chains.value.single.rules.single.sourceGroups,
+      ['guest'],
+    );
+
+    // Deleting unreferenced group skips confirmation dialog.
+    await tester.tap(find.byTooltip(strings.aclDeleteGroup));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(aclController.declaredGroupNames.value, isEmpty);
   });
 
   testWidgets('Rule dialog defaults stateful=true for Allow and updates on action switch', (
@@ -356,7 +442,7 @@ void main() {
     );
   });
 
-  testWidgets('chain card reorders rules, duplicates/deletes via menu, and imports TOML', (
+  testWidgets('chain card reorders rules, duplicates/deletes via menu, and confirms TOML import overwrite', (
     tester,
   ) async {
     final aclController = AclEditorController(
@@ -437,12 +523,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(aclController.chains.value.single.rules, hasLength(2));
 
-    // Open AppBar overflow menu -> Import TOML/JSON, reject invalid, then import valid.
-    await tester.tap(
-      find.byTooltip(
-        strings.cardMoreOptions(strings.aclEditorTitleNamed('mesh')),
-      ),
+    // Import over existing ACL: reject invalid, cancel overwrite, then confirm.
+    final menuFinder = find.byTooltip(
+      strings.cardMoreOptions(strings.aclEditorTitleNamed('mesh')),
     );
+    await tester.tap(menuFinder);
     await tester.pumpAndSettle();
     await tester.tap(find.text(strings.aclMenuImport));
     await tester.pumpAndSettle();
@@ -452,30 +537,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Invalid ACL configuration'), findsOneWidget);
 
-    await tester.enterText(
-      find.byType(TextField),
-      '''
-[[acl.acl_v1.chains]]
-name = "imported_chain"
-chain_type = "Forward"
-enabled = true
-default_action = "Drop"
-
-[[acl.acl_v1.chains.rules]]
-name = "allow_dns"
-priority = 1000
-enabled = true
-protocol = "UDP"
-ports = ["53"]
-action = "Allow"
-''',
-    );
+    await tester.enterText(find.byType(TextField), _sampleImportToml);
     await tester.tap(find.text(strings.aclImportAction));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.aclImportReplaceTitle), findsOneWidget);
+    await tester.tap(find.text(strings.commonCancel));
+    await tester.pumpAndSettle();
+    expect(find.text('inbound_test'), findsOneWidget);
+
+    await tester.tap(menuFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.aclMenuImport));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), _sampleImportToml);
+    await tester.tap(find.text(strings.aclImportAction));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.aclImportReplaceConfirm));
     await tester.pumpAndSettle();
 
     expect(find.text('imported_chain'), findsOneWidget);
     expect(aclController.chains.value.single.chainType, AclChainType.forward);
     expect(aclController.chains.value.single.rules.single.name, 'allow_dns');
+  });
+
+  testWidgets('importing into an empty ACL applies directly without confirmation', (
+    tester,
+  ) async {
+    final aclController = AclEditorController();
+    addTearDown(aclController.dispose);
+
+    await pumpApp(
+      tester,
+      AclEditorPage(networkName: 'mesh', controller: aclController),
+    );
+    await tester.tap(
+      find.byTooltip(
+        strings.cardMoreOptions(strings.aclEditorTitleNamed('mesh')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.aclMenuImport));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), _sampleImportToml);
+    await tester.tap(find.text(strings.aclImportAction));
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.aclImportReplaceTitle), findsNothing);
+    expect(find.text('imported_chain'), findsOneWidget);
   });
 
   testWidgets('AclEditorPage overlays live rule hit counts while running and hides when stopped', (
@@ -537,5 +645,132 @@ action = "Allow"
     runningInstances.value = const {};
     await tester.pumpAndSettle();
     expect(find.text('12 pkts · 2.0 KB'), findsNothing);
+  });
+
+  testWidgets('AclEditorPage keeps unrelated regions un-rebuilt on stats, tab, rule, and member updates', (
+    tester,
+  ) async {
+    final rule = AclRule(
+      name: 'allow_web',
+      priority: 200,
+      protocol: AclProtocol.tcp,
+      ports: ['443'],
+      action: AclAction.allow,
+      stateful: true,
+    );
+    final acl = AclConfig(
+      group: AclGroupInfo(
+        declares: [AclGroupIdentity(groupName: 'guest', groupSecret: 'sec')],
+      ),
+      chains: [
+        AclChain(
+          name: 'inbound_web',
+          chainType: AclChainType.inbound,
+          defaultAction: AclAction.drop,
+          rules: [rule],
+        ),
+      ],
+    );
+    final net = seededNetwork()..acl = acl;
+    await tester.runAsync(() => seedWith({'n1': net}));
+
+    final backend = FakeBackend();
+    backend.aclStats['n1'] = AclStats(
+      rules: [AclRuleStat(rule: rule, packetCount: 12, byteCount: 2048)],
+    );
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final aclController = AclEditorController(initial: acl);
+    final statsController = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(statsController.dispose);
+    addTearDown(aclController.dispose);
+
+    await pumpApp(
+      tester,
+      AclEditorPage(
+        networkName: 'mesh',
+        controller: aclController,
+        statsController: statsController,
+      ),
+    );
+    await tester.runAsync(statsController.refresh);
+    await tester.pumpAndSettle();
+
+    final titleFinder = find.text(strings.aclEditorTitleNamed('mesh'));
+    final menuFinder = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.widgetWithIcon(IconButton, Icons.more_vert_rounded),
+    );
+    final titleBefore = tester.widget<Text>(titleFinder);
+    final menuBefore = tester.widget<IconButton>(menuFinder);
+    final chainsTabBefore = tester.widget<AclChainsTab>(
+      find.byType(AclChainsTab),
+    );
+    final chainCardBefore = tester.widget<AclChainCard>(
+      find.byType(AclChainCard),
+    );
+    final ruleTileBefore = tester.widget<AclRuleTile>(find.byType(AclRuleTile));
+    final chainTitleBefore = tester.widget<Text>(find.text('inbound_web'));
+    final ruleSummaryBefore = tester.widget<Text>(
+      find.text('To :443 · Stateful'),
+    );
+    final fabBefore = tester.widget<M3EFab>(find.byType(M3EFab));
+
+    // Live hit stats update only rebuilds the hit badge.
+    backend.aclStats['n1'] = AclStats(
+      rules: [AclRuleStat(rule: rule, packetCount: 40, byteCount: 8192)],
+    );
+    await tester.runAsync(statsController.refresh);
+    await tester.pump();
+    expect(find.text('40 pkts · 8.0 KB'), findsOneWidget);
+    expect(
+      identical(chainsTabBefore, tester.widget<AclChainsTab>(find.byType(AclChainsTab))),
+      isTrue,
+    );
+    expect(
+      identical(chainCardBefore, tester.widget<AclChainCard>(find.byType(AclChainCard))),
+      isTrue,
+    );
+    expect(
+      identical(ruleTileBefore, tester.widget<AclRuleTile>(find.byType(AclRuleTile))),
+      isTrue,
+    );
+    expect(identical(chainTitleBefore, tester.widget<Text>(find.text('inbound_web'))), isTrue);
+    expect(identical(ruleSummaryBefore, tester.widget<Text>(find.text('To :443 · Stateful'))), isTrue);
+    expect(identical(fabBefore, tester.widget<M3EFab>(find.byType(M3EFab))), isTrue);
+
+    // Toggling a rule while hasAcl stays true does not rebuild menu or FAB.
+    aclController.toggleRuleEnabled(0, 0, false);
+    await tester.pump();
+    expect(identical(menuBefore, tester.widget<IconButton>(menuFinder)), isTrue);
+    expect(identical(fabBefore, tester.widget<M3EFab>(find.byType(M3EFab))), isTrue);
+
+    // Switching to Groups tab updates FAB without rebuilding AppBar title/menu.
+    await switchTab(tester, strings.aclTabGroups);
+    expect(find.byTooltip(strings.aclAddGroup), findsOneWidget);
+    expect(identical(titleBefore, tester.widget<Text>(titleFinder)), isTrue);
+    expect(identical(menuBefore, tester.widget<IconButton>(menuFinder)), isTrue);
+
+    // Toggling a local membership chip does not rebuild declared-group row.
+    final declaredRow = find.byWidgetPredicate(
+      (w) => w is M3EListItem && w.key == const ValueKey('acl-group-guest'),
+    );
+    final declaredRowBefore = tester.widget<M3EListItem>(declaredRow);
+    await tester.tap(find.widgetWithText(FilterChip, 'guest'));
+    await tester.pump();
+    expect(aclController.members.value, ['guest']);
+    expect(
+      identical(
+        declaredRowBefore,
+        tester.widget<M3EListItem>(declaredRow),
+      ),
+      isTrue,
+    );
   });
 }

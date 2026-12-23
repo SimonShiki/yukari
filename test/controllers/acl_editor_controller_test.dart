@@ -20,7 +20,7 @@ void main() {
     }
   });
 
-  test('reorderRule recalculates descending priorities with step 100 and adaptive step', () {
+  test('reorderRule recalculates descending priorities and preserves stable rule keys', () {
     AclConfig? latest;
     final controller = AclEditorController(
       initial: AclConfig(
@@ -40,12 +40,26 @@ void main() {
     );
     addTearDown(controller.dispose);
 
+    final keyA = controller.ruleKey(0, 0);
+    final keyB = controller.ruleKey(0, 1);
+    final keyC = controller.ruleKey(0, 2);
+
     // Drag 'c' (index 2) to the top (index 0).
     controller.reorderRule(0, 2, 0);
     final reordered = controller.chains.value.single.rules;
     expect(reordered.map((r) => r.name), ['c', 'a', 'b']);
     expect(reordered.map((r) => r.priority), [300, 200, 100]);
+    expect(controller.ruleKey(0, 0), keyC);
+    expect(controller.ruleKey(0, 1), keyA);
+    expect(controller.ruleKey(0, 2), keyB);
     expect(latest!.chains.single.rules.map((r) => r.name), ['c', 'a', 'b']);
+
+    // Duplicating allocates a distinct fresh key.
+    controller.duplicateRule(0, 0);
+    expect(controller.ruleKey(0, 0), keyC);
+    expect(controller.ruleKey(0, 1), isNot(anyOf(keyA, keyB, keyC)));
+    expect(controller.ruleKey(0, 2), keyA);
+    expect(controller.ruleKey(0, 3), keyB);
 
     // Adaptive step when count * 100 > 65535 (e.g. 700 rules -> step = 93).
     final many = [for (var i = 0; i < 700; i++) AclRule(name: 'r$i', priority: i)];
@@ -60,7 +74,36 @@ void main() {
     expect(afterMany.first.priority, lessThanOrEqualTo(65535));
   });
 
-  test('group declare, rename, and delete cascade across members and rule references', () {
+  test('updateRule keeps key attached to the rule across priority sort', () {
+    final controller = AclEditorController(
+      initial: AclConfig(
+        chains: [
+          AclChain(
+            name: 'in1',
+            chainType: AclChainType.inbound,
+            rules: [
+              AclRule(name: 'high', priority: 500),
+              AclRule(name: 'low', priority: 100),
+            ],
+          ),
+        ],
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    final highKey = controller.ruleKey(0, 0);
+    final lowKey = controller.ruleKey(0, 1);
+
+    controller.updateRule(0, 1, AclRule(name: 'low', priority: 900));
+    expect(controller.chains.value.single.rules.map((r) => r.name), [
+      'low',
+      'high',
+    ]);
+    expect(controller.ruleKey(0, 0), lowKey);
+    expect(controller.ruleKey(0, 1), highKey);
+  });
+
+  test('group declare, rename, ref count, and delete behave predictably', () {
     final controller = AclEditorController(
       initial: AclConfig(
         group: AclGroupInfo(
@@ -97,12 +140,15 @@ void main() {
     expect(memberEvents, 1);
 
     // Renaming a declared group cascades into members & rules.
+    expect(controller.rulesReferencingGroupCount('guest'), 1);
     controller.updateGroup(
       0,
       AclGroupIdentity(groupName: 'visitor', groupSecret: 's2'),
     );
     expect(controller.declaredGroupNames.value, ['visitor']);
     expect(controller.members.value, ['visitor']);
+    expect(controller.rulesReferencingGroupCount('guest'), 0);
+    expect(controller.rulesReferencingGroupCount('visitor'), 1);
     expect(
       controller.chains.value.single.rules.single.sourceGroups,
       ['visitor'],
@@ -112,13 +158,30 @@ void main() {
       ['visitor', 'other'],
     );
 
-    // Deleting removes from declares and members.
+    // Deleting removes from declares and members while preserving rule refs.
     controller.removeGroup(0);
     expect(controller.declares.value, isEmpty);
     expect(controller.members.value, isEmpty);
+    expect(
+      controller.chains.value.single.rules.single.sourceGroups,
+      ['visitor'],
+    );
   });
 
-  test('TOML and JSON import/export round-trip and reject invalid input', () {
+  test('selectTab clamps tabIndex to valid range', () {
+    final controller = AclEditorController();
+    addTearDown(controller.dispose);
+
+    expect(controller.tabIndex.value, 0);
+    controller.selectTab(1);
+    expect(controller.tabIndex.value, 1);
+    controller.selectTab(5);
+    expect(controller.tabIndex.value, 1);
+    controller.selectTab(-2);
+    expect(controller.tabIndex.value, 0);
+  });
+
+  test('TOML and JSON import/export round-trip and importConfig applies parsed ACL', () {
     final emitted = <AclConfig?>[];
     final controller = AclEditorController(
       onChanged: emitted.add,
@@ -135,6 +198,18 @@ void main() {
     expect(controller.currentConfig()!.toJson(), config.toJson());
     expect(controller.importFromText(json), isNull);
     expect(controller.currentConfig()!.toJson(), config.toJson());
+
+    final replacement = AclConfig(
+      chains: [
+        AclChain(
+          name: 'direct',
+          chainType: AclChainType.outbound,
+          rules: [AclRule(name: 'allow_all', action: AclAction.allow)],
+        ),
+      ],
+    );
+    controller.importConfig(replacement);
+    expect(controller.chains.value.single.name, 'direct');
 
     expect(controller.importFromText(''), isNotNull);
     expect(controller.importFromText('not = [valid'), isNotNull);

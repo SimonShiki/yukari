@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yukari_core/models/acl.dart';
 
 import '../../../controllers/networks/acl_codec.dart';
 import '../../../controllers/networks/network_page_actions.dart';
@@ -10,11 +11,11 @@ import '../../../utils/file_read.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
 
 /// Prompts the user to paste or pick an ACL TOML/JSON configuration.
-/// Returns the validated raw text when accepted.
-Future<String?> showAclImportDialog(
+/// Returns the parsed and validated [AclConfig] when accepted.
+Future<AclConfig?> showAclImportDialog(
   BuildContext context, {
   Future<String?> Function()? onPickFile,
-}) => showDialog<String>(
+}) => showDialog<AclConfig>(
   context: context,
   useRootNavigator: false,
   builder: (context) => _AclImportDialog(onPickFile: onPickFile),
@@ -66,10 +67,8 @@ class _AclImportDialogState extends State<_AclImportDialog> {
   }
 
   void _submit() {
-    final raw = _text.text;
     try {
-      parseAclText(raw);
-      Navigator.of(context).pop(raw);
+      Navigator.of(context).pop(parseAclText(_text.text));
     } on FormatException catch (error) {
       setState(() => _error = context.l10n.aclImportInvalid(error.message));
     } on Object catch (error) {

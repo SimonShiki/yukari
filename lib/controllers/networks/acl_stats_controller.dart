@@ -7,7 +7,12 @@ import 'package:yukari_core/models/models.dart';
 import '../../signals/backend.dart' as backends;
 import '../../signals/instances.dart' as running;
 import '../../signals/networks.dart' as saved;
+import '../../utils/acl_stats_matcher.dart';
 import '../signal_scope.dart';
+
+/// Top-level visual state of [AclStatsPage] so periodic polls never rebuild
+/// the outer page scaffold while [ready].
+enum AclStatsViewState { notRunning, loading, error, unavailable, ready }
 
 /// Polls runtime ACL hit statistics and connection tracking for one instance.
 class AclStatsController with SignalScope {
@@ -23,12 +28,34 @@ class AclStatsController with SignalScope {
       effect(() {
         final nowRunning = isRunning.value;
         if (!nowRunning) {
-          stats.value = null;
-          errorMessage.value = null;
+          _generation++;
+          _fetching = false;
+          _loadedOnce = false;
+          batch(() {
+            stats.value = null;
+            errorMessage.value = null;
+            loading.value = false;
+            refreshing.value = false;
+          });
         } else if (!wasRunning && _active) {
           unawaited(refresh());
         }
         wasRunning = nowRunning;
+      }),
+    );
+    // Keep the derived page signals current. A lazily-evaluated computed that
+    // recomputes inside a widget build leaks its inner sources (such as
+    // `stats`) into that builder's subscriptions, so the first poll would
+    // rebuild every metric even when its own value is unchanged.
+    addCleanup(
+      effect(() {
+        viewState.value;
+        totalRuleHits.value;
+        totalRuleBytes.value;
+        connTrackCount.value;
+        hasAnyRuleStats.value;
+        unmatchedRules.value;
+        matchedStats.value;
       }),
     );
   }
@@ -45,6 +72,13 @@ class AclStatsController with SignalScope {
   late final ReadonlySignal<String> networkName = derive(
     () => network.value?.networkName ?? '',
   );
+  late final ReadonlySignal<AclConfig?> acl = derive(() => network.value?.acl);
+  late final ReadonlySignal<List<AclChain>> chains = derive(
+    () => acl.value?.chains ?? const <AclChain>[],
+  );
+  late final ReadonlySignal<bool> hasConfiguredChains = derive(
+    () => chains.value.isNotEmpty,
+  );
   late final ReadonlySignal<bool> isRunning = derive(
     () => _runningInstances.value.containsKey(id),
   );
@@ -58,6 +92,15 @@ class AclStatsController with SignalScope {
   late final ReadonlySignal<List<AclRuleStat>> ruleStats = derive(
     () => stats.value?.rules ?? const <AclRuleStat>[],
   );
+  late final ReadonlySignal<AclStatsMatch> matchedStats = derive(
+    () => matchAclRuleStats(chains.value, ruleStats.value),
+  );
+  late final ReadonlySignal<List<AclRuleStat>> unmatchedRules = derive(
+    () => matchedStats.value.unmatched,
+  );
+  late final ReadonlySignal<bool> hasAnyRuleStats = derive(
+    () => hasConfiguredChains.value || unmatchedRules.value.isNotEmpty,
+  );
   late final ReadonlySignal<List<AclConnTrackEntry>> connTrack = derive(
     () => stats.value?.connTrack ?? const <AclConnTrackEntry>[],
   );
@@ -70,12 +113,20 @@ class AclStatsController with SignalScope {
   late final ReadonlySignal<int> connTrackCount = derive(
     () => connTrack.value.length,
   );
+  late final ReadonlySignal<AclStatsViewState> viewState = derive(() {
+    if (!isRunning.value) return AclStatsViewState.notRunning;
+    if (stats.value != null) return AclStatsViewState.ready;
+    if (loading.value) return AclStatsViewState.loading;
+    if (errorMessage.value != null) return AclStatsViewState.error;
+    return AclStatsViewState.unavailable;
+  });
 
   Timer? _timer;
   bool _active = false;
   bool _fetching = false;
   bool _loadedOnce = false;
   bool _disposed = false;
+  int _generation = 0;
 
   NetworkBackend get _backend => _injected ?? backends.backend.value;
 
@@ -94,11 +145,16 @@ class AclStatsController with SignalScope {
   Future<void> refresh({bool manual = false}) async {
     if (_disposed || _fetching) return;
     if (!isRunning.peek()) {
-      stats.value = null;
-      errorMessage.value = null;
+      batch(() {
+        stats.value = null;
+        errorMessage.value = null;
+        loading.value = false;
+        refreshing.value = false;
+      });
       return;
     }
     _fetching = true;
+    final gen = _generation;
     if (!_loadedOnce) {
       loading.value = true;
     } else if (manual) {
@@ -106,23 +162,39 @@ class AclStatsController with SignalScope {
     }
     try {
       final result = await _backend.getAclStats(id);
-      if (_disposed) return;
+      if (_disposed || gen != _generation) return;
       if (!isRunning.peek()) {
-        stats.value = null;
-        errorMessage.value = null;
+        batch(() {
+          stats.value = null;
+          errorMessage.value = null;
+          loading.value = false;
+          refreshing.value = false;
+        });
         return;
       }
-      stats.value = result;
-      errorMessage.value = null;
       _loadedOnce = true;
-    } catch (error) {
-      if (_disposed) return;
-      errorMessage.value = '$error';
-    } finally {
-      _fetching = false;
-      if (!_disposed) {
+      batch(() {
+        stats.value = result;
+        errorMessage.value = null;
         loading.value = false;
         refreshing.value = false;
+      });
+    } catch (error) {
+      if (_disposed || gen != _generation) return;
+      batch(() {
+        errorMessage.value = '$error';
+        loading.value = false;
+        refreshing.value = false;
+      });
+    } finally {
+      if (gen == _generation) {
+        _fetching = false;
+        if (!_disposed) {
+          batch(() {
+            loading.value = false;
+            refreshing.value = false;
+          });
+        }
       }
     }
   }
@@ -134,6 +206,7 @@ class AclStatsController with SignalScope {
   void dispose() {
     _disposed = true;
     _active = false;
+    _generation++;
     _timer?.cancel();
     _timer = null;
     disposeSignals();

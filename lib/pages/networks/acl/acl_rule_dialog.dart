@@ -4,11 +4,9 @@ import 'package:yukari_core/models/acl.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/acl_groups.dart';
 import '../../../utils/validator.dart';
-import '../../../widgets/acl_group_picker/acl_group_picker.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
-import '../../../widgets/form_section/form_segments.dart';
-import '../../share/widgets/share_choice_group.dart';
-import 'acl_rule_summary.dart';
+import 'acl_rule_advanced_fields.dart';
+import 'acl_rule_basic_fields.dart';
 
 /// Prompts to create or edit an [AclRule] with common fields upfront and
 /// advanced fields collapsed.
@@ -45,21 +43,11 @@ class _AclRuleDialog extends StatefulWidget {
 class _AclRuleDialogState extends State<_AclRuleDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  static const _actions = [AclAction.allow, AclAction.drop, AclAction.noop];
-  static const _protocols = [
-    AclProtocol.any,
-    AclProtocol.tcp,
-    AclProtocol.udp,
-    AclProtocol.icmp,
-    AclProtocol.icmpv6,
-    AclProtocol.unspecified,
-  ];
-
   late AclAction _action = widget.rule?.action ?? AclAction.allow;
   late AclProtocol _protocol = widget.rule?.protocol ?? AclProtocol.any;
   late bool _stateful = widget.rule?.stateful ?? true;
   late bool _statefulTouched = widget.rule != null;
-  late bool _showMore = false;
+  bool _showMore = false;
 
   late final _srcGroups = TextEditingController(
     text: (widget.rule?.sourceGroups ?? const []).join('\n'),
@@ -118,8 +106,7 @@ class _AclRuleDialogState extends State<_AclRuleDialog> {
   }
 
   String? _validatePorts(String? raw) {
-    final tokens = parsePortTokens(raw ?? '');
-    for (final token in tokens) {
+    for (final token in parsePortTokens(raw ?? '')) {
       if (validatePortRange(token) case final error?) return error;
     }
     return null;
@@ -127,38 +114,38 @@ class _AclRuleDialogState extends State<_AclRuleDialog> {
 
   int _parseOptionalUint(String text) {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return 0;
-    return int.tryParse(trimmed) ?? 0;
+    return trimmed.isEmpty ? 0 : (int.tryParse(trimmed) ?? 0);
+  }
+
+  String? _validateBurstLimit(String? value) {
+    final l10n = context.l10n;
+    final range = validateOptionalIntRange(
+      value ?? '',
+      l10n.aclRuleBurstLimit,
+      0,
+      0xffffffff,
+    );
+    if (range != null) return range;
+    if (_parseOptionalUint(_rateLimit.text) > 0 &&
+        _parseOptionalUint(value ?? '') < 1) {
+      return l10n.aclRuleBurstRequired;
+    }
+    return null;
   }
 
   bool _hasAdvancedValidationError() {
     final l10n = context.l10n;
-    if (validateIntRange(_priority.text, l10n.aclRulePriority, 0, 65535) !=
-        null) {
-      return true;
-    }
-    if (_validatePorts(_srcPorts.text) != null) return true;
-    if (validateOptionalIntRange(
-          _rateLimit.text,
-          l10n.aclRuleRateLimit,
-          0,
-          0xffffffff,
-        ) !=
-        null) {
-      return true;
-    }
-    if (validateOptionalIntRange(
-          _burstLimit.text,
-          l10n.aclRuleBurstLimit,
-          0,
-          0xffffffff,
-        ) !=
-        null) {
-      return true;
-    }
-    final rate = _parseOptionalUint(_rateLimit.text);
-    final burst = _parseOptionalUint(_burstLimit.text);
-    return rate > 0 && burst < 1;
+    return validateIntRange(_priority.text, l10n.aclRulePriority, 0, 65535) !=
+            null ||
+        _validatePorts(_srcPorts.text) != null ||
+        validateOptionalIntRange(
+              _rateLimit.text,
+              l10n.aclRuleRateLimit,
+              0,
+              0xffffffff,
+            ) !=
+            null ||
+        _validateBurstLimit(_burstLimit.text) != null;
   }
 
   void _save() {
@@ -190,8 +177,6 @@ class _AclRuleDialogState extends State<_AclRuleDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return AlertDialog(
       title: Text(widget.rule == null ? l10n.aclAddRule : l10n.aclEditRule),
       content: SizedBox(
@@ -205,240 +190,41 @@ class _AclRuleDialogState extends State<_AclRuleDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Text(l10n.aclRuleAction, style: theme.textTheme.labelLarge),
-                    ShareChoiceGroup(
-                      labels: [
-                        for (final action in _actions)
-                          aclActionLabel(action, l10n),
-                      ],
-                      selectedIndex: _actions.indexOf(_action),
-                      semanticLabel: l10n.aclRuleAction,
-                      onSelected: (index) => setState(() {
-                        _action = _actions[index];
-                        if (!_statefulTouched) {
-                          _stateful = _action == AclAction.allow;
-                        }
-                      }),
-                    ),
-                  ],
+                AclRuleBasicFields(
+                  action: _action,
+                  protocol: _protocol,
+                  stateful: _stateful,
+                  declaredGroups: widget.declaredGroups,
+                  srcGroupsController: _srcGroups,
+                  srcIpsController: _srcIps,
+                  dstGroupsController: _dstGroups,
+                  dstIpsController: _dstIps,
+                  dstPortsController: _dstPorts,
+                  onActionChanged: (action) => setState(() {
+                    _action = action;
+                    if (!_statefulTouched) {
+                      _stateful = _action == AclAction.allow;
+                    }
+                  }),
+                  onProtocolChanged: (protocol) =>
+                      setState(() => _protocol = protocol),
+                  onStatefulChanged: (value) => setState(() {
+                    _stateful = value;
+                    _statefulTouched = true;
+                  }),
+                  validatePorts: _validatePorts,
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      l10n.aclRuleProtocol,
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        for (final protocol in _protocols)
-                          ChoiceChip(
-                            label: Text(aclProtocolLabel(protocol, l10n)),
-                            selected: _protocol == protocol,
-                            onSelected: (_) =>
-                                setState(() => _protocol = protocol),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                Text(l10n.aclRuleSource, style: theme.textTheme.titleSmall),
-                AclGroupPicker(
-                  controller: _srcGroups,
-                  label: l10n.aclRuleSourceGroups,
-                  suggestedGroups: widget.declaredGroups,
-                  maxLines: 2,
-                ),
-                TextFormField(
-                  controller: _srcIps,
-                  maxLines: 2,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    labelText: l10n.aclRuleSourceIps,
-                    hintText: '10.0.0.0/24',
-                    helperText: l10n.aclRuleIpsHelper,
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      validateLines(value ?? '', validateIpOrCidr),
-                ),
-                Text(l10n.aclRuleDestination, style: theme.textTheme.titleSmall),
-                AclGroupPicker(
-                  controller: _dstGroups,
-                  label: l10n.aclRuleDestinationGroups,
-                  suggestedGroups: widget.declaredGroups,
-                  maxLines: 2,
-                ),
-                TextFormField(
-                  controller: _dstIps,
-                  maxLines: 2,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    labelText: l10n.aclRuleDestinationIps,
-                    hintText: '192.168.1.0/24',
-                    helperText: l10n.aclRuleIpsHelper,
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      validateLines(value ?? '', validateIpOrCidr),
-                ),
-                TextFormField(
-                  controller: _dstPorts,
-                  decoration: InputDecoration(
-                    labelText: l10n.aclRuleDestinationPorts,
-                    hintText: '80, 443, 8000-8100',
-                    helperText: l10n.aclRulePortsHelper,
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validatePorts,
-                ),
-                FormSegments(
-                  children: [
-                    SwitchSegment(
-                      icon: Icons.sync_alt_rounded,
-                      title: l10n.aclRuleStateful,
-                      subtitle: l10n.aclRuleStatefulSubtitle,
-                      value: _stateful,
-                      onChanged: (value) => setState(() {
-                        _stateful = value;
-                        _statefulTouched = true;
-                      }),
-                    ),
-                  ],
-                ),
-                InkWell(
-                  borderRadius: const BorderRadius.all(Radius.circular(12)),
-                  onTap: () => setState(() => _showMore = !_showMore),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.aclRuleMoreOptions,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: colors.primary,
-                            ),
-                          ),
-                        ),
-                        AnimatedRotation(
-                          turns: _showMore ? 0.5 : 0,
-                          duration: Durations.short4,
-                          child: Icon(
-                            Icons.expand_more_rounded,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: Durations.medium2,
-                  curve: Easing.emphasizedDecelerate,
-                  alignment: Alignment.topCenter,
-                  child: Visibility(
-                    visible: _showMore,
-                    maintainState: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        TextFormField(
-                          controller: _name,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRuleName,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                        TextFormField(
-                          controller: _description,
-                          maxLines: 2,
-                          minLines: 1,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRuleDescription,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                        TextFormField(
-                          controller: _priority,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRulePriority,
-                            helperText: l10n.aclRulePriorityHelper,
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator: (value) => validateIntRange(
-                            value ?? '',
-                            l10n.aclRulePriority,
-                            0,
-                            65535,
-                          ),
-                        ),
-                        TextFormField(
-                          controller: _srcPorts,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRuleSourcePorts,
-                            hintText: '1024-65535',
-                            helperText: l10n.aclRulePortsHelper,
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator: _validatePorts,
-                        ),
-                        TextFormField(
-                          controller: _rateLimit,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRuleRateLimit,
-                            hintText: '0',
-                            helperText: l10n.aclRuleRateLimitHelper,
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator: (value) => validateOptionalIntRange(
-                            value ?? '',
-                            l10n.aclRuleRateLimit,
-                            0,
-                            0xffffffff,
-                          ),
-                        ),
-                        TextFormField(
-                          controller: _burstLimit,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: l10n.aclRuleBurstLimit,
-                            hintText: '0',
-                            helperText: l10n.aclRuleBurstLimitHelper,
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator: (value) {
-                            final range = validateOptionalIntRange(
-                              value ?? '',
-                              l10n.aclRuleBurstLimit,
-                              0,
-                              0xffffffff,
-                            );
-                            if (range != null) return range;
-                            final rate = _parseOptionalUint(_rateLimit.text);
-                            final burst = _parseOptionalUint(value ?? '');
-                            if (rate > 0 && burst < 1) {
-                              return l10n.aclRuleBurstRequired;
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+                AclRuleAdvancedFields(
+                  expanded: _showMore,
+                  onToggle: () => setState(() => _showMore = !_showMore),
+                  nameController: _name,
+                  descriptionController: _description,
+                  priorityController: _priority,
+                  srcPortsController: _srcPorts,
+                  rateLimitController: _rateLimit,
+                  burstLimitController: _burstLimit,
+                  validatePorts: _validatePorts,
+                  validateBurstLimit: _validateBurstLimit,
                 ),
               ],
             ),

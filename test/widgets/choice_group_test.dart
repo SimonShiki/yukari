@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yukari/pages/share/widgets/share_choice_group.dart';
+import 'package:yukari/widgets/choice_group/choice_group.dart';
 
 void main() {
   const labels = ['Easy', 'Balanced', 'Fast'];
@@ -17,7 +17,7 @@ void main() {
         body: Center(
           child: SizedBox(
             width: width,
-            child: ShareChoiceGroup(
+            child: ChoiceGroup(
               labels: labels,
               selectedIndex: selectedIndex,
               onSelected: onSelected ?? (_) {},

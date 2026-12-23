@@ -1,7 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:signals/signals.dart';
+import 'package:yukari/controllers/networks/acl_stats_controller.dart';
 import 'package:yukari/controllers/networks/network_instance_controller.dart';
+import 'package:yukari/pages/networks/acl/acl_conn_track_section.dart';
+import 'package:yukari/pages/networks/acl/acl_stats_chains_section.dart';
+import 'package:yukari/pages/networks/acl/acl_stats_overview_strip.dart';
 import 'package:yukari/pages/networks/acl/acl_stats_page.dart';
 import 'package:yukari/pages/networks/network_instance_page.dart';
 import 'package:yukari/signals/instances.dart' as running;
@@ -15,10 +22,12 @@ class _CountingAclBackend extends FakeBackend {
   _CountingAclBackend({super.collected});
 
   int statsCalls = 0;
+  Completer<AclStats?>? pending;
 
   @override
   Future<AclStats?> getAclStats(String id) async {
     statsCalls++;
+    if (pending case final completer?) return completer.future;
     return super.getAclStats(id);
   }
 }
@@ -210,5 +219,206 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AclStatsPage), findsNothing);
     expect(edited, 1);
+  });
+
+  testWidgets('periodic stats poll updates only changed hit badges and metrics', (
+    tester,
+  ) async {
+    final acl = _sampleAcl();
+    final net = seededNetwork()..acl = acl;
+    await tester.runAsync(() => seedWith({'n1': net}));
+
+    final backend = _CountingAclBackend();
+    backend.aclStats['n1'] = AclStats(
+      rules: [
+        AclRuleStat(
+          rule: acl.chains.single.rules[0],
+          packetCount: 15,
+          byteCount: 3072,
+        ),
+        AclRuleStat(
+          rule: acl.chains.single.rules[1],
+          packetCount: 4,
+          byteCount: 512,
+        ),
+      ],
+      connTrack: const [
+        AclConnTrackEntry(
+          srcAddr: '10.144.0.2:51234',
+          dstAddr: '10.144.0.1:22',
+          protocol: AclProtocol.tcp,
+          state: 'Established',
+          packetCount: 15,
+          byteCount: 3072,
+        ),
+      ],
+    );
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final controller = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpApp(
+      tester,
+      AclStatsPage(id: 'n1', controller: controller),
+      settle: false,
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    final scrollBefore = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    final stripBefore = tester.widget<AclStatsOverviewStrip>(
+      find.byType(AclStatsOverviewStrip),
+    );
+    final chainsBefore = tester.widget<AclStatsChainsSection>(
+      find.byType(AclStatsChainsSection),
+    );
+    final connTrackBefore = tester.widget<AclConnTrackSection>(
+      find.byType(AclConnTrackSection),
+    );
+    final activeCountBefore = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(AclStatsOverviewStrip),
+        matching: find.text('1'),
+      ),
+    );
+    final chainTitleBefore = tester.widget<Text>(find.text('inbound_guard'));
+    final ruleSummaryBefore = tester.widget<Text>(
+      find.text('To :22 · Stateful'),
+    );
+
+    // Non-manual poll increments only rule 0; connTrack count stays 1.
+    backend.aclStats['n1'] = AclStats(
+      rules: [
+        AclRuleStat(
+          rule: acl.chains.single.rules[0],
+          packetCount: 25,
+          byteCount: 5120,
+        ),
+        AclRuleStat(
+          rule: acl.chains.single.rules[1],
+          packetCount: 4,
+          byteCount: 512,
+        ),
+      ],
+      connTrack: backend.aclStats['n1']!.connTrack,
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pump();
+
+    expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+    expect(find.text('29'), findsOneWidget);
+    expect(find.text('5.5 KB'), findsOneWidget);
+
+    expect(
+      identical(
+        scrollBefore,
+        tester.widget<SingleChildScrollView>(find.byType(SingleChildScrollView)),
+      ),
+      isTrue,
+      reason: 'poll must not rebuild the outer SingleChildScrollView',
+    );
+    expect(
+      identical(
+        stripBefore,
+        tester.widget<AclStatsOverviewStrip>(find.byType(AclStatsOverviewStrip)),
+      ),
+      isTrue,
+    );
+    expect(
+      identical(
+        chainsBefore,
+        tester.widget<AclStatsChainsSection>(find.byType(AclStatsChainsSection)),
+      ),
+      isTrue,
+    );
+    expect(
+      identical(
+        connTrackBefore,
+        tester.widget<AclConnTrackSection>(find.byType(AclConnTrackSection)),
+      ),
+      isTrue,
+    );
+    expect(
+      identical(
+        activeCountBefore,
+        tester.widget<Text>(
+          find.descendant(
+            of: find.byType(AclStatsOverviewStrip),
+            matching: find.text('1'),
+          ),
+        ),
+      ),
+      isTrue,
+      reason: 'unchanged active connection metric must not rebuild',
+    );
+    expect(
+      identical(chainTitleBefore, tester.widget<Text>(find.text('inbound_guard'))),
+      isTrue,
+    );
+    expect(
+      identical(
+        ruleSummaryBefore,
+        tester.widget<Text>(find.text('To :22 · Stateful')),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('restarting instance shows loading indicator instead of unavailable state', (
+    tester,
+  ) async {
+    final acl = _sampleAcl();
+    final net = seededNetwork()..acl = acl;
+    await tester.runAsync(() => seedWith({'n1': net}));
+
+    final backend = _CountingAclBackend();
+    backend.aclStats['n1'] = const AclStats();
+    final runningInstances = signal<Map<String, Instance>>({
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    });
+    final controller = AclStatsController(
+      id: 'n1',
+      backend: backend,
+      runningInstances: runningInstances,
+      refreshInterval: const Duration(hours: 1),
+    );
+    addTearDown(controller.dispose);
+
+    await pumpApp(
+      tester,
+      AclStatsPage(id: 'n1', controller: controller),
+      settle: false,
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('inbound_guard'), findsOneWidget);
+
+    runningInstances.value = const {};
+    await tester.pump();
+    expect(find.text(strings.networkNotRunning), findsOneWidget);
+
+    final completer = Completer<AclStats?>();
+    backend.pending = completer;
+    runningInstances.value = {
+      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+    };
+    await tester.pump();
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+    expect(find.text(strings.aclStatsUnavailableTitle), findsNothing);
+
+    completer.complete(const AclStats());
+    backend.pending = null;
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.text('inbound_guard'), findsOneWidget);
   });
 }

@@ -19,10 +19,12 @@ class AclRuleTile extends StatelessWidget {
     required this.onDuplicate,
     required this.onDelete,
     required this.onToggleEnabled,
+    this.ruleOccurrence = 0,
     this.ruleStats,
   });
 
   final AclRule rule;
+  final int ruleOccurrence;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
@@ -99,7 +101,11 @@ class AclRuleTile extends StatelessWidget {
                           aclProtocolLabel(rule.protocol, l10n),
                         ),
                       if (ruleStats case final stats?)
-                        AclRuleHitBadge.live(rule: rule, ruleStats: stats),
+                        AclRuleHitBadge.live(
+                          rule: rule,
+                          ruleStats: stats,
+                          occurrence: ruleOccurrence,
+                        ),
                     ],
                   ),
                   Text(

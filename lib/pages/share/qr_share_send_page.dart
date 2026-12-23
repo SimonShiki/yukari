@@ -117,9 +117,7 @@ class _QrShareSendPageState extends State<QrShareSendPage>
       initialMode: initialCred != null ? ShareMode.guest : widget.initialMode,
       initialGuestCredential: initialCred,
       backend: widget.backend,
-      showMessage: (message) {
-        if (mounted) showAppSnackBar(context, message);
-      },
+      showMessage: showSnackBar,
       resolve: (options) =>
           resolveShareItems(widget.kind, widget.ids, options: options),
       resolvePublicKeys: widget.kind != ShareKind.network
