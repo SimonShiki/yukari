@@ -84,32 +84,15 @@ extension NetworkInstanceCredentials on NetworkInstanceController {
 
     _updatingCredentials.value = true;
     try {
-      try {
-        await saved.updateNetwork(id, next.copy());
-      } catch (error) {
-        if (!_disposed) showMessage?.call(l10n.value.controllerSave('$error'));
-        return false;
-      }
-
-      if (isRunning.peek()) {
-        try {
-          await _backend.patchConfig(id, previous, next);
-        } catch (error) {
-          try {
-            await saved.updateNetwork(id, previous.copy());
-          } catch (_) {}
-          if (!_disposed) {
-            showMessage?.call(
-              l10n.value.controllerNetworkPatch(next.networkName, '$error'),
-            );
-          }
-          return false;
-        }
-        try {
-          await running.refreshInstances(_backend);
-        } catch (_) {}
-      }
-      return true;
+      return await persistAndHotPatchNetwork(
+        id: id,
+        previous: previous,
+        next: next,
+        backend: _backend,
+        isRunning: () => isRunning.peek(),
+        showMessage: showMessage,
+        isDisposed: () => _disposed,
+      );
     } finally {
       if (!_disposed) _updatingCredentials.value = false;
     }

@@ -3,7 +3,6 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../controllers/networks/network_editor_controller.dart';
 import '../../l10n/l10n.dart';
-import '../../signals/backend.dart' as backends;
 import '../../widgets/restart_bar/restart_bar.dart';
 import 'network_page_dialogs.dart';
 import 'widgets/missing_network_state.dart';
@@ -52,8 +51,8 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
         showTunPermissionWarning: (network) => showTunPermissionWarningDialog(
           context,
           network,
-          backends.backend.peek(),
-          serviceSupported: backends.serviceControl.supported,
+          _controller.activeBackend,
+          serviceSupported: _controller.serviceSupported,
         ),
       );
   late final TabController _tabs = TabController(length: 2, vsync: this);
@@ -68,11 +67,6 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
     _basicForm = GlobalKey<FormState>();
     _advancedForm = GlobalKey<FormState>();
   }
-
-  /// Whether each tab's form is valid, as of the latest re-reading. A tab
-  /// nobody opened counts as valid, exactly like [hasInvalidInput].
-  final Signal<bool> _basicValid = signal(true);
-  final Signal<bool> _advancedValid = signal(true);
 
   /// The stop function of the effect that re-reads both forms whenever the
   /// working copy changes.
@@ -108,8 +102,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       _revalidateScheduled = false;
       if (!mounted) return;
       final valid = _validateForms();
-      _basicValid.value = valid.basic;
-      _advancedValid.value = valid.advanced;
+      _controller.setFormValidity(basic: valid.basic, advanced: valid.advanced);
     });
   }
 
@@ -123,13 +116,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
       hasPendingChanges: () => _controller.hasPendingChanges.peek(),
       onDiscard: _controller.discard,
     );
-    _stopValidityEffect = effect(() {
-      // A flag, a generated key or any other model change can flip a form's
-      // validity without touching a field's value.
-      _controller.working.value;
-      _controller.resetRevision.value;
-      _revalidate();
-    });
+    _stopValidityEffect = _controller.watchValidityInputs(_revalidate);
   }
 
   @override
@@ -144,8 +131,6 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
     unregisterExitGuard(_guardKey);
     _tabs.dispose();
     _stopValidityEffect?.call();
-    _basicValid.dispose();
-    _advancedValid.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -166,8 +151,7 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
 
   Future<void> _applyChanges() async {
     final valid = _validateForms();
-    _basicValid.value = valid.basic;
-    _advancedValid.value = valid.advanced;
+    _controller.setFormValidity(basic: valid.basic, advanced: valid.advanced);
     if (!valid.basic) {
       _tabs.animateTo(0);
       return;
@@ -253,8 +237,8 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
     // its own guard key and must leave its host route alone.
     if (widget.guardKey != null) return page;
     return EditorPopGuard(
-      basicValid: _basicValid,
-      advancedValid: _advancedValid,
+      basicValid: _controller.basicValid,
+      advancedValid: _controller.advancedValid,
       hasPendingChanges: _controller.hasPendingChanges,
       applying: _controller.applying,
       guardKey: _guardKey,

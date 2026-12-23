@@ -24,6 +24,7 @@ import 'package:yukari_core/diagnostics/listener_conflicts.dart';
 import 'package:yukari_core/utils/line_formats.dart';
 import 'package:yukari_core/utils/network_config_patch.dart';
 
+import '../network_persist.dart';
 import 'network_tun_access.dart';
 
 part 'editor_acl.dart';
@@ -105,6 +106,9 @@ class NetworkEditorController {
   /// Active backend used by this editor (shared with child pages such as ACL).
   NetworkBackend get activeBackend => _backend.peek();
 
+  /// Whether this platform and build can run the background service.
+  bool get serviceSupported => backends.serviceControl.supported;
+
   /// Running instance map observed by child pages such as the ACL editor.
   ReadonlySignal<Map<String, Instance>> get runningInstances =>
       _runningInstances;
@@ -133,9 +137,37 @@ class NetworkEditorController {
   /// Bumped when [discard] resets the working copy so form fields remount.
   final Signal<int> resetRevision = signal(0);
 
+  final Signal<bool> _basicValid = signal(true);
+  final Signal<bool> _advancedValid = signal(true);
+
+  /// Whether each tab's form is valid, as of its latest re-reading.
+  ReadonlySignal<bool> get basicValid => _basicValid;
+  ReadonlySignal<bool> get advancedValid => _advancedValid;
+
+  /// Records the latest form validation results for the page's exit guards.
+  void setFormValidity({required bool basic, required bool advanced}) {
+    if (_disposed) return;
+    _basicValid.value = basic;
+    _advancedValid.value = advanced;
+  }
+
+  /// Watches model changes that can flip form validity without touching field
+  /// text (e.g. a flag enabling a previously-invalid field). Returns a disposer.
+  void Function() watchValidityInputs(void Function() onChanged) => effect(() {
+    working.value;
+    resetRevision.value;
+    onChanged();
+  });
+
   /// Whether this network is currently running.
   late final ReadonlySignal<bool> isRunning = computed(
     () => _runningInstances.value.containsKey(id),
+  )..peek();
+
+  /// Status of this network's running instance, isolated so unrelated polling
+  /// updates do not recompute [pendingApplyKind].
+  late final ReadonlySignal<InstanceStatus?> _instanceStatus = computed(
+    () => _runningInstances.value[id]?.status,
   )..peek();
 
   /// Whether edits to a running network are staged and waiting to be applied.
@@ -158,8 +190,7 @@ class NetworkEditorController {
         plan.kind == NetworkApplyKind.localOnly) {
       return plan.kind;
     }
-    final status = _runningInstances.value[id]?.status;
-    if (status != InstanceStatus.running) {
+    if (_instanceStatus.value != InstanceStatus.running) {
       return NetworkApplyKind.restartRequired;
     }
     return plan.kind;
@@ -325,7 +356,10 @@ class NetworkEditorController {
       missing,
       applying,
       resetRevision,
+      _basicValid,
+      _advancedValid,
       isRunning,
+      _instanceStatus,
       hasPendingChanges,
       pendingApplyKind,
       canHotApply,

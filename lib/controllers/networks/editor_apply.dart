@@ -57,26 +57,15 @@ extension NetworkEditorApply on NetworkEditorController {
     _applyingHot = true;
     applying.value = true;
     try {
-      if (!await _persist(next)) return false;
-
-      try {
-        await activeBackend.patchConfig(id, previous, next);
-      } catch (error) {
-        try {
-          await stored.updateNetwork(id, previous.copy());
-        } catch (_) {}
-        if (!_disposed) {
-          showMessage(
-            l10n.value.controllerNetworkPatch(next.networkName, '$error'),
-          );
-        }
-        return false;
-      }
-
-      try {
-        await running.refreshInstances(activeBackend);
-      } catch (_) {}
-      return true;
+      return await persistAndHotPatchNetwork(
+        id: id,
+        previous: previous,
+        next: next,
+        backend: activeBackend,
+        isRunning: () => isRunning.peek(),
+        showMessage: showMessage,
+        isDisposed: () => _disposed,
+      );
     } finally {
       if (!_disposed) applying.value = false;
     }

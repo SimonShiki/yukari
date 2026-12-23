@@ -431,6 +431,91 @@ void main() {
     expect(backend.patched, isEmpty);
     expect((await persisted('n1')).networkName, 'alpha-renamed');
   });
+
+  test('pendingApplyKind stays stable on polls with unchanged instance status', () async {
+    await seedNetworks();
+    final running = signal<Map<String, Instance>>({
+      'n1': runningInstance('alpha'),
+    });
+    addTearDown(running.dispose);
+
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: (_) {},
+      runningInstances: running,
+    );
+    addTearDown(controller.dispose);
+
+    var notifications = 0;
+    final stop = effect(() {
+      controller.canHotApply.value;
+      notifications++;
+    });
+    addTearDown(stop);
+
+    controller.update((n) => n.hostname = 'hot-host');
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+    final notificationsAfterEdit = notifications;
+
+    // Simulate a 2-second poll replacing the map with fresh Instance objects
+    // while status remains running.
+    running.value = {
+      'n1': Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.running,
+        version: '2.4.6',
+        myself: null,
+        peers: const [],
+        events: const [],
+      ),
+    };
+    expect(notifications, notificationsAfterEdit);
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+
+    // Changing status to failed switches apply kind and notifies subscribers.
+    running.value = {
+      'n1': Instance(
+        network: Network()..networkName = 'alpha',
+        status: InstanceStatus.failed,
+        myself: null,
+        peers: const [],
+        events: const [],
+      ),
+    };
+    expect(controller.pendingApplyKind.value, NetworkApplyKind.restartRequired);
+    expect(notifications, notificationsAfterEdit + 1);
+  });
+
+  test('controller manages form validity signals and validity input watcher', () async {
+    await seedNetworks();
+    final controller = NetworkEditorController(
+      id: 'n1',
+      showMessage: (_) {},
+    );
+    expect(controller.basicValid.value, isTrue);
+    expect(controller.advancedValid.value, isTrue);
+
+    var notifications = 0;
+    final stop = controller.watchValidityInputs(() => notifications++);
+    final initial = notifications;
+
+    controller.update((n) => n.dhcp = false);
+    expect(notifications, initial + 1);
+    controller.resetRevision.value++;
+    expect(notifications, initial + 2);
+
+    controller.setFormValidity(basic: false, advanced: true);
+    expect(controller.basicValid.value, isFalse);
+    expect(controller.advancedValid.value, isTrue);
+
+    stop();
+    controller.resetRevision.value++;
+    expect(notifications, initial + 2);
+
+    controller.dispose();
+    // Calls after disposal are ignored cleanly.
+    controller.setFormValidity(basic: true, advanced: false);
+  });
 }
 
 class _FailingStopBackend extends FakeBackend {

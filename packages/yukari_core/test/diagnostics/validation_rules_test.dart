@@ -1,0 +1,74 @@
+import 'package:test/test.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
+
+void main() {
+  group('parseListenerUri and isValidListenerUri', () {
+    test('accepts standard protocols, IPv6, and dynamic port 0', () {
+      final tcp = parseListenerUri('tcp://0.0.0.0:11010');
+      expect(tcp, isNotNull);
+      expect(tcp!.scheme, 'tcp');
+      expect(tcp.host, '0.0.0.0');
+      expect(tcp.port, 11010);
+
+      final dynamicV6 = parseListenerUri('udp://[::]:0');
+      expect(dynamicV6, isNotNull);
+      expect(dynamicV6!.port, 0);
+      expect(isValidListenerString('udp://[::]:0'), isTrue);
+      expect(
+        isValidListenerString('udp://[::]:0', allowDynamicPort: false),
+        isFalse,
+      );
+
+      expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010')), isTrue);
+      // dart:core's Uri drops port 0 (hasPort == false), so non-ws/wss URIs
+      // with port 0 are rejected by isValidListenerUri; use parseListenerUri
+      // / isValidListenerString when dynamic port 0 must be preserved.
+      final droppedZero = Uri(scheme: 'udp', host: '::', port: 0);
+      expect(droppedZero.hasPort, isFalse);
+      expect(isValidListenerUri(droppedZero), isFalse);
+      expect(
+        isValidListenerUri(
+          Uri.parse('tcp://0.0.0.0:11010'),
+          allowDynamicPort: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('allows path, query, and implicit port only for ws and wss', () {
+      expect(parseListenerUri('ws://example.com/path?a=1')?.port, isNull);
+      expect(parseListenerUri('wss://example.com/socket'), isNotNull);
+      expect(isValidListenerUri(Uri.parse('ws://example.com/path?a=1')), isTrue);
+      expect(isValidListenerUri(Uri.parse('wss://example.com')), isTrue);
+
+      expect(parseListenerUri('tcp://0.0.0.0:11010/path'), isNull);
+      expect(parseListenerUri('tcp://0.0.0.0:11010?a=1'), isNull);
+      expect(parseListenerUri('tcp://0.0.0.0'), isNull);
+      expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010/path')), isFalse);
+      expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010?a=1')), isFalse);
+      expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0')), isFalse);
+    });
+
+    test('rejects invalid structure across both string and Uri validators', () {
+      const invalid = [
+        'http://0.0.0.0:11010',
+        'tcp://user:pass@0.0.0.0:11010',
+        'tcp://0.0.0.0:11010#frag',
+        'tcp://bad_host:11010',
+        'tcp://:11010',
+      ];
+      for (final raw in invalid) {
+        expect(parseListenerUri(raw), isNull, reason: 'parseListenerUri($raw)');
+        expect(
+          isValidListenerUri(Uri.parse(raw)),
+          isFalse,
+          reason: 'isValidListenerUri($raw)',
+        );
+      }
+
+      expect(parseListenerUri('tcp://0.0.0.0:'), isNull);
+      expect(parseListenerUri('tcp://0.0.0.0:70000'), isNull);
+      expect(parseListenerUri('   '), isNull);
+    });
+  });
+}

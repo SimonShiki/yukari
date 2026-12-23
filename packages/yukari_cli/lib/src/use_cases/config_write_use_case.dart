@@ -96,18 +96,7 @@ Future<NetworkMutationResult> importNetworkConfig(
   String? nameOverride,
   bool? autoStart,
 }) async {
-  final Network parsed;
-  try {
-    parsed = parseConfigInput(
-      format: format,
-      content: content,
-      allowRedactedJson: false,
-    );
-  } on ConfigInputException {
-    rethrow;
-  } catch (error) {
-    throw ConfigInputException('Failed to parse $format: ${safeErrorMessage(error)}');
-  }
+  final parsed = _parseConfigOrThrow(format: format, content: content);
   if (format.trim().toLowerCase() == 'toml') {
     assertTomlDoesNotStripSecrets(parsed, null);
   }
@@ -141,18 +130,7 @@ Future<NetworkMutationResult> applyNetworkConfig(
   DateTime? expectedUpdatedAt,
   NetworkBackend? backend,
 }) async {
-  final Network parsed;
-  try {
-    parsed = parseConfigInput(
-      format: format,
-      content: content,
-      allowRedactedJson: false,
-    );
-  } on ConfigInputException {
-    rethrow;
-  } catch (error) {
-    throw ConfigInputException('Failed to parse $format: ${safeErrorMessage(error)}');
-  }
+  final parsed = _parseConfigOrThrow(format: format, content: content);
 
   final isToml = format.trim().toLowerCase() == 'toml';
   final result = await env.writableStore().mutate((current) {
@@ -179,19 +157,7 @@ Future<NetworkMutationResult> applyNetworkConfig(
       network: parsed,
     );
   });
-  final saved = result.value;
-  final restartRequired = await _isNetworkRunning(
-    env,
-    saved.id,
-    saved.network,
-    backend: backend,
-  );
-  return NetworkMutationResult(
-    id: saved.id,
-    action: saved.action,
-    network: saved.network,
-    restartRequired: restartRequired,
-  );
+  return _withRestartStatus(env, result.value, backend: backend);
 }
 
 /// Applies a partial, secret-preserving update to a saved network.
@@ -273,19 +239,7 @@ Future<NetworkMutationResult> updateNetwork(
       network: updated,
     );
   });
-  final saved = result.value;
-  final restartRequired = await _isNetworkRunning(
-    env,
-    saved.id,
-    saved.network,
-    backend: backend,
-  );
-  return NetworkMutationResult(
-    id: saved.id,
-    action: saved.action,
-    network: saved.network,
-    restartRequired: restartRequired,
-  );
+  return _withRestartStatus(env, result.value, backend: backend);
 }
 
 Future<({String id, String networkName, bool stoppedBeforeDelete})>
@@ -300,34 +254,30 @@ deleteNetwork(
     final resolved = resolveNetwork(current, query);
     _checkConcurrency(resolved, expectedUpdatedAt);
 
-    var stoppedBeforeDelete = false;
-    Future<void> ensureNotRunning(NetworkBackend activeBackend) async {
-      try {
-        final instances = await activeBackend.collect({
-          resolved.id: resolved.network,
-        });
-        final instance = instances[resolved.id];
-        if (instance != null && instance.status != InstanceStatus.stopped) {
-          if (!stopIfRunning) {
-            throw ConfigInputException(
-              'Network "${resolved.network.networkName}" (${resolved.id}) is '
-              'currently ${instance.status.name}; stop it first or pass '
-              '--stop / stopIfRunning: true.',
-            );
-          }
-          await activeBackend.stop([resolved.id]);
-          stoppedBeforeDelete = true;
+    final stoppedBeforeDelete = await _withBackendOrOffline<bool>(
+      env,
+      backend: backend,
+      offlineValue: false,
+      action: (activeBackend) async {
+        final instance = await _collectInstance(
+          activeBackend,
+          resolved.id,
+          resolved.network,
+        );
+        if (instance == null || instance.status == InstanceStatus.stopped) {
+          return false;
         }
-      } on ServiceUnavailableException {
-        // Service is offline, so no instance is running via IPC.
-      }
-    }
-
-    if (backend != null) {
-      await ensureNotRunning(backend);
-    } else {
-      await env.withBackend(ensureNotRunning);
-    }
+        if (!stopIfRunning) {
+          throw ConfigInputException(
+            'Network "${resolved.network.networkName}" (${resolved.id}) is '
+            'currently ${instance.status.name}; stop it first or pass '
+            '--stop / stopIfRunning: true.',
+          );
+        }
+        await activeBackend.stop([resolved.id]);
+        return true;
+      },
+    );
 
     current.remove(resolved.id);
     return (
@@ -339,23 +289,70 @@ deleteNetwork(
   return result.value;
 }
 
-Future<bool> _isNetworkRunning(
-  YukariEnvironment env,
-  String id,
-  Network network, {
-  NetworkBackend? backend,
+Network _parseConfigOrThrow({
+  required String format,
+  required String content,
+}) {
+  try {
+    return parseConfigInput(
+      format: format,
+      content: content,
+      allowRedactedJson: false,
+    );
+  } on ConfigInputException {
+    rethrow;
+  } catch (error) {
+    throw ConfigInputException(
+      'Failed to parse $format: ${safeErrorMessage(error)}',
+    );
+  }
+}
+
+Future<T> _withBackendOrOffline<T>(
+  YukariEnvironment env, {
+  required NetworkBackend? backend,
+  required Future<T> Function(NetworkBackend activeBackend) action,
+  required T offlineValue,
 }) async {
   try {
-    Future<bool> check(NetworkBackend activeBackend) async {
-      final instances = await activeBackend.collect({id: network});
-      final instance = instances[id];
-      return instance != null && instance.status != InstanceStatus.stopped;
-    }
-
-    return backend != null ? await check(backend) : await env.withBackend(check);
+    return backend != null
+        ? await action(backend)
+        : await env.withBackend(action);
   } on ServiceUnavailableException {
-    return false;
+    return offlineValue;
   }
+}
+
+Future<Instance?> _collectInstance(
+  NetworkBackend backend,
+  String id,
+  Network network,
+) async => (await backend.collect({id: network}))[id];
+
+Future<NetworkMutationResult> _withRestartStatus(
+  YukariEnvironment env,
+  NetworkMutationResult saved, {
+  NetworkBackend? backend,
+}) async {
+  final restartRequired = await _withBackendOrOffline<bool>(
+    env,
+    backend: backend,
+    offlineValue: false,
+    action: (activeBackend) async {
+      final instance = await _collectInstance(
+        activeBackend,
+        saved.id,
+        saved.network,
+      );
+      return instance != null && instance.status != InstanceStatus.stopped;
+    },
+  );
+  return NetworkMutationResult(
+    id: saved.id,
+    action: saved.action,
+    network: saved.network,
+    restartRequired: restartRequired,
+  );
 }
 
 String _resolveNewId(Map<String, Network> current, String? id) {

@@ -25,6 +25,7 @@ import '../../signals/networks.dart' as saved;
 import '../../utils/acl_groups.dart';
 import '../../utils/crypto_utils.dart';
 
+import '../network_persist.dart';
 import '../signal_scope.dart';
 
 part 'send_gif.dart';

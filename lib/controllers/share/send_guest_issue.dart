@@ -131,32 +131,16 @@ extension QrShareSendGuestIssue on QrShareSendController {
       }
 
       final next = latest.copy()..managedCredentials.add(credential.copy());
-      try {
-        await saved.updateNetwork(netId, next.copy());
-      } catch (error) {
-        if (!_disposed) showMessage?.call(l10n.value.controllerSave('$error'));
-        return false;
-      }
-
-      if (running.instances.peek()[netId] != null) {
-        try {
-          await _backend.patchConfig(netId, latest, next);
-        } catch (error) {
-          try {
-            await saved.updateNetwork(netId, latest.copy());
-          } catch (_) {}
-          if (!_disposed) {
-            showMessage?.call(
-              l10n.value.controllerNetworkPatch(next.networkName, '$error'),
-            );
-          }
-          return false;
-        }
-        try {
-          await running.refreshInstances(_backend);
-        } catch (_) {}
-      }
-      if (_disposed) return false;
+      final persisted = await persistAndHotPatchNetwork(
+        id: netId,
+        previous: latest,
+        next: next,
+        backend: _backend,
+        isRunning: () => running.instances.peek()[netId] != null,
+        showMessage: showMessage,
+        isDisposed: () => _disposed,
+      );
+      if (!persisted || _disposed) return false;
 
       issuedCredential.value = credential;
       final target = resolve!(

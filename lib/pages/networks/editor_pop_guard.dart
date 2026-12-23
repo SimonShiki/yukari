@@ -21,8 +21,8 @@ class EditorPopGuard extends StatelessWidget {
   });
 
   /// Whether each tab's form is valid, as of its latest re-reading.
-  final Signal<bool> basicValid;
-  final Signal<bool> advancedValid;
+  final ReadonlySignal<bool> basicValid;
+  final ReadonlySignal<bool> advancedValid;
 
   /// Whether the running network has unapplied changes, or is restarting.
   final ReadonlySignal<bool> hasPendingChanges;

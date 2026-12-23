@@ -273,6 +273,23 @@ typedef ParsedListenerUri = ({
   Uri uri,
 });
 
+bool _hasValidListenerStructure(Uri uri) {
+  if (!uri.hasScheme ||
+      !uri.hasAuthority ||
+      uri.userInfo.isNotEmpty ||
+      uri.host.isEmpty ||
+      uri.hasFragment) {
+    return false;
+  }
+  final scheme = uri.scheme.toLowerCase();
+  if (!NodeProtocol.values.any((p) => p.name == scheme)) return false;
+  if (!isValidHost(uri.host)) return false;
+  if (scheme != 'ws' && scheme != 'wss') {
+    if (uri.path.isNotEmpty || uri.hasQuery) return false;
+  }
+  return true;
+}
+
 /// Parses [value] as an EasyTier listener URI, preserving explicit `:0` ports
 /// that `dart:core`'s `Uri` otherwise drops.
 ParsedListenerUri? parseListenerUri(String value) {
@@ -280,20 +297,8 @@ ParsedListenerUri? parseListenerUri(String value) {
   if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) return null;
   if (_listenerEmptyPortPattern.hasMatch(trimmed)) return null;
   final uri = Uri.tryParse(trimmed);
-  if (uri == null ||
-      !uri.hasScheme ||
-      !uri.hasAuthority ||
-      uri.userInfo.isNotEmpty ||
-      uri.host.isEmpty ||
-      uri.hasFragment) {
-    return null;
-  }
+  if (uri == null || !_hasValidListenerStructure(uri)) return null;
   final scheme = uri.scheme.toLowerCase();
-  final supported = NodeProtocol.values.any((p) => p.name == scheme);
-  if (!supported || !isValidHost(uri.host)) return null;
-  if (scheme != 'ws' && scheme != 'wss') {
-    if (uri.path.isNotEmpty || uri.hasQuery) return null;
-  }
   final portMatch = _listenerPortPattern.firstMatch(trimmed);
   if (portMatch != null) {
     final port = parseDecimalInt(portMatch.group(1)!);
@@ -324,21 +329,10 @@ bool isValidListenerString(String value, {bool allowDynamicPort = true}) {
 }
 
 bool isValidListenerUri(Uri uri, {bool allowDynamicPort = true}) {
-  if (!uri.hasScheme ||
-      !uri.hasAuthority ||
-      uri.userInfo.isNotEmpty ||
-      uri.host.isEmpty ||
-      uri.hasFragment) {
-    return false;
-  }
-  final scheme = uri.scheme.toLowerCase();
-  final supported = NodeProtocol.values.any((p) => p.name == scheme);
-  if (!supported || !isValidHost(uri.host)) return false;
-  if (scheme != 'ws' && scheme != 'wss') {
-    if (uri.path.isNotEmpty || uri.hasQuery) return false;
-  }
+  if (!_hasValidListenerStructure(uri)) return false;
   if (uri.hasPort) {
     return allowDynamicPort ? isValidListenerPort(uri.port) : isValidPort(uri.port);
   }
+  final scheme = uri.scheme.toLowerCase();
   return scheme == 'ws' || scheme == 'wss';
 }

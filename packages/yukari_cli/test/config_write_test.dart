@@ -391,4 +391,74 @@ network_name = "no-secret"
       isTrue,
     );
   });
+
+  test('config import/apply report parse errors, restartRequired, and offline service cleanly', () async {
+    final badToml = p.join(dataDir, 'bad.toml');
+    await File(badToml).writeAsString('[unclosed');
+
+    final importBadCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'import', badToml],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(importBadCode, CliExitCode.validationError);
+
+    await NetworkStore.inDirectory(dataDir).save({
+      'id-1': Network()..networkName = 'alpha',
+    });
+
+    final applyBadCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'apply', 'alpha', badToml],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+    expect(applyBadCode, CliExitCode.validationError);
+
+    final validToml = p.join(dataDir, 'valid.toml');
+    await File(validToml).writeAsString('''
+[network_identity]
+network_name = "alpha"
+''');
+
+    final onlineBackend = FakeCliBackend(
+      rawInfos: {'id-1': sampleInstanceJson(running: true)},
+    );
+    final onlineOut = StringBuffer();
+    final onlineCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'apply', 'alpha', validToml],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: onlineBackend),
+      out: onlineOut,
+    );
+    expect(onlineCode, CliExitCode.ok);
+    expect(
+      (jsonDecode(onlineOut.toString()) as Map<String, Object?>)['restartRequired'],
+      isTrue,
+    );
+
+    final offlineBackend = FakeCliBackend(unavailable: true);
+    final offlineOut = StringBuffer();
+    final offlineApplyCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'config', 'apply', 'alpha', validToml],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: offlineOut,
+    );
+    expect(offlineApplyCode, CliExitCode.ok);
+    expect(
+      (jsonDecode(offlineOut.toString()) as Map<String, Object?>)['restartRequired'],
+      isFalse,
+    );
+
+    final offlineDeleteCode = await runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', 'delete', 'alpha'],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: offlineBackend),
+      out: StringBuffer(),
+    );
+    expect(offlineDeleteCode, CliExitCode.ok);
+    expect(await NetworkStore.inDirectory(dataDir).load(), isEmpty);
+  });
 }
