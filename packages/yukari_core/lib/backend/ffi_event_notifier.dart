@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:ffi';
 
+import 'package:meta/meta.dart' show visibleForTesting;
+
 import '../bindings/easytier_ffi_native.dart' as native;
 
 /// Function signature used to register or clear the native event callback.
-typedef NativeEventCallbackRegistrar =
-    void Function(Pointer<NativeFunction<Void Function()>> callback);
+typedef NativeEventCallbackRegistrar = void Function(
+  Pointer<NativeFunction<Void Function()>> callback,
+);
 
 /// Bridges EasyTier's native event callback to a broadcast Dart [Stream] via
 /// [NativeCallable.listener], registering lazily only while listeners exist.
@@ -29,6 +32,7 @@ final class FfiEventNotifier {
   Stream<void> get changes => _controller.stream;
 
   /// Whether the native callback is currently registered.
+  @visibleForTesting
   bool get isAttached => _callable != null;
 
   void _attach() {

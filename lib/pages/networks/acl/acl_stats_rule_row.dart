@@ -35,9 +35,15 @@ class AclStatsRuleRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final (actionBg, actionFg) = switch (rule.action) {
-      AclAction.allow => (colors.secondaryContainer, colors.onSecondaryContainer),
+      AclAction.allow => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
       AclAction.drop => (colors.errorContainer, colors.onErrorContainer),
-      AclAction.noop => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
+      AclAction.noop => (
+        colors.surfaceContainerHighest,
+        colors.onSurfaceVariant,
+      ),
     };
     final metaParts = <String>[
       if (rule.name.trim().isNotEmpty) rule.name.trim(),

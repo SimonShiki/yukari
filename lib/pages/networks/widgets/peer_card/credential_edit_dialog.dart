@@ -86,9 +86,7 @@ class _CredentialEditDialogState extends State<_CredentialEditDialog> {
                   controller: _groups,
                   suggestedGroups: widget.suggestedGroups,
                   label: l10n.credentialGroups,
-                  helper: l10n.networkOnePerLine(
-                    l10n.credentialGroupsHelper,
-                  ),
+                  helper: l10n.networkOnePerLine(l10n.credentialGroupsHelper),
                 ),
                 TextFormField(
                   controller: _cidrs,

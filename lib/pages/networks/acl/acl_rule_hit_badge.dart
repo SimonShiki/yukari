@@ -8,13 +8,11 @@ import '../../../utils/acl_stats_matcher.dart';
 
 /// Displays runtime packet and byte hit counters for an ACL rule.
 class AclRuleHitBadge extends StatelessWidget {
-  const AclRuleHitBadge.stat({
-    super.key,
-    required AclRuleStat this._stat,
-  }) : _rule = null,
-       _ruleStats = null,
-       _hitCount = null,
-       _occurrence = 0;
+  const AclRuleHitBadge.stat({super.key, required AclRuleStat this._stat})
+    : _rule = null,
+      _ruleStats = null,
+      _hitCount = null,
+      _occurrence = 0;
 
   /// Subscribes only this badge to [ruleStats], deriving its own primitive
   /// counter record so sibling rules do not rebuild when unrelated rules tick.
@@ -72,9 +70,7 @@ class AclRuleHitBadge extends StatelessWidget {
       backgroundColor: hasHits
           ? colors.tertiaryContainer
           : colors.surfaceContainerHighest,
-      textColor: hasHits
-          ? colors.onTertiaryContainer
-          : colors.onSurfaceVariant,
+      textColor: hasHits ? colors.onTertiaryContainer : colors.onSurfaceVariant,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       label: Text(
         formatAclHitCount(packetCount, byteCount, context.l10n),

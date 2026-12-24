@@ -16,9 +16,7 @@ Map<String, Map<String, Object?>> decodeCollectInfos(Object? raw) {
             'collect entry "$key" did not decode to a JSON object',
           ),
         },
-        _ => throw FormatException(
-          'collect entry "$key" is not a JSON object',
-        ),
+        _ => throw FormatException('collect entry "$key" is not a JSON object'),
       },
   };
 }

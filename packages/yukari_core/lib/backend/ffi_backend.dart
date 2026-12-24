@@ -163,7 +163,9 @@ class FfiBackend extends NetworkBackend {
     if (_disposed || _notifierSub != null) return;
     _notifierSub = _eventNotifier.changes.listen((_) {
       final controller = _changes;
-      if (controller != null && !controller.isClosed && controller.hasListener) {
+      if (controller != null &&
+          !controller.isClosed &&
+          controller.hasListener) {
         controller.add(null);
       }
     });

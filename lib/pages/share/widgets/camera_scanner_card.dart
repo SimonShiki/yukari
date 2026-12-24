@@ -164,7 +164,7 @@ class _CameraScannerCardState extends State<CameraScannerCard>
                         onPressed: state.torchState == TorchState.unavailable
                             ? null
                             : () =>
-                                unawaited(_session.withScanner(_toggleTorch)),
+                                  unawaited(_session.withScanner(_toggleTorch)),
                         icon: Icon(
                           state.torchState == TorchState.on
                               ? Icons.flashlight_on_rounded

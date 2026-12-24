@@ -8,10 +8,7 @@ import 'package:yukari_core/storage/network_store.dart';
 /// Watches `networks.json` for external changes (e.g. from `yukari-cli`) and
 /// reloads on app resume without interrupting active editor drafts.
 final class NetworkSync with WidgetsBindingObserver {
-  NetworkSync({
-    required this.store,
-    required this.onExternalChange,
-  });
+  NetworkSync({required this.store, required this.onExternalChange});
 
   final NetworkStore store;
   final Future<void> Function() onExternalChange;
@@ -31,7 +28,12 @@ final class NetworkSync with WidgetsBindingObserver {
     try {
       if (dir.existsSync()) {
         _watchSub = dir
-            .watch(events: FileSystemEvent.modify | FileSystemEvent.create | FileSystemEvent.move)
+            .watch(
+              events:
+                  FileSystemEvent.modify |
+                  FileSystemEvent.create |
+                  FileSystemEvent.move,
+            )
             .listen((event) {
               if (p.basename(event.path) == targetName) {
                 _scheduleReload();

@@ -208,9 +208,7 @@ final class ServiceDaemon {
   Future<T> _forIds<T>(List<String> ids, Future<T> Function() action) {
     final unique = ids.toSet().toList(growable: false);
     if (unique.isEmpty) return action();
-    final previous = Future.wait([
-      for (final id in unique) ?_idOps[id],
-    ]);
+    final previous = Future.wait([for (final id in unique) ?_idOps[id]]);
     final next = previous.then((_) => action(), onError: (_) => action());
     final guard = next.then<void>((_) {}, onError: (_) {});
     for (final id in unique) {
@@ -260,8 +258,7 @@ final class ServiceDaemon {
       case NetworkApplyKind.hotPatch:
         await backend.patchConfig(id, previous, next);
         _runningConfigs[id] = next.copy();
-        if (magicDns.appliesTo(next) &&
-            _magicDnsZonesChanged(previous, next)) {
+        if (magicDns.appliesTo(next) && _magicDnsZonesChanged(previous, next)) {
           await _revertDns(id);
           _startDns(id, next);
         }

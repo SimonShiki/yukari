@@ -15,17 +15,12 @@ Future<VpnPortalClient?> showVpnPortalClientDialog(
 }) => showDialog<VpnPortalClient>(
   context: context,
   useRootNavigator: false,
-  builder: (context) => _VpnPortalClientDialog(
-    client: client,
-    suggestedGroups: suggestedGroups,
-  ),
+  builder: (context) =>
+      _VpnPortalClientDialog(client: client, suggestedGroups: suggestedGroups),
 );
 
 class _VpnPortalClientDialog extends StatefulWidget {
-  const _VpnPortalClientDialog({
-    this.client,
-    required this.suggestedGroups,
-  });
+  const _VpnPortalClientDialog({this.client, required this.suggestedGroups});
 
   final VpnPortalClient? client;
   final List<String> suggestedGroups;

@@ -90,8 +90,7 @@ class _AppProxyPageState extends State<AppProxyPage> {
             if (_controller.loading.value && _controller.apps.value.isEmpty) {
               return const Center(child: M3ELoadingIndicator());
             }
-            if (_controller.loadError.value &&
-                _controller.apps.value.isEmpty) {
+            if (_controller.loadError.value && _controller.apps.value.isEmpty) {
               return EmptyState(
                 icon: Icons.error_outline_rounded,
                 title: l10n.appProxyLoadFailed,

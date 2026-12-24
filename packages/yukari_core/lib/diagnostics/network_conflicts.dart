@@ -94,9 +94,7 @@ List<NetworkPortConflict> auditNetworkPortConflicts(
 
 /// Audits all [networks] for self-conflicts and cross-network conflicts,
 /// deduplicating symmetric cross-network pairs.
-List<NetworkPortConflict> auditAllPortConflicts(
-  Map<String, Network> networks,
-) {
+List<NetworkPortConflict> auditAllPortConflicts(Map<String, Network> networks) {
   final conflicts = <NetworkPortConflict>[];
   final entries = networks.entries.toList(growable: false);
 
@@ -109,7 +107,8 @@ List<NetworkPortConflict> auditAllPortConflicts(
     conflicts.addAll(self);
 
     final remaining = <String, Network>{
-      for (var j = i + 1; j < entries.length; j++) entries[j].key: entries[j].value,
+      for (var j = i + 1; j < entries.length; j++)
+        entries[j].key: entries[j].value,
     };
     if (remaining.isNotEmpty) {
       conflicts.addAll(

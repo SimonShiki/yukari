@@ -10,9 +10,15 @@ import 'context.dart';
 final class NetworkCreateCommand extends Command<int> {
   NetworkCreateCommand(this._ctx) {
     argParser
-      ..addOption('id', help: 'Optional explicit network ID (defaults to UUID).')
+      ..addOption(
+        'id',
+        help: 'Optional explicit network ID (defaults to UUID).',
+      )
       ..addOption('hostname', help: 'Local hostname in the virtual network.')
-      ..addOption('ipv4', help: 'Static virtual IPv4 CIDR (e.g. 10.144.0.1/24).')
+      ..addOption(
+        'ipv4',
+        help: 'Static virtual IPv4 CIDR (e.g. 10.144.0.1/24).',
+      )
       ..addFlag('dhcp', defaultsTo: true, help: 'Enable virtual IPv4 DHCP.')
       ..addMultiOption('peer', help: 'Peer node URL (repeatable).')
       ..addMultiOption('listener', help: 'Local listener URI (repeatable).')
@@ -87,7 +93,10 @@ final class NetworkUpdateCommand extends Command<int> {
       ..addFlag('dhcp', defaultsTo: true, help: 'Enable or disable IPv4 DHCP.')
       ..addFlag('auto-start', help: 'Enable or disable auto-start on boot.')
       ..addMultiOption('add-peer', help: 'Add peer URL (repeatable).')
-      ..addMultiOption('remove-peer', help: 'Remove peer URL/name (repeatable).')
+      ..addMultiOption(
+        'remove-peer',
+        help: 'Remove peer URL/name (repeatable).',
+      )
       ..addMultiOption('add-listener', help: 'Add listener URI (repeatable).')
       ..addMultiOption(
         'remove-listener',

@@ -92,8 +92,7 @@ Network parseEasyTierConfig(String tomlContent) {
     network.nodes = _parsePeers(peers);
   }
 
-  if (_optList(config['proxy_network'], 'proxy_network')
-      case final proxies?) {
+  if (_optList(config['proxy_network'], 'proxy_network') case final proxies?) {
     network.proxyNetworks = [
       for (final item in proxies)
         _parseProxyNetwork(_reqMap(item, 'proxy_network[]')),
@@ -258,16 +257,13 @@ VpnPortal _parseVpnPortal(Map<dynamic, dynamic> data) => VpnPortal(
     data['wireguard_private_key'],
     'vpn_portal_config.wireguard_private_key',
   ),
-  clients:
-      switch (_optList(data['clients'], 'vpn_portal_config.clients')) {
-        null => [],
-        final clients => [
-          for (final item in clients)
-            _parseVpnPortalClient(
-              _reqMap(item, 'vpn_portal_config.clients[]'),
-            ),
-        ],
-      },
+  clients: switch (_optList(data['clients'], 'vpn_portal_config.clients')) {
+    null => [],
+    final clients => [
+      for (final item in clients)
+        _parseVpnPortalClient(_reqMap(item, 'vpn_portal_config.clients[]')),
+    ],
+  },
 );
 
 VpnPortalClient _parseVpnPortalClient(Map<dynamic, dynamic> data) =>
@@ -277,10 +273,7 @@ VpnPortalClient _parseVpnPortalClient(Map<dynamic, dynamic> data) =>
         data['virtual_ip'],
         'vpn_portal_config.clients[].virtual_ip',
       ),
-      groups: _stringList(
-        data['groups'],
-        'vpn_portal_config.clients[].groups',
-      ),
+      groups: _stringList(data['groups'], 'vpn_portal_config.clients[].groups'),
     );
 
 SecureMode _parseSecureMode(Map<dynamic, dynamic> data) => SecureMode(
@@ -295,31 +288,24 @@ SecureMode _parseSecureMode(Map<dynamic, dynamic> data) => SecureMode(
   ),
 );
 
-ManagedCredential _parseManagedCredential(Map<dynamic, dynamic> data) =>
-    ManagedCredential(
-      id: _reqString(
-        data['credential_id'],
-        'managed_credentials.credential_id',
-      ),
-      secret: _reqString(
-        data['credential_secret'],
-        'managed_credentials.credential_secret',
-      ),
-      expiryUnix: _reqInt(
-        data['expiry_unix'],
-        'managed_credentials.expiry_unix',
-      ),
-      groups: _stringList(data['groups'], 'managed_credentials.groups'),
-      allowRelay:
-          _optBool(data['allow_relay'], 'managed_credentials.allow_relay') ??
-          false,
-      allowedProxyCidrs: _stringList(
-        data['allowed_proxy_cidrs'],
-        'managed_credentials.allowed_proxy_cidrs',
-      ),
-      reusable:
-          _optBool(data['reusable'], 'managed_credentials.reusable') ?? true,
-    );
+ManagedCredential _parseManagedCredential(
+  Map<dynamic, dynamic> data,
+) => ManagedCredential(
+  id: _reqString(data['credential_id'], 'managed_credentials.credential_id'),
+  secret: _reqString(
+    data['credential_secret'],
+    'managed_credentials.credential_secret',
+  ),
+  expiryUnix: _reqInt(data['expiry_unix'], 'managed_credentials.expiry_unix'),
+  groups: _stringList(data['groups'], 'managed_credentials.groups'),
+  allowRelay:
+      _optBool(data['allow_relay'], 'managed_credentials.allow_relay') ?? false,
+  allowedProxyCidrs: _stringList(
+    data['allowed_proxy_cidrs'],
+    'managed_credentials.allowed_proxy_cidrs',
+  ),
+  reusable: _optBool(data['reusable'], 'managed_credentials.reusable') ?? true,
+);
 
 DnsConfig _parseDns(Map<dynamic, dynamic> source) {
   final data = TomlTrackingMap(source);
@@ -430,8 +416,9 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
   int? parseOptionalInt(Object? value, String field) => switch (value) {
     null => null,
     int number => number,
-    String text => int.tryParse(text) ??
-        (throw FormatException('$field must be an integer')),
+    String text =>
+      int.tryParse(text) ??
+          (throw FormatException('$field must be an integer')),
     _ => throw FormatException('$field must be an integer'),
   };
 
@@ -537,10 +524,7 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
     dnsZone:
         _optString(data['tld_dns_zone'], 'flags.tld_dns_zone') ??
         defaultDnsDomain,
-    quicListenPort: _optInt(
-      data['quic_listen_port'],
-      'flags.quic_listen_port',
-    ),
+    quicListenPort: _optInt(data['quic_listen_port'], 'flags.quic_listen_port'),
     needP2p: _optBool(data['need_p2p'], 'flags.need_p2p') ?? false,
     instanceReceiveBpsLimit: parseOptionalInt(
       data['instance_recv_bps_limit'],

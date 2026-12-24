@@ -29,9 +29,7 @@ Future<Peer> connectIpc(
   }
   unawaited(peer.listen());
   try {
-    await peer
-        .sendRequest('hello', {'token': endpoint.token})
-        .timeout(timeout);
+    await peer.sendRequest('hello', {'token': endpoint.token}).timeout(timeout);
     return peer;
   } catch (_) {
     await peer.close();

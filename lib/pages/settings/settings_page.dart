@@ -78,24 +78,24 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.navSettings)),
-      body: SafeArea(
-        child: SectionList(
-          children: [
-            BackendModeSection(controller: _controller),
-            ServiceSection(key: _serviceSectionKey, controller: _controller),
-            NetworksSection(controller: _controller),
-            InterfaceSection(controller: _controller),
-            BehaviorSection(controller: _controller),
-            RestartBarSpacer(visible: () => _controller.showAppProxyRestartBar),
-          ],
-        ),
+    body: SafeArea(
+      child: SectionList(
+        children: [
+          BackendModeSection(controller: _controller),
+          ServiceSection(key: _serviceSectionKey, controller: _controller),
+          NetworksSection(controller: _controller),
+          InterfaceSection(controller: _controller),
+          BehaviorSection(controller: _controller),
+          RestartBarSpacer(visible: () => _controller.showAppProxyRestartBar),
+        ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: AppProxyRestartBar(
-        visible: () => _controller.showAppProxyRestartBar,
-        applying: () => _controller.appProxyApplying.value,
-        onDiscard: _controller.discardAppProxyChanges,
-        onSaveAndRestart: _controller.saveAndRestartAppProxy,
-      ),
-    );
+    ),
+    floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    floatingActionButton: AppProxyRestartBar(
+      visible: () => _controller.showAppProxyRestartBar,
+      applying: () => _controller.appProxyApplying.value,
+      onDiscard: _controller.discardAppProxyChanges,
+      onSaveAndRestart: _controller.saveAndRestartAppProxy,
+    ),
+  );
 }

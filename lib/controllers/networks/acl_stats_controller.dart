@@ -227,8 +227,7 @@ class AclStatsController with SignalScope {
   }
 
   /// Expands or collapses the active connection tracking section.
-  void toggleConnTrack() =>
-      connTrackExpanded.value = !connTrackExpanded.peek();
+  void toggleConnTrack() => connTrackExpanded.value = !connTrackExpanded.peek();
 
   void dispose() {
     _disposed = true;

@@ -15,9 +15,8 @@ List<Object?>? _optList(Object? value, String field) {
   throw FormatException('$field must be a list');
 }
 
-String _reqString(Object? value, String field) => value is String
-    ? value
-    : throw FormatException('$field must be a string');
+String _reqString(Object? value, String field) =>
+    value is String ? value : throw FormatException('$field must be a string');
 
 String? _optString(Object? value, String field) {
   if (value == null) return null;

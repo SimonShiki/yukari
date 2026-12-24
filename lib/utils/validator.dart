@@ -20,10 +20,9 @@ String? validateNetworkName(String value, Iterable<String> takenNames) {
   return null;
 }
 
-String? validateHostname(String value) =>
-    core_rules.isValidHostname(value)
-        ? null
-        : l10n.value.validationHostnameLength;
+String? validateHostname(String value) => core_rules.isValidHostname(value)
+    ? null
+    : l10n.value.validationHostnameLength;
 
 String? validateCidr(String value, InternetAddressType type) {
   if (core_rules.isValidCidr(value, type)) return null;
@@ -71,12 +70,8 @@ String? validateIntRange(String value, String label, int min, int max) =>
     ? null
     : l10n.value.validationRange(label, min.toString(), max.toString());
 
-String? validatePort(String value, {bool allowZero = false}) => validateIntRange(
-  value,
-  l10n.value.networkPort,
-  allowZero ? 0 : 1,
-  65535,
-);
+String? validatePort(String value, {bool allowZero = false}) =>
+    validateIntRange(value, l10n.value.networkPort, allowZero ? 0 : 1, 65535);
 
 /// An IP address or a DNS name.
 String? validateHost(String value) {
@@ -106,7 +101,9 @@ String? validateDnsOrigin(
     return l10n.value.validationDnsZoneLimit;
   }
   final normalized = normalizeDnsName(origin);
-  if (existingOrigins.any((existing) => normalizeDnsName(existing) == normalized)) {
+  if (existingOrigins.any(
+    (existing) => normalizeDnsName(existing) == normalized,
+  )) {
     return l10n.value.validationDnsOriginExists;
   }
   return null;
@@ -160,8 +157,9 @@ String? validateLines(
 }
 
 /// A `host[:port]` STUN server.
-String? validateStunServer(String value) =>
-    core_rules.isValidStunServer(value) ? null : l10n.value.validationStun(value);
+String? validateStunServer(String value) => core_rules.isValidStunServer(value)
+    ? null
+    : l10n.value.validationStun(value);
 
 String? validateOptionalIntRange(
   String value,
@@ -203,9 +201,7 @@ String? validateProxyNetwork(String value) {
 
 /// An IP address with port, e.g. `0.0.0.0:22022` or `[::]:22022`.
 String? validateSocketAddress(String value) =>
-    core_rules.isValidSocketAddress(value)
-    ? null
-    : l10n.value.validationSocket;
+    core_rules.isValidSocketAddress(value) ? null : l10n.value.validationSocket;
 
 /// `proto://bind_address/destination_address`.
 String? validatePortForward(String value) =>
@@ -214,13 +210,11 @@ String? validatePortForward(String value) =>
     : l10n.value.validationPortForward(value);
 
 /// A port such as `80`, or a range such as `8000-9000`.
-String? validatePortRange(String value) =>
-    core_rules.isValidPortRange(value)
+String? validatePortRange(String value) => core_rules.isValidPortRange(value)
     ? null
     : l10n.value.validationPortRange(value);
 
-String? validatePrivateKey(String value) =>
-    core_rules.isValidPrivateKey(value)
+String? validatePrivateKey(String value) => core_rules.isValidPrivateKey(value)
     ? null
     : l10n.value.validationPrivateKey;
 

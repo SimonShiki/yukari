@@ -89,7 +89,9 @@ class PaletteSwatch extends StatelessWidget {
   final VoidCallback onTap;
 
   /// The painted content, and the transparent ripple layer above it.
+  @visibleForTesting
   static const paintKey = Key('palette-swatch-paint');
+  @visibleForTesting
   static const rippleKey = Key('palette-swatch-ripple');
 
   @override

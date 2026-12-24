@@ -45,10 +45,8 @@ class PeerCard extends StatelessWidget {
       onRenew: onRenewLease,
       onEdit: onEditLease,
       onRevoke: onRevokeLease,
-      builder: (context, menuButton) => _buildContent(
-        context,
-        menuButton: menuButton,
-      ),
+      builder: (context, menuButton) =>
+          _buildContent(context, menuButton: menuButton),
     );
   }
 
@@ -140,16 +138,10 @@ class PeerCard extends StatelessWidget {
             Badge(
               backgroundColor: connectionBackground,
               textColor: connectionForeground,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 4,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               label: Text(data.connectionStatus, style: textTheme.labelSmall),
             ),
-            if (menuButton != null) ...[
-              const SizedBox(width: 4),
-              menuButton,
-            ],
+            if (menuButton != null) ...[const SizedBox(width: 4), menuButton],
           ],
         ),
       ),

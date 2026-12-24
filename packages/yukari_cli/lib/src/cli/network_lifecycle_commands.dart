@@ -21,7 +21,10 @@ final class NetworkStartCommand extends Command<int> {
   Future<int> run() async {
     final rest = argResults!.rest;
     if (rest.length != 1) usageException('Expected exactly one <network>.');
-    final resolved = await startNetwork(_ctx.buildEnvironment(this), rest.single);
+    final resolved = await startNetwork(
+      _ctx.buildEnvironment(this),
+      rest.single,
+    );
     if (_ctx.isJson(this)) {
       _ctx.writeJson({
         'ok': true,

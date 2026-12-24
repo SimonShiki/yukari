@@ -66,7 +66,9 @@ class _DnsZoneDialogState extends State<_DnsZoneDialog> {
     final l10n = context.l10n;
     return AlertDialog(
       title: Text(
-        widget.zone == null ? l10n.advancedDnsAddZone : l10n.advancedDnsEditZone,
+        widget.zone == null
+            ? l10n.advancedDnsAddZone
+            : l10n.advancedDnsEditZone,
       ),
       content: SizedBox(
         width: dialogContentWidth(context),

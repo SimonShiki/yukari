@@ -3,10 +3,9 @@ part of 'acl_editor_controller.dart';
 /// Chain and rule CRUD operations keeping stable rule identity keys in sync.
 extension AclEditorRules on AclEditorController {
   void addChain(AclChain chain) {
-    final (sorted, keys) = _sortChainWithKeys(
-      chain.copy(),
-      [for (var i = 0; i < chain.rules.length; i++) _allocRuleKey()],
-    );
+    final (sorted, keys) = _sortChainWithKeys(chain.copy(), [
+      for (var i = 0; i < chain.rules.length; i++) _allocRuleKey(),
+    ]);
     _ruleKeys = [..._ruleKeys, keys];
     chains.value = List.unmodifiable([...chains.peek(), sorted]);
     _emit();

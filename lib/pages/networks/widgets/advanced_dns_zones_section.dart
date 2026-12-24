@@ -55,8 +55,7 @@ class AdvancedDnsZonesSection extends StatelessWidget {
                   onEditZone: () => _editZone(context, zone, zones),
                   onDeleteZone: () => controller.removeDnsZone(zone.origin),
                   onAddRecord: () => _addRecord(context, zone),
-                  onEditRecord: (index) =>
-                      _editRecord(context, zone, index),
+                  onEditRecord: (index) => _editRecord(context, zone, index),
                   onDeleteRecord: (index) =>
                       controller.removeDnsRecord(zone.origin, index),
                 ),

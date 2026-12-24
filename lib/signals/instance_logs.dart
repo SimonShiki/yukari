@@ -67,14 +67,14 @@ Future<void> _drainLoop(
       if (batch.latestSeq == 0) return;
       continue;
     }
-    final cursor = applyInstanceEventBatch(id, batch);
+    final cursor = _applyInstanceEventBatch(id, batch);
     if (cursor >= batch.latestSeq || batch.events.length < pageSize) return;
   }
 }
 
 /// Applies one ordered [batch] (oldest-first) into [id]'s log history and
 /// returns the updated monotonic sequence cursor.
-int applyInstanceEventBatch(String id, InstanceEventBatch batch) {
+int _applyInstanceEventBatch(String id, InstanceEventBatch batch) {
   final afterSeq = _cursors[id] ?? 0;
   final fresh = [
     for (final event in batch.events)

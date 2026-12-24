@@ -90,7 +90,9 @@ List<Uri> synthesizeListenersForHost(Network network, String host) {
   final seen = <Uri>{};
   final result = <Uri>[];
   for (final template in templates) {
-    final templateAddr = InternetAddress.tryParse(_stripBrackets(template.host));
+    final templateAddr = InternetAddress.tryParse(
+      _stripBrackets(template.host),
+    );
     if (isIpv6 && templateAddr?.type == InternetAddressType.IPv4) continue;
     if (isIpv4 && templateAddr?.type == InternetAddressType.IPv6) continue;
     final candidate = Uri(
@@ -171,8 +173,7 @@ String? _normalizeHostInput(String raw) {
   return trimmed;
 }
 
-String _stripBrackets(String host) =>
-    host.startsWith('[') && host.endsWith(']')
+String _stripBrackets(String host) => host.startsWith('[') && host.endsWith(']')
     ? host.substring(1, host.length - 1)
     : host;
 

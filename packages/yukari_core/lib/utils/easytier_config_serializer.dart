@@ -176,10 +176,11 @@ String _serialize(Network network, {bool includeSecrets = true}) {
         includeSecrets: includeSecrets,
       ),
     if (network.socks5Proxy != null)
-      'socks5_proxy': (includeSecrets
-              ? network.socks5Proxy!
-              : redactUriCredentials(network.socks5Proxy!))
-          .toString(),
+      'socks5_proxy':
+          (includeSecrets
+                  ? network.socks5Proxy!
+                  : redactUriCredentials(network.socks5Proxy!))
+              .toString(),
     if (network.secureMode != null)
       'secure_mode': _secureMode(
         network.secureMode!,
@@ -205,7 +206,8 @@ String _serialize(Network network, {bool includeSecrets = true}) {
 
 Map<String, Object?>? _dns(Network network) {
   final domain = network.effectiveDnsDomain;
-  final explicitDomain = !isDefaultDnsDomain(domain) ||
+  final explicitDomain =
+      !isDefaultDnsDomain(domain) ||
           (network.dns?.domain?.trim().isNotEmpty ?? false)
       ? domain
       : null;

@@ -57,8 +57,9 @@ final class Instance {
     final pairs = json['peer_route_pairs'] as List<Object?>? ?? const [];
     final running = json['running'] as bool? ?? false;
     final rawError = json['error_msg'] as String?;
-    final errorMessage =
-        rawError != null && rawError.isNotEmpty ? rawError : null;
+    final errorMessage = rawError != null && rawError.isNotEmpty
+        ? rawError
+        : null;
 
     return Instance(
       network: network,

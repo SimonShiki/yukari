@@ -66,9 +66,7 @@ class AclRuleBasicFields extends StatelessWidget {
           children: [
             Text(l10n.aclRuleAction, style: theme.textTheme.labelLarge),
             ChoiceGroup(
-              labels: [
-                for (final item in actions) aclActionLabel(item, l10n),
-              ],
+              labels: [for (final item in actions) aclActionLabel(item, l10n)],
               selectedIndex: actions.indexOf(action),
               semanticLabel: l10n.aclRuleAction,
               onSelected: (index) => onActionChanged(actions[index]),

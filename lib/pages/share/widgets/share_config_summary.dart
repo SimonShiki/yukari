@@ -1,5 +1,4 @@
-import 'package:yukari_core/models/network_flags.dart'
-    show EncryptionAlgorithm;
+import 'package:yukari_core/models/network_flags.dart' show EncryptionAlgorithm;
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../share/share_configs.dart';

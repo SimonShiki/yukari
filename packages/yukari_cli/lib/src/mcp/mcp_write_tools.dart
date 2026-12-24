@@ -96,9 +96,7 @@ void registerWriteMcpTools({
             'Unsupported action "$action"; expected start, stop, or restart.',
           );
       }
-      return CallToolResult(
-        content: [TextContent(text: jsonEncode(payload))],
-      );
+      return CallToolResult(content: [TextContent(text: jsonEncode(payload))]);
     }),
   );
 

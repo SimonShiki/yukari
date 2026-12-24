@@ -62,7 +62,8 @@ class ShareExtraOptions extends StatelessWidget {
             ),
           if (extras.guestModeAvailable)
             SignalBuilder(
-              builder: (context) => controller.shareMode.value == ShareMode.guest
+              builder: (context) =>
+                  controller.shareMode.value == ShareMode.guest
                   ? ShareGuestOptions(controller: controller)
                   : const SizedBox.shrink(),
             ),

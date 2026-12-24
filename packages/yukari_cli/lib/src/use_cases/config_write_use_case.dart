@@ -76,13 +76,13 @@ Future<NetworkMutationResult> createNetwork(
       createdAt: now,
       updatedAt: now,
     );
-    _assertValid(
-      network,
-      networkId: targetId,
-      otherNetworks: current,
-    );
+    _assertValid(network, networkId: targetId, otherNetworks: current);
     current[targetId] = network;
-    return NetworkMutationResult(id: targetId, action: 'create', network: network);
+    return NetworkMutationResult(
+      id: targetId,
+      action: 'create',
+      network: network,
+    );
   });
   return result.value;
 }
@@ -110,13 +110,13 @@ Future<NetworkMutationResult> importNetworkConfig(
     parsed
       ..createdAt = now
       ..updatedAt = now;
-    _assertValid(
-      parsed,
-      networkId: targetId,
-      otherNetworks: current,
-    );
+    _assertValid(parsed, networkId: targetId, otherNetworks: current);
     current[targetId] = parsed;
-    return NetworkMutationResult(id: targetId, action: 'import', network: parsed);
+    return NetworkMutationResult(
+      id: targetId,
+      action: 'import',
+      network: parsed,
+    );
   });
   return result.value;
 }
@@ -145,11 +145,7 @@ Future<NetworkMutationResult> applyNetworkConfig(
     if (isToml) {
       parsed.autoStart = resolved.network.autoStart;
     }
-    _assertValid(
-      parsed,
-      networkId: resolved.id,
-      otherNetworks: current,
-    );
+    _assertValid(parsed, networkId: resolved.id, otherNetworks: current);
     current[resolved.id] = parsed;
     return NetworkMutationResult(
       id: resolved.id,
@@ -227,11 +223,7 @@ Future<NetworkMutationResult> updateNetwork(
     if (acceptDns != null) updated.flags.acceptDns = acceptDns;
 
     updated.updatedAt = DateTime.now().toUtc();
-    _assertValid(
-      updated,
-      networkId: resolved.id,
-      otherNetworks: current,
-    );
+    _assertValid(updated, networkId: resolved.id, otherNetworks: current);
     current[resolved.id] = updated;
     return NetworkMutationResult(
       id: resolved.id,
@@ -289,10 +281,7 @@ deleteNetwork(
   return result.value;
 }
 
-Network _parseConfigOrThrow({
-  required String format,
-  required String content,
-}) {
+Network _parseConfigOrThrow({required String format, required String content}) {
   try {
     return parseConfigInput(
       format: format,

@@ -6,10 +6,7 @@ const maxLinuxUid = 2147483647;
 typedef UidRange = ({int start, int end});
 
 /// Sorts unique UIDs in `[0, maxUid]` and merges adjacent UIDs into ranges.
-List<UidRange> mergeUidRanges(
-  Iterable<int> uids, {
-  int maxUid = maxLinuxUid,
-}) {
+List<UidRange> mergeUidRanges(Iterable<int> uids, {int maxUid = maxLinuxUid}) {
   final sorted = [
     for (final uid in uids.toSet())
       if (uid >= 0 && uid <= maxUid) uid,
@@ -57,13 +54,15 @@ List<UidRange> complementUidRanges(
 /// Computes `uidrange` rules for [config] and [resolvedUids].
 ///
 /// Returns `null` when a single `from all lookup main` rule should be used.
-List<UidRange>? routingUidRanges(AppProxyConfig config, Set<int> resolvedUids) =>
-    switch (config.mode) {
-      AppProxyMode.all => null,
-      AppProxyMode.deny =>
-        resolvedUids.isEmpty ? null : complementUidRanges(resolvedUids),
-      AppProxyMode.allow => mergeUidRanges({0, ...resolvedUids}),
-    };
+List<UidRange>? routingUidRanges(
+  AppProxyConfig config,
+  Set<int> resolvedUids,
+) => switch (config.mode) {
+  AppProxyMode.all => null,
+  AppProxyMode.deny =>
+    resolvedUids.isEmpty ? null : complementUidRanges(resolvedUids),
+  AppProxyMode.allow => mergeUidRanges({0, ...resolvedUids}),
+};
 
 /// Parses `/data/system/packages.list` into a map of `packageName -> appId`.
 Map<String, int> parsePackagesList(String content) {

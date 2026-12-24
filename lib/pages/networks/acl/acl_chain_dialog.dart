@@ -8,14 +8,12 @@ import '../../../widgets/choice_group/choice_group.dart';
 import 'acl_rule_summary.dart';
 
 /// Prompts to create or edit an [AclChain].
-Future<AclChain?> showAclChainDialog(
-  BuildContext context, {
-  AclChain? chain,
-}) => showDialog<AclChain>(
-  context: context,
-  useRootNavigator: false,
-  builder: (context) => _AclChainDialog(chain: chain),
-);
+Future<AclChain?> showAclChainDialog(BuildContext context, {AclChain? chain}) =>
+    showDialog<AclChain>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => _AclChainDialog(chain: chain),
+    );
 
 class _AclChainDialog extends StatefulWidget {
   const _AclChainDialog({this.chain});
@@ -34,8 +32,7 @@ class _AclChainDialogState extends State<_AclChainDialog> {
   );
   late AclChainType _chainType =
       widget.chain?.chainType ?? AclChainType.inbound;
-  late AclAction _defaultAction =
-      widget.chain?.defaultAction ?? AclAction.drop;
+  late AclAction _defaultAction = widget.chain?.defaultAction ?? AclAction.drop;
   late bool _enabled = widget.chain?.enabled ?? true;
 
   static const _actions = [AclAction.allow, AclAction.drop, AclAction.noop];
@@ -67,9 +64,7 @@ class _AclChainDialogState extends State<_AclChainDialog> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text(
-        widget.chain == null ? l10n.aclAddChain : l10n.aclEditChain,
-      ),
+      title: Text(widget.chain == null ? l10n.aclAddChain : l10n.aclEditChain),
       content: SizedBox(
         width: dialogContentWidth(context),
         child: SingleChildScrollView(

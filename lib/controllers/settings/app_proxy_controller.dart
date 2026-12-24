@@ -77,8 +77,9 @@ class AppProxyController with SignalScope {
     list.sort((a, b) {
       final cmp = switch (criteria) {
         AppSortBy.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        AppSortBy.packageName =>
-          a.packageName.toLowerCase().compareTo(b.packageName.toLowerCase()),
+        AppSortBy.packageName => a.packageName.toLowerCase().compareTo(
+          b.packageName.toLowerCase(),
+        ),
         AppSortBy.installDate => a.installedAt.compareTo(b.installedAt),
         AppSortBy.updateDate => a.updatedAt.compareTo(b.updatedAt),
       };

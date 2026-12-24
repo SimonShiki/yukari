@@ -1,4 +1,4 @@
-part of 'network_page_actions.dart';
+part of 'network_page_controller.dart';
 
 /// The delete half of the networks page: one network from its row menu, and
 /// every network the list selects.
@@ -54,7 +54,7 @@ extension NetworkPageDelete on NetworkPageController {
         // forgotten even if the page is gone.
         clearInstanceLogs(id);
       }
-      forgetInstances(ids);
+      running.forgetInstances(ids);
       if (isDisposed) return true;
       transitions.value = {...transitions.value}
         ..removeWhere((id, _) => targets.containsKey(id));

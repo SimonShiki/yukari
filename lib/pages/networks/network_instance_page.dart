@@ -11,7 +11,8 @@ import '../../widgets/snackbar/app_snackbar.dart';
 import 'acl/acl_stats_page.dart';
 import 'widgets/instance_tabs.dart';
 
-export '../../controllers/networks/network_instance_controller.dart' show InstanceTab;
+export '../../controllers/networks/network_instance_controller.dart'
+    show InstanceTab;
 
 /// One network's instance: its peers, and its logs.
 class NetworkInstancePage extends StatefulWidget {
@@ -108,9 +109,8 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
       onEdit();
       return;
     }
-    GoRouter.maybeOf(
-      context,
-    )?.pushNamed('network-edit', pathParameters: {'id': widget.id});
+    GoRouter.maybeOf(context)
+        ?.pushNamed('network-edit', pathParameters: {'id': widget.id});
   }
 
   void _openAclStats() {

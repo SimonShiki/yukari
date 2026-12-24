@@ -50,7 +50,8 @@ class _NetworksPageState extends State<NetworksPage>
         invalidInput: _paneInvalid,
         confirmDiscardDialog: () => confirmDiscardChanges(context),
         pendingChanges: _panePending,
-        confirmDiscardPendingDialog: () => confirmDiscardPendingChanges(context),
+        confirmDiscardPendingDialog: () =>
+            confirmDiscardPendingChanges(context),
       );
 
   /// The window class the last layout ran with, for the controller's actions.

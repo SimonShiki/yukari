@@ -226,7 +226,8 @@ bool _planProxyNetworks(
     }
     if (matchedIndex >= 0) {
       (consumed[k] ??= {}).add(matchedIndex);
-    } else if (p.allow.isNotEmpty || candidates.any((c) => c.allow.isNotEmpty)) {
+    } else if (p.allow.isNotEmpty ||
+        candidates.any((c) => c.allow.isNotEmpty)) {
       return false;
     }
   }
@@ -376,7 +377,9 @@ void _planDns(
   if (domainChanged || zonesChanged) {
     patch['dns'] = encodeDnsConfigRaw(next);
   }
-  projected.dns = next.dns == null ? null : DnsConfig.fromJson(next.dns!.toJson());
+  projected.dns = next.dns == null
+      ? null
+      : DnsConfig.fromJson(next.dns!.toJson());
   projected.flags.dnsZone = next.flags.dnsZone;
 }
 
@@ -408,11 +411,7 @@ void _planVpnPortalClients(
     keyOf: (c) => '${c.name}|${c.virtualIp}|${c.groups.join(',')}',
     build: (action, c) => {
       'action': action,
-      'client': {
-        'name': c.name,
-        'virtual_ip': c.virtualIp,
-        'groups': c.groups,
-      },
+      'client': {'name': c.name, 'virtual_ip': c.virtualIp, 'groups': c.groups},
     },
   );
   if (ops.isNotEmpty) patch['vpn_portal_clients'] = ops;

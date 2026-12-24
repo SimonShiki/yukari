@@ -53,7 +53,10 @@ final class DiagnoseCommand extends Command<int> {
                 '(${(report.relayRatio * 100).toStringAsFixed(1)}%)',
           ),
           if (report.natType != null)
-            ('NAT probe', '${report.natType} (${report.natPublicAddress ?? 'unknown'})'),
+            (
+              'NAT probe',
+              '${report.natType} (${report.natPublicAddress ?? 'unknown'})',
+            ),
         ]),
       );
       if (report.findings.isNotEmpty) {

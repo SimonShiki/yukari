@@ -204,7 +204,7 @@ ConfigValidationResult validateNetworkModel(
     final target = conflict.isSelfConflict
         ? conflict.conflictWithSource
         : '${conflict.conflictWithNetworkName ?? conflict.conflictWithNetworkId} '
-            '(${conflict.conflictWithSource})';
+              '(${conflict.conflictWithSource})';
     issues.add(
       ValidationIssue(
         category: 'conflict',

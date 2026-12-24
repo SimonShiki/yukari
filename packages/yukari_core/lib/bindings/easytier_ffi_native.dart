@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../models/instance_event.dart';
 import 'easytier_ffi_exception.dart';
@@ -55,6 +56,7 @@ native.YukariStr _optionalUtf8Slice(Arena arena, String? value) {
 /// throwing [EasyTierFfiException] on failure, and always releasing [result.data].
 ///
 /// Exported for tests.
+@visibleForTesting
 T consumeNativeResult<T>(
   native.YukariResult result,
   String operation,
@@ -64,7 +66,9 @@ T consumeNativeResult<T>(
   final buf = result.data;
   try {
     if (buf.len > 0 && buf.ptr == nullptr) {
-      throw StateError('$operation returned a null buffer with length ${buf.len}');
+      throw StateError(
+        '$operation returned a null buffer with length ${buf.len}',
+      );
     }
     final bytes = buf.len == 0
         ? _emptyBytes
@@ -112,9 +116,7 @@ T _withStringSlices<T>(
 ) {
   if (values.isEmpty) return action(nullptr, 0);
   return using((arena) {
-    final encoded = <Uint8List>[
-      for (final value in values) utf8.encode(value),
-    ];
+    final encoded = <Uint8List>[for (final value in values) utf8.encode(value)];
     var totalLength = 0;
     for (final bytes in encoded) {
       totalLength += bytes.length;

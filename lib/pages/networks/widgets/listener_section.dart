@@ -81,7 +81,8 @@ class EditorListenerSection extends StatelessWidget {
             null => '${parsed.scheme.toUpperCase()} • ${parsed.host}',
             0 =>
               '${parsed.scheme.toUpperCase()} • ${parsed.host}:0 (${context.l10n.networkDynamicPortLabel})',
-            final port => '${parsed.scheme.toUpperCase()} • ${parsed.host}:$port',
+            final port =>
+              '${parsed.scheme.toUpperCase()} • ${parsed.host}:$port',
           };
     final address = Text(summary);
     return ListEntrySegment(

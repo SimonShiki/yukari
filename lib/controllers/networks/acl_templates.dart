@@ -44,10 +44,7 @@ AclConfig buildAclTemplate(
     AclTemplateKind.guestIsolation => AclConfig(
       group: AclGroupInfo(
         declares: [
-          AclGroupIdentity(
-            groupName: 'guest',
-            groupSecret: generateSecret(),
-          ),
+          AclGroupIdentity(groupName: 'guest', groupSecret: generateSecret()),
         ],
       ),
       chains: [

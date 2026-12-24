@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show protected, visibleForTesting;
+
 import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart' as native;
 import 'package:yukari_core/models/models.dart';
@@ -130,6 +132,8 @@ class AndroidBackend extends FfiBackend {
   }
 
   /// Collects raw instance info from FFI. Overridable for tests.
+  @protected
+  @visibleForTesting
   Future<Map<String, Map<String, Object?>>> readNetworkInfos() =>
       super.collectInfos();
 
@@ -148,23 +152,27 @@ class AndroidBackend extends FfiBackend {
   }
 
   /// Collects raw single-instance info from FFI. Overridable for tests.
+  @protected
+  @visibleForTesting
   Future<Map<String, Object?>?> readInstanceInfo(String id) =>
       super.collectInstanceInfo(id);
 
   /// Stops TUN instances and clears VPN state after Android revokes the VPN.
+  @visibleForTesting
   Future<void> handleVpnRevoked() {
     late final Future<void> op;
-    op = _runVpnOp(() async {
-      final ids = _tunMembers.keys.toList();
-      _tunMembers.clear();
-      _clearVpnState();
-      if (ids.isEmpty) return;
-      onRevoked?.call(ids);
-      await _detachAllQuietly();
-      await super.stop(ids);
-    }).whenComplete(() {
-      if (identical(_revoking, op)) _revoking = null;
-    });
+    op =
+        _runVpnOp(() async {
+          final ids = _tunMembers.keys.toList();
+          _tunMembers.clear();
+          _clearVpnState();
+          if (ids.isEmpty) return;
+          onRevoked?.call(ids);
+          await _detachAllQuietly();
+          await super.stop(ids);
+        }).whenComplete(() {
+          if (identical(_revoking, op)) _revoking = null;
+        });
     _revoking = op;
     return op;
   }
@@ -195,11 +203,15 @@ class AndroidBackend extends FfiBackend {
 
   /// Queries EasyTier's live mobile TUN configuration for [ids].
   /// Overridable for tests.
+  @protected
+  @visibleForTesting
   Future<MobileTunConfig> getMobileTunConfig(List<String> ids) =>
       Isolate.run(() => native.getMobileTunConfig(ids));
 
   /// Attaches [fd] (or detaches when [fd] <= 0) for [ids].
   /// Overridable for tests.
+  @protected
+  @visibleForTesting
   Future<MobileTunConfig> attachMobileTunFd(
     int fd, [
     List<String> ids = const [],

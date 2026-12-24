@@ -10,7 +10,9 @@ import '../use_cases/network_use_case.dart';
 import '../use_cases/status_use_case.dart';
 import 'mcp_args.dart';
 
-typedef McpGuard = Future<CallToolResult> Function(Future<CallToolResult> Function());
+typedef McpGuard = Future<CallToolResult> Function(
+  Future<CallToolResult> Function(),
+);
 
 /// Registers the 4 default read-only MCP tools.
 void registerReadOnlyMcpTools({

@@ -121,7 +121,8 @@ final class AndroidAppProxyRouting implements AppProxyRouting {
         countA++;
       } else if (pref == _prefB) {
         countB++;
-      } else if (pref < 32000 && match.group(2)!.trim() == 'from all lookup main') {
+      } else if (pref < 32000 &&
+          match.group(2)!.trim() == 'from all lookup main') {
         legacyPrefs.add(pref);
       }
     }

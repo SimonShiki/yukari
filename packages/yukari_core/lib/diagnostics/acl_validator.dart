@@ -6,7 +6,9 @@ import 'validation_rules.dart';
 List<ValidationIssue> validateAclConfig(AclConfig acl) {
   final issues = <ValidationIssue>[];
   void add(String field, String message) {
-    issues.add(ValidationIssue(category: 'field', field: field, message: message));
+    issues.add(
+      ValidationIssue(category: 'field', field: field, message: message),
+    );
   }
 
   if (acl.group case final group?) {
@@ -55,12 +57,18 @@ List<ValidationIssue> validateAclConfig(AclConfig acl) {
       }
       for (final port in rule.ports) {
         if (!isValidPortRange(port)) {
-          add('acl.chains.rules.ports', 'Invalid destination port range: $port');
+          add(
+            'acl.chains.rules.ports',
+            'Invalid destination port range: $port',
+          );
         }
       }
       for (final port in rule.sourcePorts) {
         if (!isValidPortRange(port)) {
-          add('acl.chains.rules.sourcePorts', 'Invalid source port range: $port');
+          add(
+            'acl.chains.rules.sourcePorts',
+            'Invalid source port range: $port',
+          );
         }
       }
       for (final groupName in rule.sourceGroups) {

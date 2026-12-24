@@ -3,7 +3,9 @@ import 'package:uuid/uuid.dart';
 import '../signals/bookmarks.dart' as saved;
 import '../signals/networks.dart' as networks;
 import '../utils/crypto_utils.dart';
+
 import 'package:yukari_core/diagnostics/listener_conflicts.dart';
+
 import 'share_document.dart';
 import 'share_masking.dart';
 
@@ -19,8 +21,7 @@ Future<String> addSharedNetwork(ShareDocument document) async {
   )..listeners = defaultListeners(networks.latestNetworks());
   if (network.secureMode case final mode? when mode.enabled) {
     final privateKey = mode.localPrivateKey ?? generatePrivateKey();
-    final publicKey =
-        mode.localPublicKey ?? await derivePublicKey(privateKey);
+    final publicKey = mode.localPublicKey ?? await derivePublicKey(privateKey);
     mode
       ..localPrivateKey = privateKey
       ..localPublicKey = publicKey;

@@ -1,36 +1,4 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
-
-import 'package:yukari_core/bindings/easytier_ffi_native.dart' show parseConfig;
-import 'package:yukari_core/models/models.dart';
-
-import '../../share/share_document.dart';
-import '../../share/share_routes.dart';
-import '../share_selection.dart';
-import '../../signals/instance_logs.dart';
-import '../../signals/instances.dart';
-import '../../signals/locale.dart';
-import '../../signals/networks.dart' as saved;
-import 'package:yukari_core/utils/easytier_config_parser.dart';
-
-import 'package:yukari_core/utils/easytier_config_serializer.dart';
-
-import '../../utils/file_read.dart';
-import '../../utils/file_save.dart';
-import '../../utils/optimistic_store.dart';
-import '../../utils/validator.dart';
-import 'network_instance_controller.dart';
-import 'network_page_controller.dart';
-import 'network_tun_access.dart';
-
-export 'network_creator_controller.dart';
-
-part 'network_page_delete.dart';
-part 'network_page_export.dart';
-part 'network_page_import.dart';
+part of 'network_page_controller.dart';
 
 /// The actions the networks list and its detail pane invoke.
 ///
@@ -116,8 +84,7 @@ extension NetworkPageActions on NetworkPageController {
     if (_paneIsOpen) {
       // The selection dialog can outlive the page; a disposed controller
       // writes nothing.
-      final settled =
-          selectedId.peek() == id && editingRunningId.peek() == id
+      final settled = selectedId.peek() == id && editingRunningId.peek() == id
           ? await closeRunningEditor()
           : await select(id);
       if (settled && !isDisposed) {
@@ -218,7 +185,7 @@ extension NetworkPageActions on NetworkPageController {
       await activeBackend.stop([id]);
       // The store outlives this controller, so a settled stop is reflected
       // even if the page is gone.
-      forgetInstances([id]);
+      running.forgetInstances([id]);
     } catch (error) {
       if (!isDisposed) {
         transitions.value = {...transitions.value}..remove(id);

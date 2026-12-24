@@ -22,7 +22,9 @@ final class NetworkListCommand extends Command<int> {
     }
     final items = await listNetworks(_ctx.buildEnvironment(this));
     if (_ctx.isJson(this)) {
-      _ctx.writeJson({'networks': [for (final item in items) item.toJson()]});
+      _ctx.writeJson({
+        'networks': [for (final item in items) item.toJson()],
+      });
     } else if (!_ctx.isQuiet(this)) {
       if (items.isEmpty) {
         _ctx.out.writeln('No saved networks.');

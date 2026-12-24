@@ -1,4 +1,4 @@
-part of 'network_page_actions.dart';
+part of 'network_page_controller.dart';
 
 final _importQueue = MutationQueue();
 
@@ -6,7 +6,7 @@ final _importQueue = MutationQueue();
 extension NetworkPageImport on NetworkPageController {
   /// Imports a TOML config the user picked as a new network.
   Future<void> importFromFile() async {
-    final picked = await readPickedConfig(pickConfig, showMessage);
+    final picked = await readPickedConfig(_pickConfig, showMessage);
     if (picked == null || isDisposed) return;
     final error = await _saveImportedConfig(picked);
     if (error != null && !isDisposed) showMessage(error);
@@ -53,7 +53,7 @@ extension NetworkPageImport on NetworkPageController {
       _importQueue.enqueue(() async {
         if (isDisposed) return null;
         try {
-          final network = parseImportedConfig(picked.content, validateConfig);
+          final network = parseImportedConfig(picked.content, _validateConfig);
           await saved.addNetwork(const Uuid().v4(), network);
           return null;
         } on _InvalidConfig catch (error) {

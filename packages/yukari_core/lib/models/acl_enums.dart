@@ -9,8 +9,12 @@ enum AclChainType {
   final String wireName;
   final int protoValue;
 
-  static AclChainType? tryParse(Object? value) =>
-      _tryParseEnum(AclChainType.values, value, (e) => e.wireName, (e) => e.protoValue);
+  static AclChainType? tryParse(Object? value) => _tryParseEnum(
+    AclChainType.values,
+    value,
+    (e) => e.wireName,
+    (e) => e.protoValue,
+  );
 }
 
 /// Action taken when an ACL rule or chain default matches a packet.
@@ -24,8 +28,12 @@ enum AclAction {
   final String wireName;
   final int protoValue;
 
-  static AclAction? tryParse(Object? value) =>
-      _tryParseEnum(AclAction.values, value, (e) => e.wireName, (e) => e.protoValue);
+  static AclAction? tryParse(Object? value) => _tryParseEnum(
+    AclAction.values,
+    value,
+    (e) => e.wireName,
+    (e) => e.protoValue,
+  );
 }
 
 /// Network/transport protocol matched by an ACL rule or connection track entry.
@@ -42,8 +50,12 @@ enum AclProtocol {
   final String wireName;
   final int protoValue;
 
-  static AclProtocol? tryParse(Object? value) =>
-      _tryParseEnum(AclProtocol.values, value, (e) => e.wireName, (e) => e.protoValue);
+  static AclProtocol? tryParse(Object? value) => _tryParseEnum(
+    AclProtocol.values,
+    value,
+    (e) => e.wireName,
+    (e) => e.protoValue,
+  );
 }
 
 T? _tryParseEnum<T>(

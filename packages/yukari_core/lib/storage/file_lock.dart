@@ -17,10 +17,7 @@ final Map<String, Future<void>> _inProcessChains = <String, Future<void>>{};
 ///
 /// The lock file is intentionally kept on disk after release to avoid POSIX
 /// inode-unlink races between concurrent processes.
-Future<T> withFileLock<T>(
-  File lockFile,
-  Future<T> Function() action,
-) async {
+Future<T> withFileLock<T>(File lockFile, Future<T> Function() action) async {
   final key = p.canonicalize(lockFile.path);
   final previous = _inProcessChains[key] ?? Future<void>.value();
   final gate = Completer<void>();

@@ -32,9 +32,8 @@ final class TomlTrackingMap extends MapBase<dynamic, dynamic> {
   dynamic remove(Object? key) => _source.remove(key);
 }
 
-Map<dynamic, dynamic> reqMap(Object? value, String field) => value is Map
-    ? value
-    : throw FormatException('$field must be a table');
+Map<dynamic, dynamic> reqMap(Object? value, String field) =>
+    value is Map ? value : throw FormatException('$field must be a table');
 
 Map<dynamic, dynamic>? optMap(Object? value, String field) =>
     value == null ? null : reqMap(value, field);
@@ -43,9 +42,8 @@ List<dynamic>? optList(Object? value, String field) => value == null
     ? null
     : (value is List ? value : throw FormatException('$field must be a list'));
 
-String reqString(Object? value, String field) => value is String
-    ? value
-    : throw FormatException('$field must be a string');
+String reqString(Object? value, String field) =>
+    value is String ? value : throw FormatException('$field must be a string');
 
 String? optString(Object? value, String field) => value == null
     ? null
@@ -61,11 +59,12 @@ bool? optBool(Object? value, String field) => value == null
 
 int? optInt(Object? value, String field) => value == null
     ? null
-    : (value is int ? value : throw FormatException('$field must be an integer'));
+    : (value is int
+          ? value
+          : throw FormatException('$field must be an integer'));
 
-int reqInt(Object? value, String field) => value is int
-    ? value
-    : throw FormatException('$field must be an integer');
+int reqInt(Object? value, String field) =>
+    value is int ? value : throw FormatException('$field must be an integer');
 
 List<String> stringList(List<dynamic> values, String field) => [
   for (final item in values) reqString(item, '$field[]'),

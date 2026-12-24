@@ -101,5 +101,8 @@ List<String> _normalizePackages(Iterable<String> packages) {
 }
 
 List<String> _stringList(Object? value) => value is List
-    ? [for (final item in value) if (item is String) item]
+    ? [
+        for (final item in value)
+          if (item is String) item,
+      ]
     : const [];

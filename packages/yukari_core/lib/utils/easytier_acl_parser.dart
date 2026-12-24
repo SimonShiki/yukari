@@ -6,9 +6,7 @@ AclConfig parseEasyTierAcl(Map<dynamic, dynamic> source) {
   final root = TomlTrackingMap(source);
   final rawV1 = root['acl_v1'];
   if (root.unread.isNotEmpty) {
-    throw FormatException(
-      'Unknown acl keys: ${root.unread.keys.join(', ')}',
-    );
+    throw FormatException('Unknown acl keys: ${root.unread.keys.join(', ')}');
   }
   if (rawV1 == null) return AclConfig();
 

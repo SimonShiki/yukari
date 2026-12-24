@@ -1,4 +1,4 @@
-part of 'network_page_actions.dart';
+part of 'network_page_controller.dart';
 
 /// The export half of the networks page's file round trip.
 extension NetworkPageExport on NetworkPageController {
@@ -8,7 +8,7 @@ extension NetworkPageExport on NetworkPageController {
     final network = saved.latestNetwork(id);
     if (network == null || isDisposed) return;
     try {
-      final written = await (saveExportFile ?? _saveTomlFile)(
+      final written = await (_saveExportFile ?? _saveTomlFile)(
         exportFileName(network.networkName),
         network.toEasyTierToml(),
       );

@@ -56,9 +56,7 @@ class _ListenerDialogState extends State<_ListenerDialog> {
   late String _lastFixedPort = _dynamicPort
       ? '${widget.defaultPort}'
       : '${_initial?.port ?? widget.defaultPort}';
-  late final _host = TextEditingController(
-    text: _initial?.host ?? '0.0.0.0',
-  );
+  late final _host = TextEditingController(text: _initial?.host ?? '0.0.0.0');
   late final _port = TextEditingController(
     text: _dynamicPort ? '0' : _lastFixedPort,
   );

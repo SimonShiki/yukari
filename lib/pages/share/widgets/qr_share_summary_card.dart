@@ -105,7 +105,9 @@ class QrShareSummaryCard extends StatelessWidget {
               Wrap(
                 spacing: 4,
                 runSpacing: 4,
-                children: [MetadataChip.protocol(document.peers.first.url.scheme)],
+                children: [
+                  MetadataChip.protocol(document.peers.first.url.scheme),
+                ],
               ),
           ],
         ),

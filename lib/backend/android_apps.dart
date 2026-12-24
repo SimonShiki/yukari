@@ -24,9 +24,7 @@ final class AndroidInstalledApps implements InstalledAppsSource {
   @override
   Future<List<InstalledApp>> listApps() async {
     if (!Platform.isAndroid) return const [];
-    final raw = await _channel.invokeMethod<List<Object?>>(
-      'listInstalledApps',
-    );
+    final raw = await _channel.invokeMethod<List<Object?>>('listInstalledApps');
     if (raw == null) return const [];
     return [
       for (final item in raw)

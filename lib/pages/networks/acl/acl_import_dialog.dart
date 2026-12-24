@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/acl.dart';
 
 import '../../../controllers/networks/acl_codec.dart';
-import '../../../controllers/networks/network_page_actions.dart';
+import '../../../controllers/networks/network_page_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/file_read.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';

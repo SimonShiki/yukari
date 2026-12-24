@@ -113,10 +113,7 @@ class M3EMenuPanel extends StatelessWidget {
         innerRadius: 4,
         gap: 2,
         margin: const EdgeInsets.all(4),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         color: Colors.transparent,
         disabledColor: Colors.transparent,
         // No custom hover color: the theme's translucent state layer

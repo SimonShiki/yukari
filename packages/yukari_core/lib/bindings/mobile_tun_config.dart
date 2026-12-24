@@ -2,10 +2,7 @@ import '../utils/deep_equals.dart';
 
 /// Member rejection reported by EasyTier's mobile TUN coordinator.
 final class MobileTunMemberError {
-  const MobileTunMemberError({
-    required this.instanceName,
-    required this.error,
-  });
+  const MobileTunMemberError({required this.instanceName, required this.error});
 
   factory MobileTunMemberError.fromJson(Object? json) {
     if (json is! Map<String, Object?>) {
@@ -112,7 +109,9 @@ List<String> _stringList(Object? value, String field) {
 
 List<MobileTunMemberError> _rejectedList(Object? value) {
   if (value is! List<Object?>) {
-    throw const FormatException('MobileTunConfig.rejected must be a JSON array');
+    throw const FormatException(
+      'MobileTunConfig.rejected must be a JSON array',
+    );
   }
   return List<MobileTunMemberError>.unmodifiable([
     for (final item in value) MobileTunMemberError.fromJson(item),

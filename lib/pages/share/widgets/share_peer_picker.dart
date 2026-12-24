@@ -48,7 +48,8 @@ class SharePeerPicker extends StatelessWidget {
                     FilterChip(
                       label: Text(peers[i].url.toString()),
                       selected: !excluded.contains(i),
-                      onSelected: exporting ||
+                      onSelected:
+                          exporting ||
                               (!excluded.contains(i) &&
                                   includedCount <= 1 &&
                                   !canDropAllRelays)

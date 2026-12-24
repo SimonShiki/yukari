@@ -48,8 +48,7 @@ final class ShareOptions {
     selfPeerMode: selfPeerMode ?? this.selfPeerMode,
     selfHost: selfHost ?? this.selfHost,
     includeSelfPublicKey: includeSelfPublicKey ?? this.includeSelfPublicKey,
-    resolvedSelfPublicKey:
-        resolvedSelfPublicKey ?? this.resolvedSelfPublicKey,
+    resolvedSelfPublicKey: resolvedSelfPublicKey ?? this.resolvedSelfPublicKey,
     resolvedSelfPublicKeys:
         resolvedSelfPublicKeys ?? this.resolvedSelfPublicKeys,
     excludedPeerIndices: excludedPeerIndices ?? this.excludedPeerIndices,

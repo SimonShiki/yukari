@@ -99,9 +99,15 @@ class _ChainStatsSection extends StatelessWidget {
       AclChainType.forward => Icons.alt_route_rounded,
     };
     final (defaultBg, defaultFg) = switch (chain.defaultAction) {
-      AclAction.allow => (colors.secondaryContainer, colors.onSecondaryContainer),
+      AclAction.allow => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
       AclAction.drop => (colors.errorContainer, colors.onErrorContainer),
-      AclAction.noop => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
+      AclAction.noop => (
+        colors.surfaceContainerHighest,
+        colors.onSurfaceVariant,
+      ),
     };
 
     return Column(

@@ -156,7 +156,10 @@ final class _ConfigImportCommand extends Command<int> {
   _ConfigImportCommand(this._ctx) {
     argParser
       ..addOption('name', help: 'Override networkName in the imported config.')
-      ..addOption('id', help: 'Optional explicit network ID (defaults to UUID).')
+      ..addOption(
+        'id',
+        help: 'Optional explicit network ID (defaults to UUID).',
+      )
       ..addOption(
         'format',
         allowed: const ['toml', 'json'],
@@ -171,7 +174,8 @@ final class _ConfigImportCommand extends Command<int> {
   final String name = 'import';
 
   @override
-  final String description = 'Import a TOML or full JSON config as a new network.';
+  final String description =
+      'Import a TOML or full JSON config as a new network.';
 
   @override
   String get invocation => '${super.invocation} <file | ->';
@@ -275,6 +279,7 @@ Future<({String format, String content})> _readConfigSource(
     throw ConfigInputException('Config file not found: $pathOrDash');
   }
   final inferred =
-      formatOption ?? (pathOrDash.toLowerCase().endsWith('.json') ? 'json' : 'toml');
+      formatOption ??
+      (pathOrDash.toLowerCase().endsWith('.json') ? 'json' : 'toml');
   return (format: inferred, content: await file.readAsString());
 }

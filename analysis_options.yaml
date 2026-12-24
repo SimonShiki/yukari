@@ -16,6 +16,10 @@ analyzer:
     - android/**
     - windows/**
     - linux/**
+  errors:
+    invalid_use_of_internal_member: error
+    invalid_use_of_protected_member: error
+    invalid_use_of_visible_for_testing_member: error
   language:
     strict-casts: true
     strict-inference: true

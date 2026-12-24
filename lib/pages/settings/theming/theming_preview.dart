@@ -15,8 +15,11 @@ class ThemingPreview extends StatelessWidget {
 
   /// The mock surfaces whose colors are the scheme's own, so tests can read
   /// the colors the preview actually painted.
+  @visibleForTesting
   static const surfaceKey = Key('theming-preview-surface');
+  @visibleForTesting
   static const cardKey = Key('theming-preview-card');
+  @visibleForTesting
   static const accentKey = Key('theming-preview-accent');
 
   @override

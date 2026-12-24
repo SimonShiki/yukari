@@ -184,7 +184,9 @@ extension QrShareSendOptions on QrShareSendController {
       if (_disposed) return;
       if (singleKey == null && multiKeys.isEmpty) return;
       if (singleKey != null) _resolvedPublicKey = singleKey;
-      if (multiKeys.isNotEmpty) _resolvedPublicKeys = Map.unmodifiable(multiKeys);
+      if (multiKeys.isNotEmpty) {
+        _resolvedPublicKeys = Map.unmodifiable(multiKeys);
+      }
       if (selfPeerMode.value != SelfPeerMode.off &&
           includeSelfPublicKey.value &&
           !awaitingGuestIssue.value) {
@@ -215,10 +217,7 @@ extension QrShareSendOptions on QrShareSendController {
     selfHostInvalid.value = target.extras.selfHostInvalid;
     if (target.documents.isNotEmpty &&
         documents.value.isNotEmpty &&
-        listEquals(
-          utf8.encode(encodeShareItems(target.documents)),
-          _payload,
-        )) {
+        listEquals(utf8.encode(encodeShareItems(target.documents)), _payload)) {
       preview.value = target.extras.preview;
       return true;
     }

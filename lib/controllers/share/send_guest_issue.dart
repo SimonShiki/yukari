@@ -122,9 +122,7 @@ extension QrShareSendGuestIssue on QrShareSendController {
           guestCredential: guestPayload,
         ),
       );
-      if (dryRun == null ||
-          dryRun.documents.isEmpty ||
-          dryRun.reason != null) {
+      if (dryRun == null || dryRun.documents.isEmpty || dryRun.reason != null) {
         selfHostInvalid.value =
             dryRun?.extras.selfHostInvalid ?? selfHostInvalid.peek();
         return false;

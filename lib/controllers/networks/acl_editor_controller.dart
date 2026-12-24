@@ -28,10 +28,9 @@ class AclEditorController with SignalScope {
     final initialChains = <AclChain>[];
     final initialKeys = <List<int>>[];
     for (final chain in copy?.chains ?? const <AclChain>[]) {
-      final (sorted, keys) = _sortChainWithKeys(
-        chain,
-        [for (var i = 0; i < chain.rules.length; i++) _allocRuleKey()],
-      );
+      final (sorted, keys) = _sortChainWithKeys(chain, [
+        for (var i = 0; i < chain.rules.length; i++) _allocRuleKey(),
+      ]);
       initialChains.add(sorted);
       initialKeys.add(keys);
     }
@@ -43,9 +42,7 @@ class AclEditorController with SignalScope {
           item.copy(),
       ]),
     );
-    members = own(
-      List.unmodifiable(copy?.group?.members ?? const <String>[]),
-    );
+    members = own(List.unmodifiable(copy?.group?.members ?? const <String>[]));
     // Keep derived signals current so a computed that first evaluates inside a
     // widget build does not leak its inner sources into that builder.
     addCleanup(
@@ -81,8 +78,7 @@ class AclEditorController with SignalScope {
     final seen = <String>{};
     return List.unmodifiable([
       for (final item in declares.value)
-        if (item.groupName.trim().isNotEmpty &&
-            seen.add(item.groupName.trim()))
+        if (item.groupName.trim().isNotEmpty && seen.add(item.groupName.trim()))
           item.groupName.trim(),
     ]);
   });
@@ -137,10 +133,9 @@ class AclEditorController with SignalScope {
     final nextChains = <AclChain>[];
     final nextKeys = <List<int>>[];
     for (final chain in config.chains) {
-      final (sorted, keys) = _sortChainWithKeys(
-        chain.copy(),
-        [for (var i = 0; i < chain.rules.length; i++) _allocRuleKey()],
-      );
+      final (sorted, keys) = _sortChainWithKeys(chain.copy(), [
+        for (var i = 0; i < chain.rules.length; i++) _allocRuleKey(),
+      ]);
       nextChains.add(sorted);
       nextKeys.add(keys);
     }
@@ -163,8 +158,7 @@ class AclEditorController with SignalScope {
 
 (AclChain, List<int>) _sortChainWithKeys(AclChain chain, List<int> keys) {
   final indexed = [
-    for (var i = 0; i < chain.rules.length; i++)
-      (i, chain.rules[i], keys[i]),
+    for (var i = 0; i < chain.rules.length; i++) (i, chain.rules[i], keys[i]),
   ];
   indexed.sort((a, b) {
     final cmp = b.$2.priority.compareTo(a.$2.priority);

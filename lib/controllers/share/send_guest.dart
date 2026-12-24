@@ -24,11 +24,7 @@ extension QrShareSendGuest on QrShareSendController {
   ShareDocument? _guestDraftPreview() {
     final name = _guestPreviewName;
     if (name == null) return null;
-    return ShareDocument(
-      kind: ShareKind.network,
-      name: name,
-      peers: const [],
-    );
+    return ShareDocument(kind: ShareKind.network, name: name, peers: const []);
   }
 
   void setShareMode(ShareMode mode) {
@@ -99,7 +95,8 @@ extension QrShareSendGuest on QrShareSendController {
     }
     final netId = networkId;
     if (netId != null) {
-      final creds = saved.networks.peek()[netId]?.managedCredentials ?? const [];
+      final creds =
+          saved.networks.peek()[netId]?.managedCredentials ?? const [];
       if (creds.any((c) => c.id == trimmed)) {
         return l10n.value.shareGuestCredentialIdDuplicate;
       }

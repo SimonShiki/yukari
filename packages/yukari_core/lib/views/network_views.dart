@@ -90,7 +90,8 @@ final class NetworkListItemView {
     status: (instance?.status ?? InstanceStatus.stopped).name,
     memberCount: instance?.memberCount ?? 0,
     autoStart: network.autoStart,
-    hasSecret: network.networkSecret != null && network.networkSecret!.isNotEmpty,
+    hasSecret:
+        network.networkSecret != null && network.networkSecret!.isNotEmpty,
   );
 
   final String id;

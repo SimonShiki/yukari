@@ -50,7 +50,10 @@ List<List<int>> ruleOccurrencesByChain(List<AclChain> chains) {
 
 /// Matches configured [chains] against runtime [stats] 1-to-1 without letting
 /// identical rules steal the same hit counter entry.
-AclStatsMatch matchAclRuleStats(List<AclChain> chains, List<AclRuleStat> stats) {
+AclStatsMatch matchAclRuleStats(
+  List<AclChain> chains,
+  List<AclRuleStat> stats,
+) {
   final byChain = [
     for (final chain in chains)
       List<AclRuleStat?>.filled(chain.rules.length, null),
@@ -199,7 +202,10 @@ bool _rulesEqualNormalized(AclRule a, AclRule b) =>
       _normalizeList(b.destinationIps),
     ) &&
     listEquals(_normalizeList(a.sourcePorts), _normalizeList(b.sourcePorts)) &&
-    listEquals(_normalizeList(a.sourceGroups), _normalizeList(b.sourceGroups)) &&
+    listEquals(
+      _normalizeList(a.sourceGroups),
+      _normalizeList(b.sourceGroups),
+    ) &&
     listEquals(
       _normalizeList(a.destinationGroups),
       _normalizeList(b.destinationGroups),

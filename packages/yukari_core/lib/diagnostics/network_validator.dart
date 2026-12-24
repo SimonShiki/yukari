@@ -34,7 +34,9 @@ final class ValidationIssue {
 List<ValidationIssue> validateNetworkFields(Network network) {
   final issues = <ValidationIssue>[];
   void add(String field, String message) {
-    issues.add(ValidationIssue(category: 'field', field: field, message: message));
+    issues.add(
+      ValidationIssue(category: 'field', field: field, message: message),
+    );
   }
 
   if (network.networkName.trim().isEmpty) {
@@ -100,14 +102,14 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     );
   }
   if (flags.socketMark case final mark? when mark < 0 || mark > 0xffffffff) {
-    add(
-      'flags.socketMark',
-      'Socket mark must be between 0 and 4294967295',
-    );
+    add('flags.socketMark', 'Socket mark must be between 0 and 4294967295');
   }
 
   if (!isValidDnsZoneText(network.effectiveDnsDomain)) {
-    add('dns.domain', 'Invalid Magic DNS domain: ${network.effectiveDnsDomain}');
+    add(
+      'dns.domain',
+      'Invalid Magic DNS domain: ${network.effectiveDnsDomain}',
+    );
   }
   _validateDnsZones(network.dns?.zones ?? const [], add);
 
@@ -132,7 +134,10 @@ List<ValidationIssue> validateNetworkFields(Network network) {
   }
   for (final proxy in network.proxyNetworks) {
     if (!isValidProxyNetwork(formatProxyNetwork(proxy))) {
-      add('proxyNetworks', 'Invalid proxy network: ${formatProxyNetwork(proxy)}');
+      add(
+        'proxyNetworks',
+        'Invalid proxy network: ${formatProxyNetwork(proxy)}',
+      );
     }
   }
   for (final route in network.routes) {
@@ -238,7 +243,10 @@ void _validateDnsZones(
     }
     for (final record in zone.records) {
       if (!isValidDnsRecordName(record.name)) {
-        add('dns.zones.records.name', 'Invalid DNS record name: ${record.name}');
+        add(
+          'dns.zones.records.name',
+          'Invalid DNS record name: ${record.name}',
+        );
       }
       if (!isValidDnsRecordValue(record.value, record.type)) {
         add(

@@ -77,10 +77,11 @@ NetworkBackend _create(BackendKind kind) => switch (kind) {
   BackendKind.service => ServiceBackend(
     () => IpcEndpoint.locate(serviceControl.dataDir),
   ),
-  BackendKind.ffi => Platform.isAndroid
-      ? AndroidBackend(
-          onRevoked: running.forgetInstances,
-          appProxy: () => savedAppProxyConfig.peek(),
-        )
-      : FfiBackend(),
+  BackendKind.ffi =>
+    Platform.isAndroid
+        ? AndroidBackend(
+            onRevoked: running.forgetInstances,
+            appProxy: () => savedAppProxyConfig.peek(),
+          )
+        : FfiBackend(),
 };

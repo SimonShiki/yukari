@@ -199,10 +199,8 @@ class SharePreviewCard extends StatelessWidget {
         (l10n.sharePreviewSecret, l10n.sharePreviewSecretIncluded),
       if (addressSummary != null)
         (l10n.shareConfigAddressFamily, addressSummary),
-      if (securitySummary != null)
-        (l10n.shareConfigSecurity, securitySummary),
-      if (optionsSummary != null)
-        (l10n.shareConfigOptions, optionsSummary),
+      if (securitySummary != null) (l10n.shareConfigSecurity, securitySummary),
+      if (optionsSummary != null) (l10n.shareConfigOptions, optionsSummary),
       if (configs != null && !configs.acceptDns && configs.dnsZone != null)
         (l10n.shareConfigMagicDns, configs.dnsZone!),
     ];

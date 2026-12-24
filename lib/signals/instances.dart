@@ -13,7 +13,7 @@ import 'networks.dart' as saved;
 part 'instance_equality.dart';
 
 /// Default coalescing window for backend `instanceChanges` notifications.
-const instanceChangesDebounce = Duration(milliseconds: 150);
+const _instanceChangesDebounce = Duration(milliseconds: 150);
 
 final Signal<Map<String, Instance>> _instances = signal({});
 final Signal<bool> _loaded = signal(false);
@@ -42,7 +42,7 @@ int _publishEpoch = 0;
 /// lifecycle, peer, DHCP, TUN, and error updates propagate without polling.
 void bindInstanceChanges(
   NetworkBackend backend, {
-  Duration debounce = instanceChangesDebounce,
+  Duration debounce = _instanceChangesDebounce,
 }) {
   unbindInstanceChanges();
   final boundGeneration = _generation;
@@ -68,14 +68,12 @@ void bindInstanceChanges(
       if (!dirty) {
         dirty = true;
         unawaited(
-          inFlight
-              .catchError((_) => _instances.peek())
-              .whenComplete(() {
-                if (dirty && isActive()) {
-                  dirty = false;
-                  schedule();
-                }
-              }),
+          inFlight.catchError((_) => _instances.peek()).whenComplete(() {
+            if (dirty && isActive()) {
+              dirty = false;
+              schedule();
+            }
+          }),
         );
       }
       return;
@@ -86,6 +84,7 @@ void bindInstanceChanges(
 }
 
 /// Cancels any active `instanceChanges` subscription and pending debounce.
+@visibleForTesting
 void unbindInstanceChanges() {
   _debounceTimer?.cancel();
   _debounceTimer = null;
@@ -198,6 +197,7 @@ void forgetInstances(Iterable<String> ids) {
 }
 
 /// Resets the store and unbinds any event listener (used between tests).
+@visibleForTesting
 void initInstances() {
   _generation++;
   _publishEpoch = 0;

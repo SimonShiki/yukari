@@ -110,7 +110,9 @@ class QrShareSendController with SignalScope {
   late final Signal<ManagedCredential?> issuedCredential;
   late final Signal<bool> issuingGuest = own(false);
   late final Signal<bool> enablingSecureMode = own(false);
-  late final Signal<String> guestCredentialId = own(_generateGuestCredentialId());
+  late final Signal<String> guestCredentialId = own(
+    _generateGuestCredentialId(),
+  );
   late final Signal<Duration> guestDuration = own(const Duration(hours: 24));
   late final Signal<bool> guestReusable = own(true);
   late final Signal<bool> guestAllowRelay = own(false);

@@ -10,7 +10,9 @@ extension _AndroidSystemUiNotification on AndroidSystemUi {
     if (entries.isEmpty) {
       if (_notification == null) return;
       _notification = null;
-      _channel.invokeMethod<void>('updateNotification', {'active': false}).ignore();
+      _channel.invokeMethod<void>('updateNotification', {
+        'active': false,
+      }).ignore();
       return;
     }
     _requestNotificationPermission();

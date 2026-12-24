@@ -31,10 +31,7 @@ class NetworkDropZone extends StatefulWidget {
 class _NetworkDropZoneState extends State<NetworkDropZone> {
   bool _hovering = false;
 
-  void _syncDragging(
-    NetworkPageController controller,
-    bool Function() target,
-  ) {
+  void _syncDragging(NetworkPageController controller, bool Function() target) {
     if (WidgetsBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       WidgetsBinding.instance.addPostFrameCallback(

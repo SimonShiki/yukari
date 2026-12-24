@@ -98,9 +98,7 @@ final class AclStats {
 
   factory AclStats.fromJson(Map<String, Object?> json) {
     final rawRoot = json['acl_stats'];
-    final root = rawRoot is Map
-        ? Map<String, Object?>.from(rawRoot)
-        : json;
+    final root = rawRoot is Map ? Map<String, Object?>.from(rawRoot) : json;
 
     final rawGlobal = root['global'];
     final global = <String, int>{};

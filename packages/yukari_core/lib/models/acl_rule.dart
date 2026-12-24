@@ -102,8 +102,14 @@ final class AclRule {
       _pick(json, 'source_ports', 'sourcePorts'),
       'source_ports',
     ),
-    action: _optEnum(json['action'], 'action', AclAction.tryParse, AclAction.noop),
-    rateLimit: _optInt(_pick(json, 'rate_limit', 'rateLimit'), 'rate_limit') ?? 0,
+    action: _optEnum(
+      json['action'],
+      'action',
+      AclAction.tryParse,
+      AclAction.noop,
+    ),
+    rateLimit:
+        _optInt(_pick(json, 'rate_limit', 'rateLimit'), 'rate_limit') ?? 0,
     burstLimit:
         _optInt(_pick(json, 'burst_limit', 'burstLimit'), 'burst_limit') ?? 0,
     stateful: _optBool(json['stateful'], 'stateful') ?? false,

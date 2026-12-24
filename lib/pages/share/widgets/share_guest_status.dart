@@ -32,9 +32,8 @@ class ShareGuestSecureModeGate extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.shareGuestSecureModeRequired,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ),
             ],
@@ -101,24 +100,29 @@ class ShareGuestIssuedSummary extends StatelessWidget {
           Row(
             spacing: 8,
             children: [
-              Icon(Icons.verified_user_rounded, size: 18, color: colors.primary),
+              Icon(
+                Icons.verified_user_rounded,
+                size: 18,
+                color: colors.primary,
+              ),
               Expanded(
-                child: Text(banner, style: Theme.of(context).textTheme.titleSmall),
+                child: Text(
+                  banner,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
             ],
           ),
           Text(
             expiryText,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
           if (credential.groups.isNotEmpty)
             Text(
               l10n.credentialTooltipGroups(credential.groups.join(', ')),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
           Text(
             [
@@ -129,18 +133,16 @@ class ShareGuestIssuedSummary extends StatelessWidget {
                   ? l10n.credentialTooltipRelayAllowed
                   : l10n.credentialTooltipRelayDenied,
             ].join(' · '),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
           if (credential.allowedProxyCidrs.isNotEmpty)
             Text(
               l10n.credentialTooltipProxyCidrs(
                 credential.allowedProxyCidrs.join(', '),
               ),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
         ],
       ),

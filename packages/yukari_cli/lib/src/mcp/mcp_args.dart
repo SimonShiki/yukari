@@ -23,11 +23,7 @@ String? optionalString(Object? value, String field) {
   return value;
 }
 
-bool optionalBool(
-  Object? value,
-  String field, {
-  required bool defaultValue,
-}) {
+bool optionalBool(Object? value, String field, {required bool defaultValue}) {
   if (value == null) return defaultValue;
   if (value is! bool) {
     throw ConfigInputException('$field must be a boolean.');
@@ -52,7 +48,9 @@ int optionalInt(
 }) {
   if (value == null) return defaultValue;
   if (value is! int || value < min || value > max) {
-    throw ConfigInputException('$field must be an integer between $min and $max.');
+    throw ConfigInputException(
+      '$field must be an integer between $min and $max.',
+    );
   }
   return value;
 }

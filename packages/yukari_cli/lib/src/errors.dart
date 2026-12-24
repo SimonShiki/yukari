@@ -51,7 +51,9 @@ final class ConfigValidationFailureException implements Exception {
   @override
   String toString() => result.issues.isEmpty
       ? 'Configuration validation failed.'
-      : result.issues.map((i) => '[${i.category}] ${i.field}: ${i.message}').join('; ');
+      : result.issues
+            .map((i) => '[${i.category}] ${i.field}: ${i.message}')
+            .join('; ');
 }
 
 /// Returns an error message stripped of any [FormatException.source] text,

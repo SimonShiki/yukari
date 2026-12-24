@@ -3,7 +3,6 @@ import 'dart:ui' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/constants/builtin_bookmarks.dart';
-import 'package:yukari/controllers/bookmarks/bookmarks_actions.dart';
 import 'package:yukari/controllers/bookmarks/bookmarks_controller.dart';
 import 'package:yukari_core/models/bookmark.dart';
 import 'package:yukari_core/models/node.dart';
@@ -598,7 +597,6 @@ void main() {
       expect(copied, ['tcp://peer.example.com:11010']);
       expect(messages.single, 'Copied tcp://peer.example.com:11010');
     });
-
   });
 
   test('the real shared nodes are inventoried and never exported', () async {

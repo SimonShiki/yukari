@@ -58,10 +58,7 @@ class _AclGroupDialogState extends State<_AclGroupDialog> {
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     Navigator.of(context).pop(
-      AclGroupIdentity(
-        groupName: _name.text.trim(),
-        groupSecret: _secret.text,
-      ),
+      AclGroupIdentity(groupName: _name.text.trim(), groupSecret: _secret.text),
     );
   }
 
@@ -69,9 +66,7 @@ class _AclGroupDialogState extends State<_AclGroupDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(
-        widget.group == null ? l10n.aclAddGroup : l10n.aclEditGroup,
-      ),
+      title: Text(widget.group == null ? l10n.aclAddGroup : l10n.aclEditGroup),
       content: SizedBox(
         width: dialogContentWidth(context),
         child: SingleChildScrollView(

@@ -1,17 +1,27 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
+import 'package:uuid/uuid.dart';
+import 'package:yukari_core/models/bookmark.dart';
+import 'package:yukari_core/models/node.dart';
 
 import '../../constants/builtin_bookmarks.dart';
-
-import 'package:yukari_core/models/bookmark.dart';
-
+import '../../share/share_document.dart';
 import '../../signals/bookmarks.dart' as saved;
 import '../../signals/locale.dart';
+import '../../signals/networks.dart' as networks;
+import '../../utils/bookmark_codec.dart';
 import '../../utils/bookmark_search.dart';
+import '../../utils/file_read.dart';
+import '../../utils/file_save.dart';
 import '../multi_selection.dart';
-
+import '../share_selection.dart';
 import '../signal_scope.dart';
 
+part 'bookmarks_actions.dart';
 part 'bookmarks_filters.dart';
 
 /// The category a bookmark is filtered, listed and displayed under, trimmed.
@@ -36,8 +46,8 @@ class BookmarksController with SignalScope {
   BookmarksController({
     required this.showMessage,
     List<Bookmark>? builtins,
-    this.pickImportFile,
-    this.saveExportFile,
+    this._pickImportFile,
+    this._saveExportFile,
   }) : _builtins = builtins ?? builtinBookmarks {
     query = own('');
     category = own<String?>(null);
@@ -50,8 +60,8 @@ class BookmarksController with SignalScope {
   final List<Bookmark> _builtins;
 
   /// The platform file picker and saver, overridden by the tests.
-  final Future<String?> Function()? pickImportFile;
-  final Future<bool> Function(String name, String content)? saveExportFile;
+  final Future<String?> Function()? _pickImportFile;
+  final Future<bool> Function(String name, String content)? _saveExportFile;
 
   /// The search field's text, so [clearFilters] clears the field and the query
   /// in one step whichever entry point asked for it.

@@ -95,9 +95,7 @@ final class InstanceEventBatch {
     }
     final rawEvents = json['events'];
     if (rawEvents is! List<Object?>) {
-      throw const FormatException(
-        'InstanceEventBatch "events" must be a list',
-      );
+      throw const FormatException('InstanceEventBatch "events" must be a list');
     }
     final events = <InstanceEvent>[
       for (final item in rawEvents)

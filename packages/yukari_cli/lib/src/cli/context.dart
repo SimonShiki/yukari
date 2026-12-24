@@ -18,7 +18,10 @@ final class CliContext {
   final StringSink err;
   final StreamChannel<String>? mcpChannel;
 
-  YukariEnvironment buildEnvironment(Command<int> command, {String? overrideDir}) {
+  YukariEnvironment buildEnvironment(
+    Command<int> command, {
+    String? overrideDir,
+  }) {
     final globalDataDir = command.globalResults?.option('data-dir');
     return environmentBuilder(overrideDir ?? globalDataDir);
   }

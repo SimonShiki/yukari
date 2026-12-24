@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:yukari_core/diagnostics/stun_probe.dart';
+
 import 'share_document.dart';
 
 /// Where a suggested host address for direct connection came from.
@@ -74,7 +75,5 @@ bool _isPrivateIpv4(InternetAddress addr) {
   if (bytes.length != 4) return false;
   final a = bytes[0];
   final b = bytes[1];
-  return a == 10 ||
-      (a == 172 && b >= 16 && b <= 31) ||
-      (a == 192 && b == 168);
+  return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
 }

@@ -26,6 +26,7 @@ class ModeSelector extends StatelessWidget {
   const ModeSelector({super.key, required this.controller});
 
   /// The group itself, so layout tests can measure it.
+  @visibleForTesting
   static const groupKey = Key('theming-mode-group');
 
   final ThemingController controller;

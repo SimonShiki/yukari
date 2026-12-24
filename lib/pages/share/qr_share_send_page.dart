@@ -197,9 +197,8 @@ class _QrShareSendPageState extends State<QrShareSendPage>
 
   Widget _content(QrShareSendController controller) => ShareSendLayout(
     summary: SignalBuilder(
-      builder: (context) => QrShareSummaryCard(
-        documents: controller.summaryDocuments.value,
-      ),
+      builder: (context) =>
+          QrShareSummaryCard(documents: controller.summaryDocuments.value),
     ),
     options: ShareExtraOptions(controller: controller),
     streamCard: QrStreamCard(controller: controller),

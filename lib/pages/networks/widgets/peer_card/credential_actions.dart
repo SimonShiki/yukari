@@ -14,9 +14,8 @@ void openGuestCredentialQr(
   String networkId,
   String credentialId,
 ) {
-  GoRouter.maybeOf(
-    context,
-  )?.push(shareGuestSendPath(networkId, credentialId: credentialId));
+  GoRouter.maybeOf(context)
+      ?.push(shareGuestSendPath(networkId, credentialId: credentialId));
 }
 
 /// Opens the renew dialog and applies the selected duration.

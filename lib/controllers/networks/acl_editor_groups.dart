@@ -94,8 +94,7 @@ extension AclEditorGroups on AclEditorController {
       final seen = <String>{};
       members.value = List.unmodifiable([
         for (final m in currentMembers)
-          if (seen.add(m == oldName ? newName : m))
-            m == oldName ? newName : m,
+          if (seen.add(m == oldName ? newName : m)) m == oldName ? newName : m,
       ]);
     }
 

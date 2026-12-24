@@ -266,12 +266,7 @@ final _listenerEmptyPortPattern = RegExp(
   r'^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^\]]+\]|[^:/?#]+):(?=[/?#]|$)',
 );
 
-typedef ParsedListenerUri = ({
-  String scheme,
-  String host,
-  int? port,
-  Uri uri,
-});
+typedef ParsedListenerUri = ({String scheme, String host, int? port, Uri uri});
 
 bool _hasValidListenerStructure(Uri uri) {
   if (!uri.hasScheme ||
@@ -331,7 +326,9 @@ bool isValidListenerString(String value, {bool allowDynamicPort = true}) {
 bool isValidListenerUri(Uri uri, {bool allowDynamicPort = true}) {
   if (!_hasValidListenerStructure(uri)) return false;
   if (uri.hasPort) {
-    return allowDynamicPort ? isValidListenerPort(uri.port) : isValidPort(uri.port);
+    return allowDynamicPort
+        ? isValidListenerPort(uri.port)
+        : isValidPort(uri.port);
   }
   final scheme = uri.scheme.toLowerCase();
   return scheme == 'ws' || scheme == 'wss';

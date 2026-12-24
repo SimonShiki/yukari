@@ -1,26 +1,43 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:path/path.dart' as p;
 import 'package:signals/signals.dart';
-
+import 'package:uuid/uuid.dart';
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/bindings/easytier_ffi_native.dart' show parseConfig;
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari_core/utils/easytier_config_parser.dart';
+import 'package:yukari_core/utils/easytier_config_serializer.dart';
 
 import '../../l10n/l10n.dart';
+import '../../models/network_card_data.dart';
+import '../../share/share_document.dart';
+import '../../share/share_routes.dart';
 import '../../signals/backend.dart' as backends;
+import '../../signals/instance_logs.dart';
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart' as saved;
-import '../../models/network_card_data.dart';
+import '../../utils/file_read.dart';
+import '../../utils/file_save.dart';
+import '../../utils/optimistic_store.dart';
+import '../../utils/validator.dart';
 import '../multi_selection.dart';
-import 'network_instance_controller.dart';
-import 'network_page_actions.dart';
-
-export 'network_page_actions.dart';
-
+import '../share_selection.dart';
 import '../signal_scope.dart';
+import 'network_instance_controller.dart';
+import 'network_tun_access.dart';
 
+export 'network_creator_controller.dart';
+
+part 'network_page_actions.dart';
+part 'network_page_delete.dart';
+part 'network_page_export.dart';
+part 'network_page_import.dart';
 part 'network_page_refresh.dart';
 
 /// Where a network is in the middle of a start or stop request.
@@ -58,21 +75,22 @@ class NetworkPageController with SignalScope {
     required this.showMessage,
     required this.confirmDelete,
     required this.showTunPermissionWarning,
-    this.backend,
+    this._backend,
     this.pushRoute,
     bool Function()? isWide,
     bool Function()? invalidInput,
     Future<bool> Function()? confirmDiscardDialog,
     bool Function()? pendingChanges,
     Future<bool> Function()? confirmDiscardPendingDialog,
-    this.pickConfig,
-    this.saveExportFile,
-    this.validateConfig,
+    this._pickConfig,
+    this._saveExportFile,
+    this._validateConfig,
   }) : isWide = isWide ?? _never,
        invalidInput = invalidInput ?? _never,
        confirmDiscardDialog = confirmDiscardDialog ?? _alwaysAllow,
        pendingChanges = pendingChanges ?? _never,
-       confirmDiscardPendingDialog = confirmDiscardPendingDialog ?? _alwaysAllow {
+       confirmDiscardPendingDialog =
+           confirmDiscardPendingDialog ?? _alwaysAllow {
     addCleanup(
       effect(() {
         final current = running.instances.value;
@@ -110,7 +128,7 @@ class NetworkPageController with SignalScope {
   final bool Function() isWide;
 
   /// A backend to use instead of the app's active one, for tests.
-  final NetworkBackend? backend;
+  final NetworkBackend? _backend;
 
   /// Whether the editor the list would leave holds invalid input. The page
   /// looks the editor's live form up.
@@ -129,14 +147,14 @@ class NetworkPageController with SignalScope {
   final Future<bool> Function() confirmDiscardPendingDialog;
 
   /// Picks a config file to import, for tests. Null uses the file picker.
-  final Future<PickedConfig?> Function()? pickConfig;
+  final Future<PickedConfig?> Function()? _pickConfig;
 
   /// Writes an exported config, for tests. Null uses the save dialog; it
   /// returns false when the user cancelled the dialog.
-  final Future<bool> Function(String name, String content)? saveExportFile;
+  final Future<bool> Function(String name, String content)? _saveExportFile;
 
   /// Validates a config before it is parsed, for tests. Null uses EasyTier.
-  final void Function(String config)? validateConfig;
+  final void Function(String config)? _validateConfig;
 
   /// Running instances, keyed by network id, from the shared store.
   ReadonlySignal<Map<String, Instance>> get instances => running.instances;
@@ -214,7 +232,7 @@ class NetworkPageController with SignalScope {
   EffectCleanup? _statusEffect;
 
   /// The backend to act on: the injected one, else the app's active one.
-  NetworkBackend get activeBackend => backend ?? backends.backend.value;
+  NetworkBackend get activeBackend => _backend ?? backends.backend.value;
 
   /// Whether this platform and build can run the background service.
   bool get serviceSupported => backends.serviceControl.supported;

@@ -162,7 +162,8 @@ class NetworkInstanceController with SignalScope {
   late final Signal<bool> _updatingCredentials = own(false);
 
   /// Declared ACL group names on this network, for credential edit suggestions.
-  List<String> get declaredAclGroups => declaredAclGroupsOf(network.peek()?.acl);
+  List<String> get declaredAclGroups =>
+      declaredAclGroupsOf(network.peek()?.acl);
 
   /// Whether a credential mutation is currently persisting or hot-patching.
   ReadonlySignal<bool> get updatingCredentials => _updatingCredentials;

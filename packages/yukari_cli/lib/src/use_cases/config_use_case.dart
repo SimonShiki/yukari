@@ -39,7 +39,8 @@ Future<ConfigValidationResult> validateConfigContent(
         ValidationIssue(
           category: 'syntax',
           field: normalizedFormat,
-          message: 'Failed to parse $normalizedFormat: ${safeErrorMessage(error)}',
+          message:
+              'Failed to parse $normalizedFormat: ${safeErrorMessage(error)}',
         ),
       ],
       conflicts: const [],

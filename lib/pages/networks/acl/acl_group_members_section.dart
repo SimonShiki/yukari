@@ -59,9 +59,8 @@ class _AclGroupMembersSectionState extends State<AclGroupMembersSection> {
                   if (declaredNames.isEmpty && customMembers.isEmpty)
                     Text(
                       l10n.aclGroupsMembersEmpty,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.onSurfaceVariant),
                     )
                   else
                     Wrap(

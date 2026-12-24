@@ -13,11 +13,8 @@ extension NetworkInstanceLogs on NetworkInstanceController {
 
   /// Whether [entry] is expanded, scoped so toggling one row rebuilds only
   /// that row.
-  ReadonlySignal<bool> entryExpanded(LogEntry entry) =>
-      _expandedEntries.putIfAbsent(
-        entry.raw,
-        () => own(expanded.peek().contains(entry.raw)),
-      );
+  ReadonlySignal<bool> entryExpanded(LogEntry entry) => _expandedEntries
+      .putIfAbsent(entry.raw, () => own(expanded.peek().contains(entry.raw)));
 
   /// Expands or collapses [entry].
   void toggleExpanded(LogEntry entry) {

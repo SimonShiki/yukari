@@ -96,7 +96,8 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                     if (!controller.selfPublicKeyAvailable.value) {
                       return const SizedBox.shrink();
                     }
-                    final isGuest = controller.shareMode.value == ShareMode.guest;
+                    final isGuest =
+                        controller.shareMode.value == ShareMode.guest;
                     return SwitchSegment(
                       icon: Icons.key_outlined,
                       title: l10n.shareSendIncludePublicKey,

@@ -106,7 +106,8 @@ ShareTarget _resolveNetworks(List<String> ids, ShareOptions options) {
   // listeners needs a valid reachable host before a QR can be encoded.
   final missingOrInvalidHost =
       (selfPeerNeedsHost &&
-          (selfPeerRequired || options.selfPeerMode == SelfPeerMode.directOnly) &&
+          (selfPeerRequired ||
+              options.selfPeerMode == SelfPeerMode.directOnly) &&
           trimmedHost.isEmpty) ||
       (selfHostInvalid &&
           (selfPeerRequired ||

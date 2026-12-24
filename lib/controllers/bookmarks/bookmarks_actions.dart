@@ -1,21 +1,4 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
-import 'package:uuid/uuid.dart';
-
-import 'package:yukari_core/models/bookmark.dart';
-import 'package:yukari_core/models/node.dart';
-
-import '../../signals/bookmarks.dart' as saved;
-import '../../signals/locale.dart';
-import '../../share/share_document.dart';
-import '../share_selection.dart';
-import '../../signals/networks.dart' as networks;
-import '../../utils/bookmark_codec.dart';
-import '../../utils/file_read.dart';
-import '../../utils/file_save.dart';
-import 'bookmarks_controller.dart';
+part of 'bookmarks_controller.dart';
 
 /// The file an export writes.
 const String bookmarkExportFileName = 'yukari-bookmarks.json';
@@ -152,7 +135,7 @@ extension BookmarksActions on BookmarksController {
   Future<void> importFromFile() async {
     final String? content;
     try {
-      content = await (pickImportFile ?? _pickJsonFile)();
+      content = await (_pickImportFile ?? _pickJsonFile)();
     } catch (_) {
       showMessage(l10n.value.bookmarksFileUnavailable);
       return;
@@ -195,7 +178,7 @@ extension BookmarksActions on BookmarksController {
         exportedAt: DateTime.now().toUtc(),
         extensions: saved.bookmarkExtensions.value,
       );
-      final written = await (saveExportFile ?? _saveJsonFile)(
+      final written = await (_saveExportFile ?? _saveJsonFile)(
         bookmarkExportFileName,
         encodeBookmarks(document),
       );
