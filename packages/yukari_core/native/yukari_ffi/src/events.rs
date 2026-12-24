@@ -178,22 +178,24 @@ impl EventHub {
         }
         self.notify_change();
 
-        let instances = self.instances.clone();
         let pending = self.notify_pending.clone();
         let signal = self.notify_signal.clone();
-        let task_buffer = buffer.clone();
         runtime.spawn(async move {
             let mut watching_startup = true;
+            let mut stopped = false;
             loop {
                 tokio::select! {
-                    _ = &mut stop_rx => break,
+                    _ = &mut stop_rx => {
+                        stopped = true;
+                        break;
+                    }
                     event = recv_event(&mut receiver) => match event {
                         Ok(event) => {
-                            lock_unpoisoned(&task_buffer).push(event);
+                            lock_unpoisoned(&buffer).push(event);
                             trigger_notify(&pending, &signal);
                         }
                         Err(RecvError::Lagged(skipped)) => {
-                            lock_unpoisoned(&task_buffer).record_lag(skipped);
+                            lock_unpoisoned(&buffer).record_lag(skipped);
                             trigger_notify(&pending, &signal);
                         }
                         Err(RecvError::Closed) => break,
@@ -208,17 +210,14 @@ impl EventHub {
                         ) {
                             watching_startup = false;
                             trigger_notify(&pending, &signal);
+                            if receiver.is_none() {
+                                break;
+                            }
                         }
                     }
                 }
             }
-            let mut guard = lock_unpoisoned(&instances);
-            if guard
-                .get(&instance_id)
-                .is_some_and(|entry| Arc::ptr_eq(&entry.buffer, &buffer))
-            {
-                guard.remove(&instance_id);
-                drop(guard);
+            if !stopped {
                 trigger_notify(&pending, &signal);
             }
         });

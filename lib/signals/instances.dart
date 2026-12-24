@@ -36,6 +36,7 @@ final Map<(String, NetworkBackend), Future<Instance?>> _inFlightById = {};
 StreamSubscription<void>? _changesSub;
 Timer? _debounceTimer;
 int _generation = 0;
+int _publishEpoch = 0;
 
 /// Subscribes to [backend.instanceChanges] and triggers debounced refreshes so
 /// lifecycle, peer, DHCP, TUN, and error updates propagate without polling.
@@ -45,14 +46,43 @@ void bindInstanceChanges(
 }) {
   unbindInstanceChanges();
   final boundGeneration = _generation;
-  _changesSub = backend.instanceChanges.listen((_) {
-    if (_debounceTimer != null || boundGeneration != _generation) return;
+  var dirty = false;
+  late final StreamSubscription<void> sub;
+
+  bool isActive() =>
+      boundGeneration == _generation && identical(_changesSub, sub);
+
+  void schedule() {
+    if (_debounceTimer != null || !isActive()) return;
     _debounceTimer = Timer(debounce, () {
       _debounceTimer = null;
-      if (boundGeneration != _generation) return;
+      if (!isActive()) return;
       unawaited(refreshInstances(backend).catchError((_) => _instances.peek()));
     });
+  }
+
+  sub = backend.instanceChanges.listen((_) {
+    if (!isActive()) return;
+    if (_inFlight case final inFlight?
+        when identical(_refreshingBackend, backend)) {
+      if (!dirty) {
+        dirty = true;
+        unawaited(
+          inFlight
+              .catchError((_) => _instances.peek())
+              .whenComplete(() {
+                if (dirty && isActive()) {
+                  dirty = false;
+                  schedule();
+                }
+              }),
+        );
+      }
+      return;
+    }
+    schedule();
   });
+  _changesSub = sub;
 }
 
 /// Cancels any active `instanceChanges` subscription and pending debounce.
@@ -124,16 +154,17 @@ Future<Instance?> _collectOne(
   NetworkBackend backend,
   int generation,
 ) async {
+  final epoch = _publishEpoch;
   final networks = saved.networks.peek();
   final info = await backend.collectInstanceInfo(id);
-  if (generation != _generation) return null;
+  if (generation != _generation || epoch != _publishEpoch) return null;
   final network = networks[id];
   final hydrated = info != null && network != null
       ? Instance.fromJsonAndNetwork(info, network)
       : null;
   if (hydrated != null) {
     await _drainLogsSafely(id, backend);
-    if (generation != _generation) return null;
+    if (generation != _generation || epoch != _publishEpoch) return null;
   }
   batch(() {
     _publishSingleInstance(id, hydrated, networks);
@@ -154,6 +185,8 @@ Future<void> _drainLogsSafely(String id, NetworkBackend backend) async {
 /// Forgets [ids], such as after they are deleted or stopped.
 void forgetInstances(Iterable<String> ids) {
   final forgotten = ids.toSet();
+  if (forgotten.isEmpty) return;
+  _publishEpoch++;
   for (final id in forgotten) {
     _collectedNetworks.remove(id);
   }
@@ -167,6 +200,7 @@ void forgetInstances(Iterable<String> ids) {
 /// Resets the store and unbinds any event listener (used between tests).
 void initInstances() {
   _generation++;
+  _publishEpoch = 0;
   unbindInstanceChanges();
   _inFlight = null;
   _refreshingBackend = null;
@@ -183,6 +217,7 @@ void _publishInstances(
   Map<String, Instance> collected,
   Map<String, Network> networks,
 ) {
+  _publishEpoch++;
   final current = _instances.peek();
   final next = <String, Instance>{};
   var allReused = current.length == collected.length;

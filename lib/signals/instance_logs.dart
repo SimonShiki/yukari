@@ -57,7 +57,7 @@ Future<void> _drainLoop(
     final batch = await backend.drainInstanceEvents(
       id,
       afterSeq: afterSeq,
-      limit: limit,
+      limit: pageSize,
     );
     if ((_generations[id] ?? 0) != generation || batch == null) return;
     if (afterSeq > 0 && batch.latestSeq < afterSeq) {
