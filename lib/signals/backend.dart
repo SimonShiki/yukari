@@ -51,14 +51,18 @@ Future<void> initBackend(String dataDir) async {
       ? ModuleServiceControl(dataDir: dataDir)
       : SystemServiceControl(dataDir: dataDir);
   final preferred = settings.workingMode.backend.value;
-  _backend.value = _create(_available(preferred));
+  final next = _create(_available(preferred));
+  _backend.value = next;
+  running.bindInstanceChanges(next);
 }
 
 /// Switches to the [kind] backend. Instances of an in-process backend stop.
 Future<void> switchBackend(BackendKind kind) async {
   if (_backend.peek().kind == kind) return;
   final previous = _backend.peek();
-  _backend.value = _create(kind);
+  final next = _create(kind);
+  _backend.value = next;
+  running.bindInstanceChanges(next);
   settings.workingMode.setBackend(kind);
   await previous.dispose();
 }

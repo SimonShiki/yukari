@@ -60,8 +60,8 @@ String trayIconFor(Brightness brightness) => _icons[brightness]!;
 ///
 /// The signals it reads are the same stores every page uses, so the menu shows
 /// what the app shows, and it acts through those stores and the active backend
-/// ([TrayNetworkActions]). While an instance runs, it refreshes the running
-/// instances at [refreshInterval] to update the peer counts.
+/// ([TrayNetworkActions]). Updates flow from the event-driven
+/// `running.instances` store with no periodic timer.
 ///
 /// The tray is optional, and a desktop may show no icon even where the OS has
 /// trays. Without one, [start] keeps the close button exiting the app, so the
@@ -70,16 +70,12 @@ class TrayController with WidgetsBindingObserver {
   TrayController({
     required this.platform,
     ReadonlySignal<NetworkBackend>? backend,
-    this.refreshInterval = const Duration(seconds: 2),
     this.binding,
   }) : _backend = backend ?? active.backend,
        _networks = TrayNetworkActions(backend ?? active.backend);
 
   /// The native tray, window and notification calls.
   final TrayPlatform platform;
-
-  /// How often the menu refreshes peer counts while an instance runs.
-  final Duration refreshInterval;
 
   /// Reports platform brightness when set; null in tests that drive
   /// [setBrightness] themselves.
@@ -92,7 +88,6 @@ class TrayController with WidgetsBindingObserver {
 
   final List<EffectCleanup> _effects = [];
 
-  Timer? _refreshTimer;
   TrayMenu? _pendingMenu;
   bool _menuScheduled = false;
   Brightness _brightness = Brightness.light;
@@ -127,7 +122,6 @@ class TrayController with WidgetsBindingObserver {
       effect(() {
         final menu = _buildMenu();
         if (_disposed) return;
-        _syncRefreshTimer(running.instances.peek().isNotEmpty);
         _scheduleMenuUpdate(menu);
       }),
     );
@@ -149,26 +143,10 @@ class TrayController with WidgetsBindingObserver {
     binding?.platformDispatcher.platformBrightness ?? _brightness,
   );
 
-  /// The periodic peer count refresh exists exactly while an instance runs.
-  void _syncRefreshTimer(bool hasRunning) {
-    if (hasRunning && _refreshTimer == null) {
-      _refreshTimer = Timer.periodic(
-        refreshInterval,
-        (_) => unawaited(_networks.refresh()),
-      );
-    } else if (!hasRunning) {
-      _refreshTimer?.cancel();
-      _refreshTimer = null;
-    }
-  }
-
-  /// Stops the effects and the refresh timer; the tray icon stays for
-  /// [TrayPlatform.quit].
+  /// Stops the effects; the tray icon stays for [TrayPlatform.quit].
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _refreshTimer?.cancel();
-    _refreshTimer = null;
     for (final cleanup in _effects) {
       cleanup();
     }

@@ -24,6 +24,12 @@
 typedef int32_t YukariStatus;
 
 /**
+ * Optional notification callback invoked when any instance starts, stops,
+ * or emits a runtime event. Pass null to unregister.
+ */
+typedef void (*YukariEventNotifyCb)(void);
+
+/**
  * Borrowed UTF-8/byte slice passed from the caller for the duration of a call.
  */
 typedef struct YukariStr {
@@ -60,6 +66,14 @@ struct YukariResult yukari_stop_instances(const struct YukariStr *names, size_t 
 struct YukariResult yukari_stop_all_instances(void);
 
 struct YukariResult yukari_collect_infos(void);
+
+struct YukariResult yukari_collect_instance_info(struct YukariStr name);
+
+struct YukariResult yukari_drain_instance_events(struct YukariStr name,
+                                                 uint64_t after_seq,
+                                                 size_t limit);
+
+void yukari_set_event_callback(YukariEventNotifyCb cb);
 
 struct YukariResult yukari_recover_system_dns(void);
 

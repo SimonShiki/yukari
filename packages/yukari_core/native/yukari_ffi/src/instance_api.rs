@@ -4,7 +4,7 @@ use easytier::common::config::{ConfigFileControl, TomlConfigLoader};
 
 use crate::{
     error::FfiError,
-    state::{ffi_context, is_ambiguous_instance_error},
+    state::{ffi_context, is_ambiguous_instance_error, resolve_instance_id_by_name},
     types::{YukariStr, parse_str_array},
 };
 
@@ -21,7 +21,7 @@ pub(crate) unsafe fn start_instance(cfg: YukariStr) -> Result<Vec<u8>, FfiError>
         .map_err(|e| FfiError::config(format!("failed to parse config: {e}")))?;
 
     let context = ffi_context()?;
-    context
+    let instance_id = context
         .runtime
         .block_on(
             context
@@ -29,6 +29,14 @@ pub(crate) unsafe fn start_instance(cfg: YukariStr) -> Result<Vec<u8>, FfiError>
                 .run_owned_network_instance(parsed, ConfigFileControl::STATIC_CONFIG),
         )
         .map_err(|e| FfiError::runtime(format!("failed to start instance: {e}")))?;
+
+    if let Some(instance) = context.manager.instance(instance_id) {
+        context
+            .events
+            .attach_instance(&instance, context.runtime.handle());
+    } else {
+        context.events.notify_change();
+    }
 
     Ok(Vec::new())
 }
@@ -43,7 +51,7 @@ pub(crate) unsafe fn stop_instances(
     }
 
     let context = ffi_context()?;
-    context
+    let mutation = context
         .runtime
         .block_on(
             context
@@ -59,13 +67,16 @@ pub(crate) unsafe fn stop_instances(
                 FfiError::runtime(message)
             }
         })?;
+    context
+        .events
+        .detach_instances(&mutation.removed_instance_ids);
 
     Ok(Vec::new())
 }
 
 pub(crate) fn stop_all_instances() -> Result<Vec<u8>, FfiError> {
     let context = ffi_context()?;
-    context
+    let mutation = context
         .runtime
         .block_on(
             context
@@ -73,6 +84,9 @@ pub(crate) fn stop_all_instances() -> Result<Vec<u8>, FfiError> {
                 .retain_owned_network_instances_by_name(Vec::new()),
         )
         .map_err(|error| FfiError::runtime(format!("failed to stop all instances: {error}")))?;
+    context
+        .events
+        .detach_instances(&mutation.removed_instance_ids);
     Ok(Vec::new())
 }
 
@@ -92,6 +106,20 @@ pub(crate) fn collect_infos() -> Result<Vec<u8>, FfiError> {
 
     serde_json::to_vec(&by_name)
         .map_err(|e| FfiError::runtime(format!("failed to serialize instance infos: {e}")))
+}
+
+pub(crate) unsafe fn collect_instance_info(name: YukariStr) -> Result<Vec<u8>, FfiError> {
+    let name_str = unsafe { name.as_str("name")? };
+    let instance_id = resolve_instance_id_by_name(name_str)?
+        .ok_or_else(|| FfiError::not_found(format!("instance {name_str} not found")))?;
+    let context = ffi_context()?;
+    let info = context
+        .runtime
+        .block_on(context.manager.network_info(instance_id))
+        .ok_or_else(|| FfiError::not_found(format!("instance {name_str} not found")))?;
+
+    serde_json::to_vec(&info)
+        .map_err(|e| FfiError::runtime(format!("failed to serialize instance info: {e}")))
 }
 
 pub(crate) fn recover_system_dns() -> Result<Vec<u8>, FfiError> {

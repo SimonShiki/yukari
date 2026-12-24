@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/models.dart';
@@ -21,6 +24,9 @@ class FakeBackend extends NetworkBackend {
       >[];
   final stopped = <String>[];
   final aclStats = <String, AclStats>{};
+  final _changes = StreamController<void>.broadcast();
+  final _events = <String, List<InstanceEvent>>{};
+  final _latestSeq = <String, int>{};
   Object? startError;
   Object? patchError;
   Object? recoverError;
@@ -34,11 +40,81 @@ class FakeBackend extends NetworkBackend {
   final ReadonlySignal<BackendStatus> status = signal(BackendStatus.ready);
 
   @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async =>
+  Stream<void> get instanceChanges => _changes.stream;
+
+  /// Emits a change notification on [instanceChanges].
+  void notifyChange() {
+    if (!_changes.isClosed && _changes.hasListener) {
+      _changes.add(null);
+    }
+  }
+
+  /// Appends a monotonic [InstanceEvent] to [id]'s buffer.
+  InstanceEvent pushEvent(
+    String id,
+    Object? event, {
+    int? timestampMs,
+    bool notify = false,
+  }) {
+    final nextSeq = (_latestSeq[id] ?? 0) + 1;
+    _latestSeq[id] = nextSeq;
+    final entry = InstanceEvent(
+      seq: nextSeq,
+      timestampMs: timestampMs ?? DateTime.utc(2024, 1, 1).millisecondsSinceEpoch,
+      event: event,
+    );
+    _events.putIfAbsent(id, () => []).add(entry);
+    if (notify) notifyChange();
+    return entry;
+  }
+
+  /// Replaces or drops [id]'s simulated ring buffer (e.g., to simulate restart).
+  void resetEvents(String id, {int latestSeq = 0}) {
+    _events.remove(id);
+    if (latestSeq == 0) {
+      _latestSeq.remove(id);
+    } else {
+      _latestSeq[id] = latestSeq;
+    }
+  }
+
+  Map<String, Map<String, Object?>> _snapshot() =>
       collected?.call() ??
       {
         for (final id in started.keys) id: {'running': true},
       };
+
+  @override
+  Future<Map<String, Map<String, Object?>>> collectInfos() async => _snapshot();
+
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async =>
+      _snapshot()[id];
+
+  @override
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) async {
+    final buffer = _events[id];
+    final latestSeq = _latestSeq[id];
+    if (buffer == null && latestSeq == null) return null;
+    final entries = buffer ?? const <InstanceEvent>[];
+    final seq = latestSeq ?? 0;
+    final dropped = entries.isNotEmpty && entries.first.seq > afterSeq + 1;
+    final filtered = limit <= 0
+        ? const <InstanceEvent>[]
+        : entries
+              .where((entry) => entry.seq > afterSeq)
+              .take(math.max(0, limit))
+              .toList(growable: false);
+    return InstanceEventBatch(
+      latestSeq: seq,
+      dropped: dropped,
+      events: filtered,
+    );
+  }
 
   @override
   Future<void> start(String id, Network network) async {
@@ -60,7 +136,11 @@ class FakeBackend extends NetworkBackend {
   @override
   Future<void> stop(List<String> ids) async {
     stopped.addAll(ids);
-    started.removeWhere((id, _) => ids.contains(id));
+    for (final id in ids) {
+      started.remove(id);
+      _events.remove(id);
+      _latestSeq.remove(id);
+    }
   }
 
   @override
@@ -76,23 +156,49 @@ class FakeBackend extends NetworkBackend {
   Future<TunAccess> tunAccess(Network network) async => access;
 
   @override
-  Future<void> dispose() async => status.dispose();
+  Future<void> dispose() async {
+    await _changes.close();
+    status.dispose();
+  }
 }
 
-/// A backend that counts its collections, and can be made to fail them.
+/// A backend that counts its collections and event calls, and can fail them.
 class CountingBackend extends FakeBackend {
   CountingBackend({super.collected, this.failCollect = false});
 
-  /// Whether [collectInfos] throws instead of returning.
+  /// Whether [collectInfos] and [collectInstanceInfo] throw instead of returning.
   final bool failCollect;
 
   /// How often [collectInfos] was called.
   int collects = 0;
+
+  /// How often [collectInstanceInfo] was called.
+  int collectInstanceCalls = 0;
+
+  /// How often [drainInstanceEvents] was called.
+  int drainEventCalls = 0;
 
   @override
   Future<Map<String, Map<String, Object?>>> collectInfos() async {
     collects++;
     if (failCollect) throw Exception('boom');
     return super.collectInfos();
+  }
+
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
+    collectInstanceCalls++;
+    if (failCollect) throw Exception('boom');
+    return super.collectInstanceInfo(id);
+  }
+
+  @override
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) async {
+    drainEventCalls++;
+    return super.drainInstanceEvents(id, afterSeq: afterSeq, limit: limit);
   }
 }

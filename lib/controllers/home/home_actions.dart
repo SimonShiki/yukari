@@ -9,6 +9,8 @@ extension HomeActions on HomeController {
     _active = active;
     _effect?.call();
     _effect = null;
+    _timerEffect?.call();
+    _timerEffect = null;
     _timer?.cancel();
     _timer = null;
     _traffic = null;
@@ -22,11 +24,25 @@ extension HomeActions on HomeController {
         checkServiceVersion();
       });
     });
-    _timer = Timer.periodic(refreshInterval, (_) => refresh());
+    _timerEffect = effect(() {
+      final shouldTick = _active && runningCount.value > 0;
+      untracked(() => _syncTrafficTimer(shouldTick));
+    });
     if (!_started) {
       _started = true;
       unawaited(detectNat());
     }
+  }
+
+  /// Samples traffic counters only while visible and at least one instance runs.
+  void _syncTrafficTimer(bool shouldTick) {
+    if (!shouldTick) {
+      _timer?.cancel();
+      _timer = null;
+      _traffic = null;
+      return;
+    }
+    _timer ??= Timer.periodic(refreshInterval, (_) => refresh());
   }
 
   /// Re-collects the running instances into the shared store, falling back to

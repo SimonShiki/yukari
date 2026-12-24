@@ -1,14 +1,13 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:json_rpc_2/json_rpc_2.dart';
 import 'package:signals/signals.dart';
 
-import '../models/models.dart';
+import '../models/models.dart' hide Peer;
 import 'backend.dart';
-
 import 'ipc/ipc_client.dart';
-
 import 'ipc/ipc_endpoint.dart';
+import 'service_backend_codecs.dart';
 
 /// Thrown when the background service cannot be reached.
 final class ServiceUnavailableException implements Exception {
@@ -48,8 +47,9 @@ class ServiceBackend extends NetworkBackend {
   final Duration requestTimeout;
 
   final _status = signal(BackendStatus.connecting);
-  Client? _client;
-  Future<Client>? _connecting;
+  final _changes = StreamController<void>.broadcast();
+  Peer? _client;
+  Future<Peer>? _connecting;
   bool _disposed = false;
 
   @override
@@ -57,6 +57,9 @@ class ServiceBackend extends NetworkBackend {
 
   @override
   ReadonlySignal<BackendStatus> get status => _status;
+
+  @override
+  Stream<void> get instanceChanges => _changes.stream;
 
   @override
   Future<void> retry() async {
@@ -69,26 +72,37 @@ class ServiceBackend extends NetworkBackend {
   }
 
   @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async {
-    final raw = await _request('collect');
-    if (raw is! Map<String, Object?>) {
-      throw const FormatException('collect did not return a JSON object');
+  Future<Map<String, Map<String, Object?>>> collectInfos() async =>
+      decodeCollectInfos(await _request('collect'));
+
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
+    try {
+      final raw = await _request('collectInstanceInfo', {'id': id});
+      return decodeOptionalJsonObject(raw, 'collectInstanceInfo');
+    } on RpcException catch (error) {
+      if (error.code == -32601) return (await collectInfos())[id];
+      rethrow;
     }
-    return <String, Map<String, Object?>>{
-      for (final MapEntry(:key, :value) in raw.entries)
-        key: switch (value) {
-          final Map<String, Object?> info => info,
-          final String encoded => switch (jsonDecode(encoded)) {
-            final Map<String, Object?> info => info,
-            _ => throw FormatException(
-              'collect entry "$key" did not decode to a JSON object',
-            ),
-          },
-          _ => throw FormatException(
-            'collect entry "$key" is not a JSON object',
-          ),
-        },
-    };
+  }
+
+  @override
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) async {
+    try {
+      final raw = await _request('drainInstanceEvents', {
+        'id': id,
+        'afterSeq': afterSeq,
+        'limit': limit,
+      });
+      return decodeEventBatch(raw);
+    } on RpcException catch (error) {
+      if (error.code == -32601) return null;
+      rethrow;
+    }
   }
 
   @override
@@ -105,12 +119,11 @@ class ServiceBackend extends NetworkBackend {
   @override
   Future<AclStats?> getAclStats(String id) async {
     try {
-      final raw = await _request('getAclStats', {'id': id});
-      if (raw == null) return null;
-      if (raw is! Map<String, Object?>) {
-        throw const FormatException('getAclStats did not return a JSON object');
-      }
-      return AclStats.fromJson(raw);
+      final map = decodeOptionalJsonObject(
+        await _request('getAclStats', {'id': id}),
+        'getAclStats',
+      );
+      return map == null ? null : AclStats.fromJson(map);
     } on RpcException catch (error) {
       if (error.code == -32601) return null;
       rethrow;
@@ -137,13 +150,20 @@ class ServiceBackend extends NetworkBackend {
     if (_disposed) return;
     _disposed = true;
     _status.dispose();
+    await _changes.close();
     await _client?.close();
+  }
+
+  void _emitChange() {
+    if (!_disposed && !_changes.isClosed && _changes.hasListener) {
+      _changes.add(null);
+    }
   }
 
   Future<Object?> _request(String method, [Object? params]) async =>
       (await _connect()).sendRequest(method, params).timeout(requestTimeout);
 
-  Future<Client> _connect() {
+  Future<Peer> _connect() {
     if (_disposed) return Future.error(StateError('Backend disposed'));
     if (_client case final client? when !client.isClosed) {
       return Future.value(client);
@@ -151,12 +171,15 @@ class ServiceBackend extends NetworkBackend {
     return _connecting ??= _open().whenComplete(() => _connecting = null);
   }
 
-  Future<Client> _open() async {
-    final Client client;
+  Future<Peer> _open() async {
+    final Peer client;
     try {
       final endpoint = await _locate();
       if (_disposed) throw StateError('Backend disposed');
-      client = await connectIpc(endpoint);
+      client = await connectIpc(
+        endpoint,
+        notifications: {'instanceChanges': (_) => _emitChange()},
+      );
     } catch (error) {
       // The backend may have been disposed while locating the service, and
       // its status signal was disposed with it.

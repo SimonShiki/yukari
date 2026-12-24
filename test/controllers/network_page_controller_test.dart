@@ -4,6 +4,7 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:signals/signals.dart';
 import 'package:yukari/controllers/networks/network_instance_controller.dart';
 import 'package:yukari/controllers/networks/network_page_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
@@ -37,7 +38,6 @@ void main() {
     Future<PickedConfig?> Function()? pickConfig,
     Future<bool> Function(String, String)? saveExportFile,
     void Function(String)? validateConfig,
-    Duration refreshInterval = const Duration(seconds: 10),
     bool Function()? isWide,
   }) => NetworkPageController(
     navigate: (route, id) => navigated?.add(id == null ? route : '$route:$id'),
@@ -53,7 +53,6 @@ void main() {
     pickConfig: pickConfig,
     saveExportFile: saveExportFile,
     validateConfig: validateConfig,
-    refreshInterval: refreshInterval,
     isWide: isWide,
   );
 
@@ -269,14 +268,10 @@ void main() {
     await seedNetworks();
     final backend = FakeBackend(
       collected: () => {
-        'n1': {
-          'running': true,
-          'events': [
-            '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
-          ],
-        },
+        'n1': {'running': true},
       },
     );
+    backend.pushEvent('n1', 'TunDeviceReady');
     final controller = build(backend: backend, messages: <String>[]);
     addTearDown(controller.dispose);
 
@@ -979,54 +974,42 @@ void main() {
     expect(exportFileName('home:1/2'), 'home_1_2.toml');
   });
 
-  test('the periodic refresh exists only while something runs', () async {
+  test('keeps no periodic polling timer even while instances run', () async {
     await seedNetworks();
     final backend = CountingBackend();
-    final controller = build(
-      backend: backend,
-      messages: <String>[],
-      refreshInterval: const Duration(milliseconds: 10),
-    );
+    final controller = build(backend: backend, messages: <String>[]);
     addTearDown(controller.dispose);
 
     controller.setActive(true);
     await Future<void>.delayed(const Duration(milliseconds: 40));
-    // Nothing runs, so the periodic refresh is not started at all.
     expect(backend.collects, 1);
 
     await controller.toggle('n1', true);
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(backend.collects, greaterThan(2));
+    final settled = backend.collects;
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(backend.collects, settled);
 
     controller.setActive(false);
-    final settled = backend.collects;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-    expect(backend.collects, settled);
     expect(controller.active, isFalse);
   });
 
-  test('a failed first refresh keeps retrying until it heals', () async {
+  test('refreshes when backend status recovers to ready', () async {
     await seedNetworks();
-    final backend = _FlakyCollectBackend(failures: 2);
-    final controller = build(
-      backend: backend,
-      messages: <String>[],
-      refreshInterval: const Duration(milliseconds: 10),
-    );
+    final backend = _StatusCountingBackend();
+    final controller = build(backend: backend, messages: <String>[]);
     addTearDown(controller.dispose);
 
     controller.setActive(true);
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    expect(controller.refreshError.value, isNotNull);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(backend.collects, 1);
 
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(controller.refreshError.value, isNull, reason: 'it healed');
-    expect(controller.loaded.value, isTrue);
+    backend.statusSignal.value = BackendStatus.unavailable;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(backend.collects, 1);
 
-    // Healed and idle: nothing runs, so the retries stop.
-    final settled = backend.collects;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-    expect(backend.collects, settled);
+    backend.statusSignal.value = BackendStatus.ready;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(backend.collects, 2);
   });
 
   // Nothing may write a signal once the controller is gone: each case leaves
@@ -1508,18 +1491,12 @@ class _GatedCollectBackend extends FakeBackend {
   }
 }
 
-/// A backend whose first [failures] collections throw, then answer.
-class _FlakyCollectBackend extends FakeBackend {
-  _FlakyCollectBackend({required this.failures});
-
-  final int failures;
-  int collects = 0;
+/// A backend whose status signal can be toggled in tests.
+class _StatusCountingBackend extends CountingBackend {
+  final Signal<BackendStatus> statusSignal = signal(BackendStatus.ready);
 
   @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async {
-    if (++collects <= failures) throw Exception('unreachable');
-    return super.collectInfos();
-  }
+  ReadonlySignal<BackendStatus> get status => statusSignal;
 }
 
 /// A backend whose first start waits for the test, then fails.

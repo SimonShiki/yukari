@@ -48,6 +48,7 @@ class HomeController with SignalScope {
   final Future<int?> Function() _probeServiceVersion;
 
   EffectCleanup? _effect;
+  EffectCleanup? _timerEffect;
   Timer? _timer;
   bool _started = false;
   bool _active = false;

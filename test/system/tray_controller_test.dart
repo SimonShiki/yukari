@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/models/log_entry.dart';
 import 'package:yukari/controllers/networks/network_page_controller.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari/signals/instance_logs.dart';
@@ -34,13 +35,11 @@ void main() {
   TrayController controller(
     FakeTrayPlatform platform, {
     NetworkBackend? backend,
-    Duration refreshInterval = const Duration(seconds: 2),
   }) {
     final backendSignal = signal<NetworkBackend>(backend ?? FakeBackend());
     final created = TrayController(
       platform: platform,
       backend: backendSignal,
-      refreshInterval: refreshInterval,
     );
     addTearDown(() {
       created.dispose();
@@ -229,7 +228,7 @@ void main() {
     final tray = controller(platform, backend: backend);
     await tray.start();
     await pumpEventQueue();
-    recordInstanceEvents('n1', ['an event from the previous run']);
+    seedInstanceLogs('n1', [LogEntry.parse('an event from the previous run')]);
     expect(instanceLogs('n1').value, isNotEmpty);
 
     platform.item('network:n1')!.onSelected!();
@@ -498,27 +497,32 @@ void main() {
     expect(platform.item('network:n1')!.enabled, isTrue);
   });
 
-  test('refreshes traffic only while an instance runs', () async {
+  test('keeps no periodic timer and reacts to instanceChanges', () async {
     final backend = CountingBackend();
+    running.bindInstanceChanges(
+      backend,
+      debounce: const Duration(milliseconds: 10),
+    );
+    addTearDown(running.unbindInstanceChanges);
     final platform = FakeTrayPlatform();
-    final tray = controller(
-      platform,
-      backend: backend,
-      refreshInterval: const Duration(milliseconds: 25),
-    );
+    final tray = controller(platform, backend: backend);
     await tray.start();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(
-      backend.collects,
-      1,
-      reason: 'nothing runs, so there is nothing to measure',
-    );
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(backend.collects, 1);
 
     backend.started['n1'] = saved.networks.value['n1']!;
     await running.refreshInstances(backend);
     final before = backend.collects;
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    expect(backend.collects, greaterThan(before));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(
+      backend.collects,
+      before,
+      reason: 'no idle periodic polling timer even while running',
+    );
+
+    backend.notifyChange();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(backend.collects, before + 1);
   });
 }
 

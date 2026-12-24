@@ -1,4 +1,10 @@
-use std::{sync::mpsc, time::Duration};
+use std::{
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
 
 use easytier::common::config::{ConfigFileControl, ConfigLoader as _, TomlConfigLoader};
 use serde_json::Value;
@@ -309,4 +315,178 @@ fn buf_free_ignores_empty_and_null_and_guard_preserves_panic_message() {
 #[test]
 fn recover_system_dns_is_safe_noop_without_recovery_state() {
     assert!(take_result_bytes(yukari_recover_system_dns()).is_ok());
+}
+
+#[test]
+fn collect_instance_info_lifecycle() {
+    let name_a = format!("yukari-ffi-info-a-{}", Uuid::new_v4());
+    let name_b = format!("yukari-ffi-info-b-{}", Uuid::new_v4());
+    let cfg_a = format!("instance_name = \"{name_a}\"\nflags.no_tun = true\n");
+    let cfg_b = format!("instance_name = \"{name_b}\"\nflags.no_tun = true\n");
+
+    let null_nonzero = YukariStr {
+        ptr: std::ptr::null(),
+        len: 4,
+    };
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_collect_instance_info(null_nonzero) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_collect_instance_info(str_arg(&name_a)) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_NOT_FOUND);
+
+    assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_a)) }).is_ok());
+    assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_b)) }).is_ok());
+
+    let info_bytes =
+        take_result_bytes(unsafe { yukari_collect_instance_info(str_arg(&name_a)) }).unwrap();
+    let info: Value = serde_json::from_slice(&info_bytes).unwrap();
+    assert!(info.get("running").is_some());
+
+    let stop_a = [str_arg(&name_a)];
+    assert!(
+        take_result_bytes(unsafe { yukari_stop_instances(stop_a.as_ptr(), stop_a.len()) }).is_ok()
+    );
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_collect_instance_info(str_arg(&name_a)) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_NOT_FOUND);
+    assert!(take_result_bytes(unsafe { yukari_collect_instance_info(str_arg(&name_b)) }).is_ok());
+
+    let stop_b = [str_arg(&name_b)];
+    assert!(
+        take_result_bytes(unsafe { yukari_stop_instances(stop_b.as_ptr(), stop_b.len()) }).is_ok()
+    );
+}
+
+#[test]
+fn event_ring_buffer_drain_cursor_cap_and_dropped() {
+    let mut buffer = events::InstanceEventBuffer::default();
+    let total = (events::EVENT_BUFFER_CAPACITY + 5) as u64;
+    for i in 0..total {
+        buffer.push(easytier::common::global_ctx::GlobalCtxEvent::PeerAdded(
+            i as u32,
+        ));
+    }
+
+    let overflow = buffer.drain(0, 10);
+    assert_eq!(overflow.latest_seq, total);
+    assert!(overflow.dropped);
+    assert_eq!(overflow.events.len(), 10);
+    assert_eq!(overflow.events.first().unwrap().seq, 6);
+    assert_eq!(overflow.events.last().unwrap().seq, 15);
+
+    let next_page = buffer.drain(15, 10);
+    assert!(!next_page.dropped);
+    assert_eq!(next_page.events.first().unwrap().seq, 16);
+    assert_eq!(next_page.events.last().unwrap().seq, 25);
+
+    let caught_up = buffer.drain(total, 10);
+    assert!(!caught_up.dropped);
+    assert!(caught_up.events.is_empty());
+
+    let zero_limit = buffer.drain(15, 0);
+    assert!(!zero_limit.dropped);
+    assert!(zero_limit.events.is_empty());
+
+    buffer.record_lag(5);
+    let lagged = buffer.drain(total, 10);
+    assert!(lagged.dropped);
+    assert_eq!(lagged.latest_seq, total + 5);
+}
+
+#[test]
+fn drain_instance_events_notifies_callback_and_cleans_up_on_stop() {
+    static NOTIFY_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn on_event() {
+        NOTIFY_COUNT.fetch_add(1, Ordering::SeqCst);
+    }
+
+    struct CallbackGuard;
+    impl Drop for CallbackGuard {
+        fn drop(&mut self) {
+            yukari_set_event_callback(None);
+        }
+    }
+
+    NOTIFY_COUNT.store(0, Ordering::SeqCst);
+    yukari_set_event_callback(Some(on_event));
+    let _guard = CallbackGuard;
+
+    let name = format!("yukari-ffi-evt-{}", Uuid::new_v4());
+    let cfg = format!("instance_name = \"{name}\"\nflags.no_tun = true\n");
+    assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg)) }).is_ok());
+    let instance_id = find_instance_id_by_name(&name).unwrap();
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let context = ffi_context().unwrap();
+    while Instant::now() < deadline {
+        if context
+            .manager
+            .instance(instance_id)
+            .is_some_and(|inst| inst.is_ready())
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let patch_payload = serde_json::json!({
+        "instance": { "instance_selector": { "name": name } },
+        "patch": { "hostname": "patched" }
+    })
+    .to_string();
+    assert!(
+        take_result_bytes(unsafe {
+            yukari_call_json_rpc(
+                str_arg("api.config.ConfigRpcService"),
+                str_arg("PatchConfig"),
+                null_str(),
+                str_arg(&patch_payload),
+            )
+        })
+        .is_ok()
+    );
+
+    let mut latest_seq = 0u64;
+    let mut saw_patched = false;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline && !saw_patched {
+        let bytes =
+            take_result_bytes(unsafe { yukari_drain_instance_events(str_arg(&name), 0, 200) })
+                .unwrap();
+        let drained: Value = serde_json::from_slice(&bytes).unwrap();
+        latest_seq = drained["latest_seq"].as_u64().unwrap();
+        for entry in drained["events"].as_array().unwrap() {
+            assert!(entry["seq"].as_u64().unwrap() >= 1);
+            assert!(entry["timestamp_ms"].as_i64().unwrap() > 0);
+            if entry["event"].get("ConfigPatched").is_some() {
+                saw_patched = true;
+            }
+        }
+        if !saw_patched {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    assert!(saw_patched);
+    assert!(latest_seq >= 1);
+    assert!(NOTIFY_COUNT.load(Ordering::SeqCst) >= 1);
+
+    let empty_bytes = take_result_bytes(unsafe {
+        yukari_drain_instance_events(str_arg(&name), latest_seq, 200)
+    })
+    .unwrap();
+    let empty: Value = serde_json::from_slice(&empty_bytes).unwrap();
+    assert!(!empty["dropped"].as_bool().unwrap());
+    assert!(empty["events"].as_array().unwrap().is_empty());
+
+    let stop = [str_arg(&name)];
+    assert!(take_result_bytes(unsafe { yukari_stop_instances(stop.as_ptr(), stop.len()) }).is_ok());
+
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_drain_instance_events(str_arg(&name), 0, 200) })
+            .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_NOT_FOUND);
+    assert!(!ffi_context().unwrap().events.has_instance(instance_id));
 }

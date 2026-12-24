@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -10,6 +11,7 @@ import '../models/models.dart';
 import '../utils/easytier_config_serializer.dart';
 import '../utils/network_config_patch.dart';
 import 'backend.dart';
+import 'ffi_event_notifier.dart';
 import 'privilege.dart';
 
 /// Runs instances inside this process through the EasyTier FFI library.
@@ -17,6 +19,12 @@ import 'privilege.dart';
 /// The app uses it directly, and the background service serves it to the
 /// app over IPC. FFI calls run on helper isolates.
 class FfiBackend extends NetworkBackend {
+  FfiBackend({FfiEventNotifier? eventNotifier})
+    : _eventNotifier = eventNotifier ?? FfiEventNotifier.shared;
+
+  final FfiEventNotifier _eventNotifier;
+  StreamController<void>? _changes;
+  StreamSubscription<void>? _notifierSub;
   bool _disposed = false;
 
   @override
@@ -26,8 +34,31 @@ class FfiBackend extends NetworkBackend {
   final ReadonlySignal<BackendStatus> status = signal(BackendStatus.ready);
 
   @override
+  Stream<void> get instanceChanges {
+    if (_disposed) return const Stream<void>.empty();
+    final controller = _changes ??= StreamController<void>.broadcast(
+      onListen: _subscribeNotifier,
+      onCancel: _unsubscribeNotifier,
+    );
+    return controller.stream;
+  }
+
+  @override
   Future<Map<String, Map<String, Object?>>> collectInfos() =>
       Isolate.run(native.collectNetworkInfos);
+
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) =>
+      Isolate.run(() => native.collectInstanceInfo(id));
+
+  @override
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) => Isolate.run(
+    () => native.drainInstanceEvents(id, afterSeq: afterSeq, limit: limit),
+  );
 
   /// EasyTier starts the instance in the background and returns, or throws
   /// when it rejects the configuration or the id is already running.
@@ -119,9 +150,29 @@ class FfiBackend extends NetworkBackend {
     try {
       await stopAllInstances();
     } finally {
+      await _notifierSub?.cancel();
+      _notifierSub = null;
+      await _changes?.close();
+      _changes = null;
       // A stop that throws must not leak the status signal.
       status.dispose();
     }
+  }
+
+  void _subscribeNotifier() {
+    if (_disposed || _notifierSub != null) return;
+    _notifierSub = _eventNotifier.changes.listen((_) {
+      final controller = _changes;
+      if (controller != null && !controller.isClosed && controller.hasListener) {
+        controller.add(null);
+      }
+    });
+  }
+
+  void _unsubscribeNotifier() {
+    final sub = _notifierSub;
+    _notifierSub = null;
+    if (sub != null) unawaited(sub.cancel());
   }
 }
 

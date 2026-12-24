@@ -133,6 +133,24 @@ class AndroidBackend extends FfiBackend {
   Future<Map<String, Map<String, Object?>>> readNetworkInfos() =>
       super.collectInfos();
 
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
+    while (_revoking != null) {
+      try {
+        await _revoking;
+      } catch (_) {}
+    }
+    final info = await readInstanceInfo(id);
+    if (_tunMembers.isNotEmpty) {
+      unawaited(_runVpnOp(_reconcileQuietly));
+    }
+    return info;
+  }
+
+  /// Collects raw single-instance info from FFI. Overridable for tests.
+  Future<Map<String, Object?>?> readInstanceInfo(String id) =>
+      super.collectInstanceInfo(id);
+
   /// Stops TUN instances and clears VPN state after Android revokes the VPN.
   Future<void> handleVpnRevoked() {
     late final Future<void> op;

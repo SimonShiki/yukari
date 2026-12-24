@@ -475,7 +475,8 @@ void main() {
     final assigned = (setup as MagicDnsAuto).assignedAddress;
     expect(await assigned!('n1'), '10.126.126.2');
     expect(await assigned('gone'), isNull);
-    expect(backend.collects, 2, reason: 'every read comes from the backend');
+    expect(backend.collectInstanceCalls, 2, reason: 'uses single-instance query');
+    expect(backend.collects, 0, reason: 'never collects every instance');
   });
 
   test('the daemon never writes the store', () {
@@ -665,6 +666,59 @@ void main() {
 
     final malformed = await connectCustom(() => 'not-an-object');
     await expectLater(malformed.getAclStats('n1'), throwsFormatException);
+  });
+
+  test('forwards collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
+    await serve();
+    await client.start('n1', Network());
+    final event = runtime.pushEvent('n1', {'PeerAdded': 7});
+
+    final info = await client.collectInstanceInfo('n1');
+    expect(info, isNotNull);
+    expect(info!['running'], isTrue);
+    expect(await client.collectInstanceInfo('missing'), isNull);
+
+    final drained = await client.drainInstanceEvents('n1', afterSeq: 0, limit: 10);
+    expect(drained, isNotNull);
+    expect(drained!.latestSeq, event.seq);
+    expect(drained.dropped, isFalse);
+    expect(drained.events.single.seq, event.seq);
+    expect(await client.drainInstanceEvents('missing'), isNull);
+
+    final received = Completer<void>();
+    final sub = client.instanceChanges.listen((_) {
+      if (!received.isCompleted) received.complete();
+    });
+    addTearDown(sub.cancel);
+    runtime.notifyChange();
+    await received.future.timeout(const Duration(seconds: 2));
+  });
+
+  test('new IPC methods fall back on legacy daemon and reject malformed payloads', () async {
+    Future<ServiceBackend> connectMethod(
+      String name,
+      Object? Function() handler,
+    ) async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = IpcServer(socket, methods: {name: (_) => handler()});
+      addTearDown(server.close);
+      final endpoint = IpcEndpoint(socket.address, socket.port);
+      final custom = ServiceBackend(() async => endpoint);
+      addTearDown(custom.dispose);
+      return custom;
+    }
+
+    final legacyDrain = await connectMethod(
+      'drainInstanceEvents',
+      () => throw RpcException.methodNotFound('drainInstanceEvents'),
+    );
+    expect(await legacyDrain.drainInstanceEvents('n1'), isNull);
+
+    final badInfo = await connectMethod('collectInstanceInfo', () => 42);
+    await expectLater(badInfo.collectInstanceInfo('n1'), throwsFormatException);
+
+    final badDrain = await connectMethod('drainInstanceEvents', () => 'bad');
+    await expectLater(badDrain.drainInstanceEvents('n1'), throwsFormatException);
   });
 }
 

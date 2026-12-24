@@ -1,4 +1,5 @@
 mod error;
+mod events;
 mod instance_api;
 mod json_rpc;
 mod mobile_tun;
@@ -10,8 +11,8 @@ mod tests;
 
 pub use types::{
     YUKARI_ERR_AMBIGUOUS, YUKARI_ERR_CONFIG, YUKARI_ERR_INVALID_ARG, YUKARI_ERR_NOT_FOUND,
-    YUKARI_ERR_PANIC, YUKARI_ERR_RUNTIME, YUKARI_OK, YukariBuf, YukariResult, YukariStatus,
-    YukariStr,
+    YUKARI_ERR_PANIC, YUKARI_ERR_RUNTIME, YUKARI_OK, YukariBuf, YukariEventNotifyCb, YukariResult,
+    YukariStatus, YukariStr,
 };
 
 #[unsafe(no_mangle)]
@@ -40,6 +41,25 @@ pub extern "C" fn yukari_stop_all_instances() -> YukariResult {
 #[unsafe(no_mangle)]
 pub extern "C" fn yukari_collect_infos() -> YukariResult {
     crate::error::guard_result(instance_api::collect_infos)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_collect_instance_info(name: YukariStr) -> YukariResult {
+    crate::error::guard_result(|| unsafe { instance_api::collect_instance_info(name) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_drain_instance_events(
+    name: YukariStr,
+    after_seq: u64,
+    limit: usize,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe { events::drain_instance_events(name, after_seq, limit) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn yukari_set_event_callback(cb: YukariEventNotifyCb) {
+    crate::error::guard_void(|| events::set_event_callback(cb))
 }
 
 #[unsafe(no_mangle)]

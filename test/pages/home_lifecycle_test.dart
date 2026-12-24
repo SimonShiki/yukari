@@ -180,4 +180,46 @@ void main() {
     expect(backend.collects, 1);
     expect(probes, 1);
   });
+
+  testWidgets('Home keeps no periodic timer while no instances run', (
+    tester,
+  ) async {
+    await tester.runAsync(seedNetworks);
+    var infos = <String, Map<String, Object?>>{};
+    final idleBackend = CountingBackend(collected: () => infos);
+    final idleHome = HomeController(
+      backend: idleBackend,
+      refreshInterval: const Duration(seconds: 1),
+      probe: () async =>
+          const NatProbe(publicAddress: null, natType: NatType.unknown),
+      probeServiceVersion: () async => 1,
+    );
+    addTearDown(idleHome.dispose);
+
+    idleHome.setActive(true);
+    await tester.pump();
+    expect(idleBackend.collects, 1);
+    expect(idleHome.runningCount.value, 0);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(idleBackend.collects, 1, reason: 'no timer ticks while idle');
+
+    // Starting an instance turns the traffic sampling timer on.
+    infos = {'n1': instanceInfo(peers: [instancePeer(rx: 100)])};
+    await idleHome.refresh();
+    expect(idleHome.runningCount.value, 1);
+    expect(idleBackend.collects, 2);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(idleBackend.collects, 3);
+
+    // Stopping the last instance turns the timer back off.
+    infos = const {};
+    await tester.pump(const Duration(seconds: 1));
+    expect(idleBackend.collects, 4);
+    expect(idleHome.runningCount.value, 0);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(idleBackend.collects, 4);
+  });
 }

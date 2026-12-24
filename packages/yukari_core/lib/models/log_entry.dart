@@ -11,27 +11,39 @@ enum LogSeverity { info, success, warning, error }
 /// Events use serde's externally tagged form: unit variants are bare strings,
 /// others are a single-key object whose value is the variant's payload.
 final class LogEntry {
-  LogEntry._(this.raw, this.time, this.kind, this.payload);
+  LogEntry._(this.raw, this.time, this.kind, this.payload, {this.seq});
+
+  /// Builds a [LogEntry] from an already-decoded externally tagged [event].
+  factory LogEntry.fromEvent({
+    int? seq,
+    DateTime? time,
+    Object? event,
+    required String raw,
+  }) => switch (event) {
+    String kind => LogEntry._(raw, time, kind, null, seq: seq),
+    Map<String, Object?> map when map.length == 1 => LogEntry._(
+      raw,
+      time,
+      map.keys.single,
+      map.values.single,
+      seq: seq,
+    ),
+    _ => LogEntry._(raw, time, 'Unknown', event, seq: seq),
+  };
 
   /// Parses a journal line. Malformed lines are kept with kind `Unknown`.
   factory LogEntry.parse(String raw) {
     try {
       final json = jsonDecode(raw) as Map<String, Object?>;
       final time = DateTime.tryParse(json['time'] as String? ?? '');
-      return switch (json['event']) {
-        String kind => LogEntry._(raw, time, kind, null),
-        Map<String, Object?> event when event.length == 1 => LogEntry._(
-          raw,
-          time,
-          event.keys.single,
-          event.values.single,
-        ),
-        _ => LogEntry._(raw, time, 'Unknown', json['event']),
-      };
+      return LogEntry.fromEvent(time: time, event: json['event'], raw: raw);
     } catch (_) {
       return LogEntry._(raw, null, 'Unknown', raw);
     }
   }
+
+  /// Optional monotonic sequence number from the native event ring buffer.
+  final int? seq;
 
   /// The journal line, which also identifies the entry.
   final String raw;

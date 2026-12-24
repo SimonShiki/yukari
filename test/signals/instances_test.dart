@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/controllers/home/home_controller.dart';
 import 'package:yukari/controllers/networks/network_page_controller.dart';
+import 'package:yukari_core/models/instance.dart';
 import 'package:yukari_core/models/peer.dart';
 import 'package:yukari/signals/instances.dart';
 import 'package:yukari_core/diagnostics/stun_probe.dart';
@@ -146,6 +147,48 @@ void main() {
 
     expect(instances.value, isEmpty);
     expect(instancesLoaded.value, isFalse);
+  });
+
+  test('bindInstanceChanges debounces bursts into a single refresh', () async {
+    final backend = CountingBackend(collected: () => {'n1': _info});
+    bindInstanceChanges(
+      backend,
+      debounce: const Duration(milliseconds: 25),
+    );
+    addTearDown(unbindInstanceChanges);
+
+    backend.notifyChange();
+    backend.notifyChange();
+    backend.notifyChange();
+    expect(backend.collects, 0);
+
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(backend.collects, 1);
+    expect(instances.value.keys, ['n1']);
+
+    initInstances();
+    backend.notifyChange();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(backend.collects, 1, reason: 'initInstances unbinds the listener');
+  });
+
+  test('refreshInstance queries only one id and preserves others', () async {
+    var infoN1 = <String, Object?>{'running': true};
+    var infoN2 = <String, Object?>{'running': true};
+    final backend = CountingBackend(
+      collected: () => {'n1': infoN1, 'n2': infoN2},
+    );
+    await refreshInstances(backend);
+    final n2Before = instances.peek()['n2'];
+    final collectsBefore = backend.collects;
+
+    infoN1 = {'running': false};
+    await refreshInstance('n1', backend);
+
+    expect(backend.collects, collectsBefore);
+    expect(backend.collectInstanceCalls, 1);
+    expect(instances.peek()['n1']!.status, InstanceStatus.stopped);
+    expect(instances.peek()['n2'], same(n2Before));
   });
 }
 

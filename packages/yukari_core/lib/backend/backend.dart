@@ -18,8 +18,24 @@ abstract class NetworkBackend {
   /// Checks again whether the backend can take requests.
   Future<void> retry() async {}
 
+  /// Fires when any instance starts, stops, or emits a runtime event.
+  Stream<void> get instanceChanges => const Stream<void>.empty();
+
   /// Raw EasyTier information of the running instances, keyed by network id.
   Future<Map<String, Map<String, Object?>>> collectInfos();
+
+  /// Raw EasyTier information for one running instance [id], or null when not
+  /// running.
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async =>
+      (await collectInfos())[id];
+
+  /// Drains buffered events newer than [afterSeq] for instance [id], or null
+  /// when unsupported or the instance is not running.
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) async => null;
 
   /// Starts the saved network [id], completing once the instance is up.
   ///

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
@@ -371,6 +372,47 @@ void main() {
       final ffiBackend = FfiBackend();
       addTearDown(ffiBackend.dispose);
       expect(await ffiBackend.getAclStats('does-not-exist-$stamp'), isNull);
+    });
+
+    test('collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
+      final name = 'ffi-events-test-${DateTime.now().microsecondsSinceEpoch}';
+      addTearDown(stopAllNetworkInstances);
+
+      expect(collectInstanceInfo(name), isNull);
+      expect(drainInstanceEvents(name), isNull);
+
+      final backend = FfiBackend();
+      addTearDown(backend.dispose);
+      final notified = Completer<void>();
+      final sub = backend.instanceChanges.listen((_) {
+        if (!notified.isCompleted) notified.complete();
+      });
+      addTearDown(sub.cancel);
+
+      runNetworkInstance(
+        'instance_name = "$name"\n'
+        'hostname = "before"\n'
+        '[flags]\n'
+        'no_tun = true\n',
+      );
+      await notified.future.timeout(const Duration(seconds: 5));
+
+      final info = collectInstanceInfo(name);
+      expect(info, isNotNull);
+      expect(info!.containsKey('running'), isTrue);
+
+      patchNetworkConfig(name, {'hostname': 'after'});
+      final drained = drainInstanceEvents(name, afterSeq: 0, limit: 200);
+      expect(drained, isNotNull);
+      expect(drained!.events.any((e) => e.seq >= 1), isTrue);
+
+      final caughtUp = drainInstanceEvents(name, afterSeq: drained.latestSeq);
+      expect(caughtUp, isNotNull);
+      expect(caughtUp!.events, isEmpty);
+
+      stopAllNetworkInstances();
+      expect(collectInstanceInfo(name), isNull);
+      expect(drainInstanceEvents(name), isNull);
     });
   });
 }

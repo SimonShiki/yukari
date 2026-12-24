@@ -59,7 +59,6 @@ class NetworkPageController with SignalScope {
     required this.confirmDelete,
     required this.showTunPermissionWarning,
     this.backend,
-    this.refreshInterval = const Duration(seconds: 10),
     this.pushRoute,
     bool Function()? isWide,
     bool Function()? invalidInput,
@@ -76,10 +75,12 @@ class NetworkPageController with SignalScope {
        confirmDiscardPendingDialog = confirmDiscardPendingDialog ?? _alwaysAllow {
     addCleanup(
       effect(() {
-        final next = _summarizeInstances(running.instances.value);
+        final current = running.instances.value;
+        final next = _summarizeInstances(current);
         if (!_sameInstanceSummaries(_instanceSummaries.peek(), next)) {
           _instanceSummaries.value = next;
         }
+        untracked(() => _dropResolved(current));
       }),
     );
     addCleanup(
@@ -110,7 +111,6 @@ class NetworkPageController with SignalScope {
 
   /// A backend to use instead of the app's active one, for tests.
   final NetworkBackend? backend;
-  final Duration refreshInterval;
 
   /// Whether the editor the list would leave holds invalid input. The page
   /// looks the editor's live form up.
@@ -211,7 +211,7 @@ class NetworkPageController with SignalScope {
 
   bool _disposed = false;
   bool _active = false;
-  Timer? _timer;
+  EffectCleanup? _statusEffect;
 
   /// The backend to act on: the injected one, else the app's active one.
   NetworkBackend get activeBackend => backend ?? backends.backend.value;
@@ -222,7 +222,7 @@ class NetworkPageController with SignalScope {
   /// Whether this controller has been disposed.
   bool get isDisposed => _disposed;
 
-  /// Whether the list is visible in the foreground, so its timer runs.
+  /// Whether the list is visible in the foreground.
   bool get active => _active;
 
   /// Whether [id] is being deleted, started, or stopped.
@@ -242,8 +242,8 @@ class NetworkPageController with SignalScope {
   void dispose() {
     _disposed = true;
     _active = false;
-    _timer?.cancel();
-    _timer = null;
+    _statusEffect?.call();
+    _statusEffect = null;
     selection.dispose();
     // [instances] and [loaded] live in the shared store, which outlives this
     // controller; everything else was created here.

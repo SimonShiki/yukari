@@ -78,6 +78,7 @@ final class ServiceDaemon {
   final _idOps = <String, Future<void>>{};
   bool _shuttingDown = false;
   final void Function(String message) log;
+  StreamSubscription<void>? _changesSubscription;
   IpcServer? _server;
 
   /// Serves the app on [socket], admitting peers that [admits] lets in and
@@ -93,6 +94,9 @@ final class ServiceDaemon {
       token: token,
       admits: admits,
     );
+    _changesSubscription = backend.instanceChanges.listen(
+      (_) => _server?.broadcastNotification('instanceChanges'),
+    );
     log('Serving on ${socket.address.address}');
     await _recoverSystemDnsSafely();
     await _applyAppProxySafely();
@@ -102,6 +106,8 @@ final class ServiceDaemon {
   /// Stops serving, reverts the DNS it configured, and stops every instance.
   Future<void> stop() async {
     _shuttingDown = true;
+    await _changesSubscription?.cancel();
+    _changesSubscription = null;
     await _server?.close();
     _relayStarts.clear();
     _dnsStarts.clear();
@@ -127,12 +133,34 @@ final class ServiceDaemon {
   Map<String, IpcMethod> get _methods => {
     'version': (_) => serviceVersion,
     'collect': (_) => backend.collectInfos(),
+    'collectInstanceInfo': (params) =>
+        backend.collectInstanceInfo(params['id'].asString),
+    'drainInstanceEvents': _drainInstanceEvents,
     'start': (params) => _start(params['id'].asString),
     'patch': (params) => _patch(params['id'].asString),
     'stop': (params) => _stop(_ids(params)),
     'getAclStats': (params) => _getAclStats(params['id'].asString),
     'reloadAppProxy': (_) => _reloadAppProxy(),
   };
+
+  Future<Map<String, Object?>?> _drainInstanceEvents(Parameters params) async {
+    final id = params['id'].asString;
+    final rawAfterSeq = params['afterSeq'].valueOr(0);
+    final rawLimit = params['limit'].valueOr(200);
+    if (rawAfterSeq is! int || rawAfterSeq < 0) {
+      throw RpcException.invalidParams(
+        'afterSeq must be a non-negative integer',
+      );
+    }
+    if (rawLimit is! int || rawLimit < 0) {
+      throw RpcException.invalidParams('limit must be a non-negative integer');
+    }
+    return (await backend.drainInstanceEvents(
+      id,
+      afterSeq: rawAfterSeq,
+      limit: rawLimit,
+    ))?.toJson();
+  }
 
   Future<void> _recoverSystemDnsSafely() async {
     if (!Platform.isLinux || _dnsPlatform == MagicDnsPlatform.android) return;
@@ -376,7 +404,7 @@ final class ServiceDaemon {
   /// finds no interface and waits, rather than breaking the network's start.
   Future<String?> _assignedAddress(String id) async {
     try {
-      final info = (await backend.collectInfos())[id];
+      final info = await backend.collectInstanceInfo(id);
       if (info == null) return null;
       final myNodeInfo = info['my_node_info'] as Map<String, Object?>?;
       if (myNodeInfo == null) return null;
