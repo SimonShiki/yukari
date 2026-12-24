@@ -189,36 +189,43 @@ class _TestAndroidBackend extends AndroidBackend {
 
 void main() {
   group('buildAndroidVpnConfig', () {
-    test('projects network names, min MTU, sorted addresses/routes, and appProxy', () {
-      final config = buildAndroidVpnConfig(
-        const MobileTunConfig(
-          instanceNames: ['n1', 'n2', 'unknown'],
-          addresses: ['10.2.0.2/24', '10.1.0.2/24', 'fd00:2::2/64'],
-          routes: ['10.2.0.0/24', '100.100.100.101/32', '10.1.0.0/24'],
-          dns: magicDnsServer,
-        ),
-        {
-          'n1': _network(name: 'alpha', mtu: 1420),
-          'n2': _network(name: 'beta', mtu: 1300),
-        },
-        appProxy: AppProxyConfig.normalized(
-          mode: AppProxyMode.allow,
-          allowPackages: ['com.example.app'],
-        ),
-      );
+    test(
+      'projects network names, min MTU, sorted addresses/routes, and appProxy',
+      () {
+        final config = buildAndroidVpnConfig(
+          const MobileTunConfig(
+            instanceNames: ['n1', 'n2', 'unknown'],
+            addresses: ['10.2.0.2/24', '10.1.0.2/24', 'fd00:2::2/64'],
+            routes: ['10.2.0.0/24', '100.100.100.101/32', '10.1.0.0/24'],
+            dns: magicDnsServer,
+          ),
+          {
+            'n1': _network(name: 'alpha', mtu: 1420),
+            'n2': _network(name: 'beta', mtu: 1300),
+          },
+          appProxy: AppProxyConfig.normalized(
+            mode: AppProxyMode.allow,
+            allowPackages: ['com.example.app'],
+          ),
+        );
 
-      expect(config.networkNames, ['alpha', 'beta']);
-      expect(config.addresses, ['10.1.0.2/24', '10.2.0.2/24', 'fd00:2::2/64']);
-      expect(config.routes, [
-        '10.1.0.0/24',
-        '10.2.0.0/24',
-        '100.100.100.101/32',
-      ]);
-      expect(config.mtu, 1300);
-      expect(config.dns, magicDnsServer);
-      expect(config.appProxyMode, AppProxyMode.allow);
-      expect(config.appProxyPackages, ['com.example.app']);
-    });
+        expect(config.networkNames, ['alpha', 'beta']);
+        expect(config.addresses, [
+          '10.1.0.2/24',
+          '10.2.0.2/24',
+          'fd00:2::2/64',
+        ]);
+        expect(config.routes, [
+          '10.1.0.0/24',
+          '10.2.0.0/24',
+          '100.100.100.101/32',
+        ]);
+        expect(config.mtu, 1300);
+        expect(config.dns, magicDnsServer);
+        expect(config.appProxyMode, AppProxyMode.allow);
+        expect(config.appProxyPackages, ['com.example.app']);
+      },
+    );
 
     test('defaults MTU to 1420 when no members match', () {
       final config = buildAndroidVpnConfig(
@@ -279,11 +286,7 @@ void main() {
         '100.100.100.101/32',
       ]);
       // Awaited detach (0, '') before rebuilding, then single attach (10, 'n1,n2').
-      expect(backend.attachCalls, [
-        (9, 'n1'),
-        (0, ''),
-        (10, 'n1,n2'),
-      ]);
+      expect(backend.attachCalls, [(9, 'n1'), (0, ''), (10, 'n1,n2')]);
       expect(vpn.stops, 0);
     });
 
@@ -311,72 +314,63 @@ void main() {
         expect(vpn.stops, 0, reason: 'beta still uses the shared VPN');
         expect(vpn.started.last.networkName, 'beta');
         expect(vpn.started.last.addresses, ['10.2.0.1/24']);
-        expect(backend.attachCalls, [
-          (0, ''),
-          (11, 'n2'),
-        ]);
+        expect(backend.attachCalls, [(0, ''), (11, 'n2')]);
 
         await backend.stop(['n2']);
         expect(vpn.stops, 1, reason: 'last TUN network tears down the VPN');
       },
     );
 
-    test(
-      'rejects a conflicting second network from getMobileTunConfig without dropping the first',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        final backend = _TestAndroidBackend(vpn.record)
-          ..tunSpecs['n1'] = const _FakeTunMember(
-            addresses: ['10.1.0.1/24'],
-            routes: ['10.1.0.0/24'],
-          )
-          ..tunSpecs['n2'] = const _FakeTunMember(
-            rejectedError: 'route overlaps member n1',
-          );
-        addTearDown(backend.dispose);
-
-        await backend.start('n1', _network(name: 'alpha'));
-
-        await expectLater(
-          backend.start('n2', _network(name: 'beta')),
-          throwsStateError,
+    test('rejects a conflicting second network from getMobileTunConfig without dropping the first', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record)
+        ..tunSpecs['n1'] = const _FakeTunMember(
+          addresses: ['10.1.0.1/24'],
+          routes: ['10.1.0.0/24'],
+        )
+        ..tunSpecs['n2'] = const _FakeTunMember(
+          rejectedError: 'route overlaps member n1',
         );
-        expect(vpn.started, hasLength(1));
-        expect(vpn.stops, 0);
-        expect(backend.deleted, ['n2']);
-        expect(backend.attachCalls, [(9, 'n1')]);
-      },
-    );
+      addTearDown(backend.dispose);
 
-    test(
-      'rejects a conflicting second network during attachMobileTunFd and rolls back',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        final backend = _TestAndroidBackend(vpn.record)
-          ..tunSpecs['n1'] = const _FakeTunMember(
-            addresses: ['10.1.0.1/24'],
-            routes: ['10.1.0.0/24'],
-          )
-          ..tunSpecs['n2'] = const _FakeTunMember(
-            addresses: ['10.2.0.1/24'],
-            routes: ['10.2.0.0/24'],
-          )
-          ..attachRejections['n2'] = 'route conflict on attach';
-        addTearDown(backend.dispose);
+      await backend.start('n1', _network(name: 'alpha'));
 
-        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
-        await expectLater(
-          backend.start('n2', _network(name: 'beta', ipv4: '10.2.0.1/24')),
-          throwsStateError,
-        );
+      await expectLater(
+        backend.start('n2', _network(name: 'beta')),
+        throwsStateError,
+      );
+      expect(vpn.started, hasLength(1));
+      expect(vpn.stops, 0);
+      expect(backend.deleted, ['n2']);
+      expect(backend.attachCalls, [(9, 'n1')]);
+    });
 
-        expect(backend.deleted, ['n2']);
-        expect(vpn.started, hasLength(3));
-        expect(vpn.started.last.networkName, 'alpha');
-        expect(vpn.stops, 0);
-        expect(backend.attachCalls.last, (11, 'n1'));
-      },
-    );
+    test('rejects a conflicting second network during attachMobileTunFd and rolls back', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record)
+        ..tunSpecs['n1'] = const _FakeTunMember(
+          addresses: ['10.1.0.1/24'],
+          routes: ['10.1.0.0/24'],
+        )
+        ..tunSpecs['n2'] = const _FakeTunMember(
+          addresses: ['10.2.0.1/24'],
+          routes: ['10.2.0.0/24'],
+        )
+        ..attachRejections['n2'] = 'route conflict on attach';
+      addTearDown(backend.dispose);
+
+      await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+      await expectLater(
+        backend.start('n2', _network(name: 'beta', ipv4: '10.2.0.1/24')),
+        throwsStateError,
+      );
+
+      expect(backend.deleted, ['n2']);
+      expect(vpn.started, hasLength(3));
+      expect(vpn.started.last.networkName, 'alpha');
+      expect(vpn.stops, 0);
+      expect(backend.attachCalls.last, (11, 'n1'));
+    });
 
     test('a no-TUN network never touches the VPN', () async {
       final vpn = _RecordingVpn();
@@ -447,10 +441,7 @@ void main() {
 
         expect(vpn.stops, 0, reason: 'alpha still owns the VPN service');
         expect(backend.deleted, ['n2']);
-        expect(backend.attachCalls, [
-          (0, ''),
-          (9, 'n1'),
-        ]);
+        expect(backend.attachCalls, [(0, ''), (9, 'n1')]);
 
         await backend.stop(['n1']);
         expect(vpn.stops, 1, reason: 'its owner can still stop it');
@@ -521,61 +512,55 @@ void main() {
       },
     );
 
-    test(
-      'DHCP-pending startup defers VPN creation until collectInfos observes an address',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        final backend = _TestAndroidBackend(vpn.record)
-          ..tunSpecs['n1'] = const _FakeTunMember();
-        addTearDown(backend.dispose);
+    test('DHCP-pending startup defers VPN creation until collectInfos observes an address', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record)
+        ..tunSpecs['n1'] = const _FakeTunMember();
+      addTearDown(backend.dispose);
 
-        await backend.start('n1', _network(name: 'alpha'));
-        expect(vpn.started, isEmpty);
-        expect(backend.attachCalls, isEmpty);
+      await backend.start('n1', _network(name: 'alpha'));
+      expect(vpn.started, isEmpty);
+      expect(backend.attachCalls, isEmpty);
 
-        backend.tunSpecs['n1'] = const _FakeTunMember(
-          addresses: ['10.126.126.5/24'],
-          routes: ['10.126.126.0/24'],
-        );
-        await backend.collectInfos();
-        await pumpEventQueue();
+      backend.tunSpecs['n1'] = const _FakeTunMember(
+        addresses: ['10.126.126.5/24'],
+        routes: ['10.126.126.0/24'],
+      );
+      await backend.collectInfos();
+      await pumpEventQueue();
 
-        expect(vpn.started, hasLength(1));
-        expect(vpn.started.single.addresses, ['10.126.126.5/24']);
-        expect(backend.attachCalls.last, (9, 'n1'));
-      },
-    );
+      expect(vpn.started, hasLength(1));
+      expect(vpn.started.single.addresses, ['10.126.126.5/24']);
+      expect(backend.attachCalls.last, (9, 'n1'));
+    });
 
-    test(
-      'DHCP-pending second network does not disrupt an already-running static VPN',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        final backend = _TestAndroidBackend(vpn.record)
-          ..tunSpecs['n1'] = const _FakeTunMember(
-            addresses: ['10.1.0.1/24'],
-            routes: ['10.1.0.0/24'],
-          )
-          ..tunSpecs['n2'] = const _FakeTunMember();
-        addTearDown(backend.dispose);
+    test('DHCP-pending second network does not disrupt an already-running static VPN', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record)
+        ..tunSpecs['n1'] = const _FakeTunMember(
+          addresses: ['10.1.0.1/24'],
+          routes: ['10.1.0.0/24'],
+        )
+        ..tunSpecs['n2'] = const _FakeTunMember();
+      addTearDown(backend.dispose);
 
-        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
-        await backend.start('n2', _network(name: 'beta'));
+      await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+      await backend.start('n2', _network(name: 'beta'));
 
-        expect(vpn.started, hasLength(1));
-        expect(backend.attachCalls, [(9, 'n1')]);
+      expect(vpn.started, hasLength(1));
+      expect(backend.attachCalls, [(9, 'n1')]);
 
-        backend.tunSpecs['n2'] = const _FakeTunMember(
-          addresses: ['10.2.0.5/24'],
-          routes: ['10.2.0.0/24'],
-        );
-        await backend.collectInfos();
-        await pumpEventQueue();
+      backend.tunSpecs['n2'] = const _FakeTunMember(
+        addresses: ['10.2.0.5/24'],
+        routes: ['10.2.0.0/24'],
+      );
+      await backend.collectInfos();
+      await pumpEventQueue();
 
-        expect(vpn.started, hasLength(2));
-        expect(vpn.started.last.addresses, ['10.1.0.1/24', '10.2.0.5/24']);
-        expect(backend.attachCalls.last, (10, 'n1,n2'));
-      },
-    );
+      expect(vpn.started, hasLength(2));
+      expect(vpn.started.last.addresses, ['10.1.0.1/24', '10.2.0.5/24']);
+      expect(backend.attachCalls.last, (10, 'n1,n2'));
+    });
 
     test(
       'collectInfos reconciles VPN when DHCP or proxy routes change',
@@ -782,44 +767,45 @@ void main() {
       expect(vpn.permissions, 0);
     });
 
-    test('passes appProxy config on start and rebuilds VPN on applyAppProxy', () async {
-      final vpn = _RecordingVpn();
-      var currentProxy = AppProxyConfig.normalized(
-        mode: AppProxyMode.allow,
-        allowPackages: ['com.example.one'],
-      );
-      final backend = _TestAndroidBackend(
-        vpn.record,
-        appProxy: () => currentProxy,
-      )
-        ..tunSpecs['n1'] = const _FakeTunMember(
-          addresses: ['10.126.126.1/24'],
-          routes: ['10.126.126.0/24'],
+    test(
+      'passes appProxy config on start and rebuilds VPN on applyAppProxy',
+      () async {
+        final vpn = _RecordingVpn();
+        var currentProxy = AppProxyConfig.normalized(
+          mode: AppProxyMode.allow,
+          allowPackages: ['com.example.one'],
         );
-      addTearDown(backend.dispose);
+        final backend =
+            _TestAndroidBackend(vpn.record, appProxy: () => currentProxy)
+              ..tunSpecs['n1'] = const _FakeTunMember(
+                addresses: ['10.126.126.1/24'],
+                routes: ['10.126.126.0/24'],
+              );
+        addTearDown(backend.dispose);
 
-      // No-op when nothing is running.
-      await backend.applyAppProxy(currentProxy);
-      expect(vpn.started, isEmpty);
+        // No-op when nothing is running.
+        await backend.applyAppProxy(currentProxy);
+        expect(vpn.started, isEmpty);
 
-      await backend.start('n1', _network(ipv4: '10.126.126.1/24'));
-      expect(vpn.started.single.appProxyMode, 'allow');
-      expect(vpn.started.single.appProxyPackages, ['com.example.one']);
+        await backend.start('n1', _network(ipv4: '10.126.126.1/24'));
+        expect(vpn.started.single.appProxyMode, 'allow');
+        expect(vpn.started.single.appProxyPackages, ['com.example.one']);
 
-      // Unchanged config does not rebuild.
-      await backend.applyAppProxy(currentProxy);
-      expect(vpn.started.length, 1);
+        // Unchanged config does not rebuild.
+        await backend.applyAppProxy(currentProxy);
+        expect(vpn.started.length, 1);
 
-      // Changed config rebuilds VPN.
-      currentProxy = AppProxyConfig.normalized(
-        mode: AppProxyMode.deny,
-        denyPackages: ['com.example.two'],
-      );
-      await backend.applyAppProxy(currentProxy);
-      expect(vpn.started.length, 2);
-      expect(vpn.started.last.appProxyMode, 'deny');
-      expect(vpn.started.last.appProxyPackages, ['com.example.two']);
-    });
+        // Changed config rebuilds VPN.
+        currentProxy = AppProxyConfig.normalized(
+          mode: AppProxyMode.deny,
+          denyPackages: ['com.example.two'],
+        );
+        await backend.applyAppProxy(currentProxy);
+        expect(vpn.started.length, 2);
+        expect(vpn.started.last.appProxyMode, 'deny');
+        expect(vpn.started.last.appProxyPackages, ['com.example.two']);
+      },
+    );
 
     test(
       'uses network count label when two disjoint TUN networks run together',
@@ -845,94 +831,83 @@ void main() {
       },
     );
 
-    test(
-      're-attaches surviving member onto new fd when dirty retry fails with unchanged VPN geometry',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        var currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
-        final backend = _TestAndroidBackend(
-          vpn.record,
-          appProxy: () => currentProxy,
-        )
-          ..tunSpecs['n1'] = const _FakeTunMember(
-            addresses: ['10.1.0.1/24'],
-            routes: ['10.1.0.0/24'],
-          );
-        addTearDown(backend.dispose);
+    test('re-attaches surviving member onto new fd when dirty retry fails with unchanged VPN geometry', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      var currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
+      final backend =
+          _TestAndroidBackend(vpn.record, appProxy: () => currentProxy)
+            ..tunSpecs['n1'] = const _FakeTunMember(
+              addresses: ['10.1.0.1/24'],
+              routes: ['10.1.0.0/24'],
+            );
+      addTearDown(backend.dispose);
 
-        await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
+      await backend.start('n1', _network(name: 'alpha', ipv4: '10.1.0.1/24'));
 
-        // Cause applyAppProxy to fail before establishing a new VPN fd, leaving
-        // _vpnState.config = all and _dirty = true on fd 9.
-        currentProxy = AppProxyConfig.normalized(
-          mode: AppProxyMode.deny,
-          denyPackages: ['com.example.two'],
-        );
-        vpn.failingNames.add('alpha');
-        await expectLater(
-          backend.applyAppProxy(currentProxy),
-          throwsStateError,
-        );
+      // Cause applyAppProxy to fail before establishing a new VPN fd, leaving
+      // _vpnState.config = all and _dirty = true on fd 9.
+      currentProxy = AppProxyConfig.normalized(
+        mode: AppProxyMode.deny,
+        denyPackages: ['com.example.two'],
+      );
+      vpn.failingNames.add('alpha');
+      await expectLater(backend.applyAppProxy(currentProxy), throwsStateError);
 
-        // Next dirty retry has previous.config == desired ('all'); if primary
-        // attach fails on fd 10, rollback must re-attach 'n1' onto fd 10.
-        vpn.failingNames.clear();
-        currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
-        backend.failNextAttachFd = 10;
-        await backend.collectInfos();
-        await pumpEventQueue();
-        expect(vpn.stops, 0);
-        expect(
-          backend.attachCalls.where((call) => call == (10, 'n1')),
-          hasLength(2),
-        );
+      // Next dirty retry has previous.config == desired ('all'); if primary
+      // attach fails on fd 10, rollback must re-attach 'n1' onto fd 10.
+      vpn.failingNames.clear();
+      currentProxy = AppProxyConfig.normalized(mode: AppProxyMode.all);
+      backend.failNextAttachFd = 10;
+      await backend.collectInfos();
+      await pumpEventQueue();
+      expect(vpn.stops, 0);
+      expect(
+        backend.attachCalls.where((call) => call == (10, 'n1')),
+        hasLength(2),
+      );
 
-        // Dirty flag should now be cleared so the next collectInfos is a no-op.
-        final callsBefore = backend.attachCalls.length;
-        await backend.collectInfos();
-        await pumpEventQueue();
-        expect(backend.attachCalls.length, callsBefore);
-      },
-    );
+      // Dirty flag should now be cleared so the next collectInfos is a no-op.
+      final callsBefore = backend.attachCalls.length;
+      await backend.collectInfos();
+      await pumpEventQueue();
+      expect(backend.attachCalls.length, callsBefore);
+    });
 
-    test(
-      'patchConfig reconciles VPN only when MobileTunConfig changes and skips localOnly',
-      () async {
-        final vpn = _RecordingVpn(nextFd: 9);
-        final backend = _TestAndroidBackend(vpn.record)
-          ..tunSpecs['n1'] = const _FakeTunMember(
-            addresses: ['10.1.0.1/24'],
-            routes: ['10.1.0.0/24'],
-          );
-        addTearDown(backend.dispose);
-
-        final initial = _network(name: 'alpha', ipv4: '10.1.0.1/24');
-        await backend.start('n1', initial);
-        expect(vpn.started, hasLength(1));
-
-        // Local-only change: does not patch EasyTier or touch VPN.
-        final localOnly = initial.copy()..autoStart = true;
-        await backend.patchConfig('n1', initial, localOnly);
-        expect(backend.patched, isEmpty);
-        expect(vpn.started, hasLength(1));
-
-        // Hot-patch with unchanged MobileTunConfig: patches EasyTier, no VPN restart.
-        final hostChanged = localOnly.copy()..hostname = 'phone-host';
-        await backend.patchConfig('n1', localOnly, hostChanged);
-        expect(backend.patched, hasLength(1));
-        expect(vpn.started, hasLength(1));
-
-        // Hot-patch that alters routes reported by MobileTunConfig: reconciles VPN.
-        backend.tunSpecs['n1'] = const _FakeTunMember(
+    test('patchConfig reconciles VPN only when MobileTunConfig changes and skips localOnly', () async {
+      final vpn = _RecordingVpn(nextFd: 9);
+      final backend = _TestAndroidBackend(vpn.record)
+        ..tunSpecs['n1'] = const _FakeTunMember(
           addresses: ['10.1.0.1/24'],
-          routes: ['10.1.0.0/24', '192.168.50.0/24'],
+          routes: ['10.1.0.0/24'],
         );
-        final routeChanged = hostChanged.copy()..routes = ['192.168.50.0/24'];
-        await backend.patchConfig('n1', hostChanged, routeChanged);
-        expect(backend.patched, hasLength(2));
-        expect(vpn.started, hasLength(2));
-        expect(vpn.started.last.routes, ['10.1.0.0/24', '192.168.50.0/24']);
-      },
-    );
+      addTearDown(backend.dispose);
+
+      final initial = _network(name: 'alpha', ipv4: '10.1.0.1/24');
+      await backend.start('n1', initial);
+      expect(vpn.started, hasLength(1));
+
+      // Local-only change: does not patch EasyTier or touch VPN.
+      final localOnly = initial.copy()..autoStart = true;
+      await backend.patchConfig('n1', initial, localOnly);
+      expect(backend.patched, isEmpty);
+      expect(vpn.started, hasLength(1));
+
+      // Hot-patch with unchanged MobileTunConfig: patches EasyTier, no VPN restart.
+      final hostChanged = localOnly.copy()..hostname = 'phone-host';
+      await backend.patchConfig('n1', localOnly, hostChanged);
+      expect(backend.patched, hasLength(1));
+      expect(vpn.started, hasLength(1));
+
+      // Hot-patch that alters routes reported by MobileTunConfig: reconciles VPN.
+      backend.tunSpecs['n1'] = const _FakeTunMember(
+        addresses: ['10.1.0.1/24'],
+        routes: ['10.1.0.0/24', '192.168.50.0/24'],
+      );
+      final routeChanged = hostChanged.copy()..routes = ['192.168.50.0/24'];
+      await backend.patchConfig('n1', hostChanged, routeChanged);
+      expect(backend.patched, hasLength(2));
+      expect(vpn.started, hasLength(2));
+      expect(vpn.started.last.routes, ['10.1.0.0/24', '192.168.50.0/24']);
+    });
   });
 }

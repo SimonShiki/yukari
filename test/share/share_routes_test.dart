@@ -38,10 +38,7 @@ void main() {
   });
 
   test('guest send path encodes mode and optional credential id', () {
-    expect(
-      shareGuestSendPath('n1'),
-      '/share/send/network/n1?mode=guest',
-    );
+    expect(shareGuestSendPath('n1'), '/share/send/network/n1?mode=guest');
     expect(
       shareGuestSendPath('n1', credentialId: 'guest-1'),
       '/share/send/network/n1?mode=guest&credential=guest-1',

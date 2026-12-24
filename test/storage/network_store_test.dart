@@ -65,25 +65,28 @@ void main() {
     expect(network.additionalConfiguration['extra'], 1);
   });
 
-  test('Network.fromJson({}) populates all defaults and mutable collections', () {
-    final network = Network.fromJson({});
-    expect(network.networkName, 'youkai-boundaries');
-    expect(network.dhcp, isTrue);
-    expect(network.dhcpv6, isFalse);
-    expect(network.autoStart, isFalse);
-    expect(network.flags.mtu, 1380);
-    expect(network.createdAt, isNotNull);
-    expect(network.updatedAt, isNotNull);
+  test(
+    'Network.fromJson({}) populates all defaults and mutable collections',
+    () {
+      final network = Network.fromJson({});
+      expect(network.networkName, 'youkai-boundaries');
+      expect(network.dhcp, isTrue);
+      expect(network.dhcpv6, isFalse);
+      expect(network.autoStart, isFalse);
+      expect(network.flags.mtu, 1380);
+      expect(network.createdAt, isNotNull);
+      expect(network.updatedAt, isNotNull);
 
-    network.nodes.add(
-      Node(name: 'peer', url: Uri.parse('tcp://example.com:11010')),
-    );
-    network.listeners.add('tcp://0.0.0.0:11010');
-    network.additionalFlags['k'] = 'v';
-    network.additionalConfiguration['k'] = 'v';
-    expect(network.nodes, hasLength(1));
-    expect(network.listeners, hasLength(1));
-  });
+      network.nodes.add(
+        Node(name: 'peer', url: Uri.parse('tcp://example.com:11010')),
+      );
+      network.listeners.add('tcp://0.0.0.0:11010');
+      network.additionalFlags['k'] = 'v';
+      network.additionalConfiguration['k'] = 'v';
+      expect(network.nodes, hasLength(1));
+      expect(network.listeners, hasLength(1));
+    },
+  );
 
   test('a missing file holds no networks', () async {
     expect(await temporaryStore().load(), isEmpty);

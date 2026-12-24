@@ -77,61 +77,70 @@ void main() {
     expect(backend.collects, collectsBefore + 1);
   });
 
-  test('rolls back saved config and reports message on patch failure', () async {
-    await seedNetworks();
-    final backend = CountingBackend()..patchError = StateError('rpc boom');
-    final previous = saved.networks.peek()['n1']!;
-    final next = previous.copy()..hostname = 'bad-host';
-    final messages = <String>[];
+  test(
+    'rolls back saved config and reports message on patch failure',
+    () async {
+      await seedNetworks();
+      final backend = CountingBackend()..patchError = StateError('rpc boom');
+      final previous = saved.networks.peek()['n1']!;
+      final next = previous.copy()..hostname = 'bad-host';
+      final messages = <String>[];
 
-    final ok = await persistAndHotPatchNetwork(
-      id: 'n1',
-      previous: previous,
-      next: next,
-      backend: backend,
-      isRunning: () => true,
-      showMessage: messages.add,
-    );
+      final ok = await persistAndHotPatchNetwork(
+        id: 'n1',
+        previous: previous,
+        next: next,
+        backend: backend,
+        isRunning: () => true,
+        showMessage: messages.add,
+      );
 
-    expect(ok, isFalse);
-    expect((await persisted('n1')).hostname, isNull);
-    expect(backend.collects, 0);
-    expect(
-      messages.single,
-      contains(strings.controllerNetworkPatch('alpha', 'Bad state: rpc boom')),
-    );
-  });
+      expect(ok, isFalse);
+      expect((await persisted('n1')).hostname, isNull);
+      expect(backend.collects, 0);
+      expect(
+        messages.single,
+        contains(
+          strings.controllerNetworkPatch('alpha', 'Bad state: rpc boom'),
+        ),
+      );
+    },
+  );
 
-  test('suppresses messages when disposed and swallows refresh errors', () async {
-    await seedNetworks();
-    final previous = saved.networks.peek()['n1']!;
-    final next = previous.copy()..hostname = 'ok-host';
-    final messages = <String>[];
+  test(
+    'suppresses messages when disposed and swallows refresh errors',
+    () async {
+      await seedNetworks();
+      final previous = saved.networks.peek()['n1']!;
+      final next = previous.copy()..hostname = 'ok-host';
+      final messages = <String>[];
 
-    final failBackend = CountingBackend()..patchError = StateError('rpc boom');
-    final failed = await persistAndHotPatchNetwork(
-      id: 'n1',
-      previous: previous,
-      next: next,
-      backend: failBackend,
-      isRunning: () => true,
-      showMessage: messages.add,
-      isDisposed: () => true,
-    );
-    expect(failed, isFalse);
-    expect(messages, isEmpty);
+      final failBackend = CountingBackend()
+        ..patchError = StateError('rpc boom');
+      final failed = await persistAndHotPatchNetwork(
+        id: 'n1',
+        previous: previous,
+        next: next,
+        backend: failBackend,
+        isRunning: () => true,
+        showMessage: messages.add,
+        isDisposed: () => true,
+      );
+      expect(failed, isFalse);
+      expect(messages, isEmpty);
 
-    final refreshFailBackend = CountingBackend(failCollect: true);
-    final ok = await persistAndHotPatchNetwork(
-      id: 'n1',
-      previous: previous,
-      next: next,
-      backend: refreshFailBackend,
-      isRunning: () => true,
-      showMessage: messages.add,
-    );
-    expect(ok, isTrue);
-    expect(messages, isEmpty);
-    expect(refreshFailBackend.patched, hasLength(1));
-  });
+      final refreshFailBackend = CountingBackend(failCollect: true);
+      final ok = await persistAndHotPatchNetwork(
+        id: 'n1',
+        previous: previous,
+        next: next,
+        backend: refreshFailBackend,
+        isRunning: () => true,
+        showMessage: messages.add,
+      );
+      expect(ok, isTrue);
+      expect(messages, isEmpty);
+      expect(refreshFailBackend.patched, hasLength(1));
+    },
+  );
 }

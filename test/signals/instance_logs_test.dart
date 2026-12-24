@@ -52,24 +52,27 @@ void main() {
     expect(instanceLogs('n1').value.map((e) => e.seq), [7, 6, 5, 4, 3, 2, 1]);
   });
 
-  test('resets cursor and history when latestSeq regresses after restart', () async {
-    final backend = FakeBackend();
-    addTearDown(backend.dispose);
+  test(
+    'resets cursor and history when latestSeq regresses after restart',
+    () async {
+      final backend = FakeBackend();
+      addTearDown(backend.dispose);
 
-    backend.pushEvent('n1', {'PeerAdded': 1});
-    backend.pushEvent('n1', {'PeerAdded': 2});
-    backend.pushEvent('n1', {'PeerAdded': 3});
-    await drainInstanceLogs('n1', backend);
-    expect(instanceLogs('n1').value.map((e) => e.seq), [3, 2, 1]);
+      backend.pushEvent('n1', {'PeerAdded': 1});
+      backend.pushEvent('n1', {'PeerAdded': 2});
+      backend.pushEvent('n1', {'PeerAdded': 3});
+      await drainInstanceLogs('n1', backend);
+      expect(instanceLogs('n1').value.map((e) => e.seq), [3, 2, 1]);
 
-    backend.resetEvents('n1');
-    backend.pushEvent('n1', {'PeerAdded': 99});
-    await drainInstanceLogs('n1', backend);
-    final logs = instanceLogs('n1').value;
-    expect(logs, hasLength(1));
-    expect(logs.single.seq, 1);
-    expect(logs.single.payload, 99);
-  });
+      backend.resetEvents('n1');
+      backend.pushEvent('n1', {'PeerAdded': 99});
+      await drainInstanceLogs('n1', backend);
+      final logs = instanceLogs('n1').value;
+      expect(logs, hasLength(1));
+      expect(logs.single.seq, 1);
+      expect(logs.single.payload, 99);
+    },
+  );
 
   test('caps history at maxLogEntries', () async {
     final backend = FakeBackend();
@@ -85,21 +88,24 @@ void main() {
     expect(logs.last.seq, 6);
   });
 
-  test('clearInstanceLogs resets cursor and cancels stale in-flight drain', () async {
-    final backend = _DelayedDrainBackend();
-    addTearDown(backend.dispose);
-    backend.pushEvent('n1', {'PeerAdded': 1});
+  test(
+    'clearInstanceLogs resets cursor and cancels stale in-flight drain',
+    () async {
+      final backend = _DelayedDrainBackend();
+      addTearDown(backend.dispose);
+      backend.pushEvent('n1', {'PeerAdded': 1});
 
-    final pending = drainInstanceLogs('n1', backend);
-    clearInstanceLogs('n1');
-    backend.release();
-    await pending;
+      final pending = drainInstanceLogs('n1', backend);
+      clearInstanceLogs('n1');
+      backend.release();
+      await pending;
 
-    expect(instanceLogs('n1').value, isEmpty);
+      expect(instanceLogs('n1').value, isEmpty);
 
-    await drainInstanceLogs('n1', backend);
-    expect(instanceLogs('n1').value.map((e) => e.seq), [1]);
-  });
+      await drainInstanceLogs('n1', backend);
+      expect(instanceLogs('n1').value.map((e) => e.seq), [1]);
+    },
+  );
 
   test('missing instance preserves currently visible logs', () async {
     final backend = FakeBackend();

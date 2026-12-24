@@ -62,366 +62,386 @@ AclConfig _sampleAcl() => AclConfig(
 void main() {
   useDeterministicCursor();
 
-  testWidgets('NetworkInstancePage hides shield action when network has no ACL', (
-    tester,
-  ) async {
-    await tester.runAsync(() => seedWith({'n1': seededNetwork()}));
-    final controller = NetworkInstanceController(
-      id: 'n1',
-      backend: FakeBackend(collected: () => {'n1': {'running': true}}),
-    );
-    addTearDown(controller.dispose);
-
-    await pumpApp(
-      tester,
-      NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
-    );
-    await tester.runAsync(controller.refresh);
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
-    expect(find.byType(M3EFab), findsOneWidget);
-    expect(find.byType(M3EFabMenu), findsNothing);
-  });
-
-  testWidgets('NetworkInstancePage hides shield action when ACL network is stopped', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => seedWith({'n1': seededNetwork()..acl = _sampleAcl()}),
-    );
-    final controller = NetworkInstanceController(
-      id: 'n1',
-      backend: FakeBackend(collected: () => {}),
-    );
-    addTearDown(controller.dispose);
-
-    await pumpApp(
-      tester,
-      NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
-    );
-    await tester.runAsync(controller.refresh);
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
-  });
-
-  testWidgets('shield action opens AclStatsPage, shows hits/conn_track, refreshes, and navigates to edit', (
-    tester,
-  ) async {
-    final acl = _sampleAcl();
-    await tester.runAsync(() => seedWith({'n1': seededNetwork()..acl = acl}));
-
-    final backend = _CountingAclBackend(
-      collected: () => {'n1': {'running': true}},
-    );
-    backend.aclStats['n1'] = AclStats(
-      rules: [
-        AclRuleStat(
-          rule: acl.chains.single.rules[0],
-          packetCount: 15,
-          byteCount: 3072,
-        ),
-        AclRuleStat(
-          rule: acl.chains.single.rules[1],
-          packetCount: 0,
-          byteCount: 0,
-        ),
-        AclRuleStat(
-          rule: AclRule(
-            name: 'tcp_whitelist',
-            priority: 1000,
-            protocol: AclProtocol.tcp,
-            ports: ['443'],
-            action: AclAction.allow,
-          ),
-          packetCount: 4,
-          byteCount: 512,
-        ),
-      ],
-      connTrack: [
-        const AclConnTrackEntry(
-          srcAddr: '10.144.0.2:51234',
-          dstAddr: '10.144.0.1:22',
-          protocol: AclProtocol.tcp,
-          state: 'Established',
-          packetCount: 15,
-          byteCount: 3072,
-        ),
-      ],
-    );
-
-    var edited = 0;
-    final controller = NetworkInstanceController(
-      id: 'n1',
-      backend: backend,
-      refreshInterval: const Duration(hours: 1),
-    );
-    addTearDown(controller.dispose);
-    addTearDown(running.initInstances);
-
-    await pumpApp(
-      tester,
-      NetworkInstancePage(
+  testWidgets(
+    'NetworkInstancePage hides shield action when network has no ACL',
+    (tester) async {
+      await tester.runAsync(() => seedWith({'n1': seededNetwork()}));
+      final controller = NetworkInstanceController(
         id: 'n1',
-        controller: controller,
-        onEdit: () => edited++,
-      ),
-    );
-    await tester.runAsync(controller.refresh);
-    await tester.pumpAndSettle();
-
-    // Shield icon visible in AppBar; FAB stays a single edit M3EFab.
-    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
-    expect(find.byType(M3EFab), findsOneWidget);
-    expect(find.byType(M3EFabMenu), findsNothing);
-
-    await tester.tap(find.byTooltip(strings.aclStatsAction));
-    await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AclStatsPage), findsOneWidget);
-    expect(find.text('inbound_guard'), findsOneWidget);
-    expect(find.text('15 pkts · 3.0 KB'), findsOneWidget);
-    expect(find.text('0 pkts · 0 B'), findsOneWidget);
-    expect(find.text(strings.aclStatsOtherRules), findsOneWidget);
-    expect(find.text('4 pkts · 512 B'), findsOneWidget);
-    expect(find.text('19'), findsOneWidget);
-    expect(find.text('3.5 KB'), findsOneWidget);
-
-    // Expand connection tracking.
-    expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsNothing);
-    await tapVisible(tester, find.text(strings.aclStatsConnTrackTitle));
-    expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsOneWidget);
-    expect(find.text(strings.aclStatsConnStateEstablished), findsOneWidget);
-
-    // Manual refresh updates counts.
-    final beforeCalls = backend.statsCalls;
-    backend.aclStats['n1'] = AclStats(
-      rules: [
-        AclRuleStat(
-          rule: acl.chains.single.rules[0],
-          packetCount: 25,
-          byteCount: 5120,
+        backend: FakeBackend(
+          collected: () => {
+            'n1': {'running': true},
+          },
         ),
-      ],
-      connTrack: backend.aclStats['n1']!.connTrack,
-    );
-    await tester.tap(find.byTooltip(strings.aclStatsRefresh));
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(backend.statsCalls, greaterThan(beforeCalls));
-    expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+      );
+      addTearDown(controller.dispose);
 
-    // Edit action pops AclStatsPage and invokes onEdit.
-    await tester.tap(find.byTooltip(strings.commonEdit));
-    await tester.pumpAndSettle();
-    expect(find.byType(AclStatsPage), findsNothing);
-    expect(edited, 1);
-  });
+      await pumpApp(
+        tester,
+        NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.pumpAndSettle();
 
-  testWidgets('periodic stats poll updates only changed hit badges and metrics', (
-    tester,
-  ) async {
-    final acl = _sampleAcl();
-    final net = seededNetwork()..acl = acl;
-    await tester.runAsync(() => seedWith({'n1': net}));
+      expect(find.byIcon(Icons.shield_outlined), findsNothing);
+      expect(find.byType(M3EFab), findsOneWidget);
+      expect(find.byType(M3EFabMenu), findsNothing);
+    },
+  );
 
-    final backend = _CountingAclBackend();
-    backend.aclStats['n1'] = AclStats(
-      rules: [
-        AclRuleStat(
-          rule: acl.chains.single.rules[0],
-          packetCount: 15,
-          byteCount: 3072,
+  testWidgets(
+    'NetworkInstancePage hides shield action when ACL network is stopped',
+    (tester) async {
+      await tester.runAsync(
+        () => seedWith({'n1': seededNetwork()..acl = _sampleAcl()}),
+      );
+      final controller = NetworkInstanceController(
+        id: 'n1',
+        backend: FakeBackend(collected: () => {}),
+      );
+      addTearDown(controller.dispose);
+
+      await pumpApp(
+        tester,
+        NetworkInstancePage(id: 'n1', controller: controller, onEdit: () {}),
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shield action opens AclStatsPage, shows hits/conn_track, refreshes, and navigates to edit',
+    (tester) async {
+      final acl = _sampleAcl();
+      await tester.runAsync(() => seedWith({'n1': seededNetwork()..acl = acl}));
+
+      final backend = _CountingAclBackend(
+        collected: () => {
+          'n1': {'running': true},
+        },
+      );
+      backend.aclStats['n1'] = AclStats(
+        rules: [
+          AclRuleStat(
+            rule: acl.chains.single.rules[0],
+            packetCount: 15,
+            byteCount: 3072,
+          ),
+          AclRuleStat(
+            rule: acl.chains.single.rules[1],
+            packetCount: 0,
+            byteCount: 0,
+          ),
+          AclRuleStat(
+            rule: AclRule(
+              name: 'tcp_whitelist',
+              priority: 1000,
+              protocol: AclProtocol.tcp,
+              ports: ['443'],
+              action: AclAction.allow,
+            ),
+            packetCount: 4,
+            byteCount: 512,
+          ),
+        ],
+        connTrack: [
+          const AclConnTrackEntry(
+            srcAddr: '10.144.0.2:51234',
+            dstAddr: '10.144.0.1:22',
+            protocol: AclProtocol.tcp,
+            state: 'Established',
+            packetCount: 15,
+            byteCount: 3072,
+          ),
+        ],
+      );
+
+      var edited = 0;
+      final controller = NetworkInstanceController(
+        id: 'n1',
+        backend: backend,
+        refreshInterval: const Duration(hours: 1),
+      );
+      addTearDown(controller.dispose);
+      addTearDown(running.initInstances);
+
+      await pumpApp(
+        tester,
+        NetworkInstancePage(
+          id: 'n1',
+          controller: controller,
+          onEdit: () => edited++,
         ),
-        AclRuleStat(
-          rule: acl.chains.single.rules[1],
-          packetCount: 4,
-          byteCount: 512,
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.pumpAndSettle();
+
+      // Shield icon visible in AppBar; FAB stays a single edit M3EFab.
+      expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+      expect(find.byType(M3EFab), findsOneWidget);
+      expect(find.byType(M3EFabMenu), findsNothing);
+
+      await tester.tap(find.byTooltip(strings.aclStatsAction));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AclStatsPage), findsOneWidget);
+      expect(find.text('inbound_guard'), findsOneWidget);
+      expect(find.text('15 pkts · 3.0 KB'), findsOneWidget);
+      expect(find.text('0 pkts · 0 B'), findsOneWidget);
+      expect(find.text(strings.aclStatsOtherRules), findsOneWidget);
+      expect(find.text('4 pkts · 512 B'), findsOneWidget);
+      expect(find.text('19'), findsOneWidget);
+      expect(find.text('3.5 KB'), findsOneWidget);
+
+      // Expand connection tracking.
+      expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsNothing);
+      await tapVisible(tester, find.text(strings.aclStatsConnTrackTitle));
+      expect(find.text('10.144.0.2:51234 → 10.144.0.1:22'), findsOneWidget);
+      expect(find.text(strings.aclStatsConnStateEstablished), findsOneWidget);
+
+      // Manual refresh updates counts.
+      final beforeCalls = backend.statsCalls;
+      backend.aclStats['n1'] = AclStats(
+        rules: [
+          AclRuleStat(
+            rule: acl.chains.single.rules[0],
+            packetCount: 25,
+            byteCount: 5120,
+          ),
+        ],
+        connTrack: backend.aclStats['n1']!.connTrack,
+      );
+      await tester.tap(find.byTooltip(strings.aclStatsRefresh));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(backend.statsCalls, greaterThan(beforeCalls));
+      expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+
+      // Edit action pops AclStatsPage and invokes onEdit.
+      await tester.tap(find.byTooltip(strings.commonEdit));
+      await tester.pumpAndSettle();
+      expect(find.byType(AclStatsPage), findsNothing);
+      expect(edited, 1);
+    },
+  );
+
+  testWidgets(
+    'periodic stats poll updates only changed hit badges and metrics',
+    (tester) async {
+      final acl = _sampleAcl();
+      final net = seededNetwork()..acl = acl;
+      await tester.runAsync(() => seedWith({'n1': net}));
+
+      final backend = _CountingAclBackend();
+      backend.aclStats['n1'] = AclStats(
+        rules: [
+          AclRuleStat(
+            rule: acl.chains.single.rules[0],
+            packetCount: 15,
+            byteCount: 3072,
+          ),
+          AclRuleStat(
+            rule: acl.chains.single.rules[1],
+            packetCount: 4,
+            byteCount: 512,
+          ),
+        ],
+        connTrack: const [
+          AclConnTrackEntry(
+            srcAddr: '10.144.0.2:51234',
+            dstAddr: '10.144.0.1:22',
+            protocol: AclProtocol.tcp,
+            state: 'Established',
+            packetCount: 15,
+            byteCount: 3072,
+          ),
+        ],
+      );
+      final runningInstances = signal<Map<String, Instance>>({
+        'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+      });
+      final controller = AclStatsController(
+        id: 'n1',
+        backend: backend,
+        runningInstances: runningInstances,
+        refreshInterval: const Duration(hours: 1),
+      );
+      addTearDown(controller.dispose);
+
+      await pumpApp(
+        tester,
+        AclStatsPage(id: 'n1', controller: controller),
+        settle: false,
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      final scrollBefore = tester.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView),
+      );
+      final stripBefore = tester.widget<AclStatsOverviewStrip>(
+        find.byType(AclStatsOverviewStrip),
+      );
+      final chainsBefore = tester.widget<AclStatsChainsSection>(
+        find.byType(AclStatsChainsSection),
+      );
+      final connTrackBefore = tester.widget<AclConnTrackSection>(
+        find.byType(AclConnTrackSection),
+      );
+      final activeCountBefore = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(AclStatsOverviewStrip),
+          matching: find.text('1'),
         ),
-      ],
-      connTrack: const [
-        AclConnTrackEntry(
-          srcAddr: '10.144.0.2:51234',
-          dstAddr: '10.144.0.1:22',
-          protocol: AclProtocol.tcp,
-          state: 'Established',
-          packetCount: 15,
-          byteCount: 3072,
-        ),
-      ],
-    );
-    final runningInstances = signal<Map<String, Instance>>({
-      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
-    });
-    final controller = AclStatsController(
-      id: 'n1',
-      backend: backend,
-      runningInstances: runningInstances,
-      refreshInterval: const Duration(hours: 1),
-    );
-    addTearDown(controller.dispose);
+      );
+      final chainTitleBefore = tester.widget<Text>(find.text('inbound_guard'));
+      final ruleSummaryBefore = tester.widget<Text>(
+        find.text('To :22 · Stateful'),
+      );
 
-    await pumpApp(
-      tester,
-      AclStatsPage(id: 'n1', controller: controller),
-      settle: false,
-    );
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
+      // Non-manual poll increments only rule 0; connTrack count stays 1.
+      backend.aclStats['n1'] = AclStats(
+        rules: [
+          AclRuleStat(
+            rule: acl.chains.single.rules[0],
+            packetCount: 25,
+            byteCount: 5120,
+          ),
+          AclRuleStat(
+            rule: acl.chains.single.rules[1],
+            packetCount: 4,
+            byteCount: 512,
+          ),
+        ],
+        connTrack: backend.aclStats['n1']!.connTrack,
+      );
+      await tester.runAsync(controller.refresh);
+      await tester.pump();
 
-    final scrollBefore = tester.widget<SingleChildScrollView>(
-      find.byType(SingleChildScrollView),
-    );
-    final stripBefore = tester.widget<AclStatsOverviewStrip>(
-      find.byType(AclStatsOverviewStrip),
-    );
-    final chainsBefore = tester.widget<AclStatsChainsSection>(
-      find.byType(AclStatsChainsSection),
-    );
-    final connTrackBefore = tester.widget<AclConnTrackSection>(
-      find.byType(AclConnTrackSection),
-    );
-    final activeCountBefore = tester.widget<Text>(
-      find.descendant(
-        of: find.byType(AclStatsOverviewStrip),
-        matching: find.text('1'),
-      ),
-    );
-    final chainTitleBefore = tester.widget<Text>(find.text('inbound_guard'));
-    final ruleSummaryBefore = tester.widget<Text>(
-      find.text('To :22 · Stateful'),
-    );
+      expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
+      expect(find.text('29'), findsOneWidget);
+      expect(find.text('5.5 KB'), findsOneWidget);
 
-    // Non-manual poll increments only rule 0; connTrack count stays 1.
-    backend.aclStats['n1'] = AclStats(
-      rules: [
-        AclRuleStat(
-          rule: acl.chains.single.rules[0],
-          packetCount: 25,
-          byteCount: 5120,
-        ),
-        AclRuleStat(
-          rule: acl.chains.single.rules[1],
-          packetCount: 4,
-          byteCount: 512,
-        ),
-      ],
-      connTrack: backend.aclStats['n1']!.connTrack,
-    );
-    await tester.runAsync(controller.refresh);
-    await tester.pump();
-
-    expect(find.text('25 pkts · 5.0 KB'), findsOneWidget);
-    expect(find.text('29'), findsOneWidget);
-    expect(find.text('5.5 KB'), findsOneWidget);
-
-    expect(
-      identical(
-        scrollBefore,
-        tester.widget<SingleChildScrollView>(find.byType(SingleChildScrollView)),
-      ),
-      isTrue,
-      reason: 'poll must not rebuild the outer SingleChildScrollView',
-    );
-    expect(
-      identical(
-        stripBefore,
-        tester.widget<AclStatsOverviewStrip>(find.byType(AclStatsOverviewStrip)),
-      ),
-      isTrue,
-    );
-    expect(
-      identical(
-        chainsBefore,
-        tester.widget<AclStatsChainsSection>(find.byType(AclStatsChainsSection)),
-      ),
-      isTrue,
-    );
-    expect(
-      identical(
-        connTrackBefore,
-        tester.widget<AclConnTrackSection>(find.byType(AclConnTrackSection)),
-      ),
-      isTrue,
-    );
-    expect(
-      identical(
-        activeCountBefore,
-        tester.widget<Text>(
-          find.descendant(
-            of: find.byType(AclStatsOverviewStrip),
-            matching: find.text('1'),
+      expect(
+        identical(
+          scrollBefore,
+          tester.widget<SingleChildScrollView>(
+            find.byType(SingleChildScrollView),
           ),
         ),
-      ),
-      isTrue,
-      reason: 'unchanged active connection metric must not rebuild',
-    );
-    expect(
-      identical(chainTitleBefore, tester.widget<Text>(find.text('inbound_guard'))),
-      isTrue,
-    );
-    expect(
-      identical(
-        ruleSummaryBefore,
-        tester.widget<Text>(find.text('To :22 · Stateful')),
-      ),
-      isTrue,
-    );
-  });
+        isTrue,
+        reason: 'poll must not rebuild the outer SingleChildScrollView',
+      );
+      expect(
+        identical(
+          stripBefore,
+          tester.widget<AclStatsOverviewStrip>(
+            find.byType(AclStatsOverviewStrip),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          chainsBefore,
+          tester.widget<AclStatsChainsSection>(
+            find.byType(AclStatsChainsSection),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          connTrackBefore,
+          tester.widget<AclConnTrackSection>(find.byType(AclConnTrackSection)),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          activeCountBefore,
+          tester.widget<Text>(
+            find.descendant(
+              of: find.byType(AclStatsOverviewStrip),
+              matching: find.text('1'),
+            ),
+          ),
+        ),
+        isTrue,
+        reason: 'unchanged active connection metric must not rebuild',
+      );
+      expect(
+        identical(
+          chainTitleBefore,
+          tester.widget<Text>(find.text('inbound_guard')),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          ruleSummaryBefore,
+          tester.widget<Text>(find.text('To :22 · Stateful')),
+        ),
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('restarting instance shows loading indicator instead of unavailable state', (
-    tester,
-  ) async {
-    final acl = _sampleAcl();
-    final net = seededNetwork()..acl = acl;
-    await tester.runAsync(() => seedWith({'n1': net}));
+  testWidgets(
+    'restarting instance shows loading indicator instead of unavailable state',
+    (tester) async {
+      final acl = _sampleAcl();
+      final net = seededNetwork()..acl = acl;
+      await tester.runAsync(() => seedWith({'n1': net}));
 
-    final backend = _CountingAclBackend();
-    backend.aclStats['n1'] = const AclStats();
-    final runningInstances = signal<Map<String, Instance>>({
-      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
-    });
-    final controller = AclStatsController(
-      id: 'n1',
-      backend: backend,
-      runningInstances: runningInstances,
-      refreshInterval: const Duration(hours: 1),
-    );
-    addTearDown(controller.dispose);
+      final backend = _CountingAclBackend();
+      backend.aclStats['n1'] = const AclStats();
+      final runningInstances = signal<Map<String, Instance>>({
+        'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+      });
+      final controller = AclStatsController(
+        id: 'n1',
+        backend: backend,
+        runningInstances: runningInstances,
+        refreshInterval: const Duration(hours: 1),
+      );
+      addTearDown(controller.dispose);
 
-    await pumpApp(
-      tester,
-      AclStatsPage(id: 'n1', controller: controller),
-      settle: false,
-    );
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(find.text('inbound_guard'), findsOneWidget);
+      await pumpApp(
+        tester,
+        AclStatsPage(id: 'n1', controller: controller),
+        settle: false,
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('inbound_guard'), findsOneWidget);
 
-    runningInstances.value = const {};
-    await tester.pump();
-    expect(find.text(strings.networkNotRunning), findsOneWidget);
+      runningInstances.value = const {};
+      await tester.pump();
+      expect(find.text(strings.networkNotRunning), findsOneWidget);
 
-    final completer = Completer<AclStats?>();
-    backend.pending = completer;
-    runningInstances.value = {
-      'n1': Instance.fromJsonAndNetwork({'running': true}, net),
-    };
-    await tester.pump();
-    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
-    expect(find.text(strings.aclStatsUnavailableTitle), findsNothing);
+      final completer = Completer<AclStats?>();
+      backend.pending = completer;
+      runningInstances.value = {
+        'n1': Instance.fromJsonAndNetwork({'running': true}, net),
+      };
+      await tester.pump();
+      expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+      expect(find.text(strings.aclStatsUnavailableTitle), findsNothing);
 
-    completer.complete(const AclStats());
-    backend.pending = null;
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(find.text('inbound_guard'), findsOneWidget);
-  });
+      completer.complete(const AclStats());
+      backend.pending = null;
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('inbound_guard'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'identical poll triggers zero rebuilds and single-rule increment skips sibling badges, unmatched section, and expanded connTrack',

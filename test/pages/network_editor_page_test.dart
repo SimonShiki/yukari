@@ -981,15 +981,10 @@ void main() {
   ) async {
     await tester.runAsync(
       () => seedWith({
-        'n1': seededNetwork(
-          listeners: ['tcp://0.0.0.0:11010'],
-        ),
+        'n1': seededNetwork(listeners: ['tcp://0.0.0.0:11010']),
         'n2': Network()
           ..networkName = 'beta'
-          ..listeners = [
-            'tcp://0.0.0.0:11010',
-            'tcp://0.0.0.0:11011',
-          ],
+          ..listeners = ['tcp://0.0.0.0:11010', 'tcp://0.0.0.0:11011'],
       }),
     );
     await pumpEditor(tester);
@@ -1029,9 +1024,7 @@ void main() {
   ) async {
     await tester.runAsync(
       () => seedWith({
-        'n1': seededNetwork(
-          listeners: ['quic://0.0.0.0:13013'],
-        ),
+        'n1': seededNetwork(listeners: ['quic://0.0.0.0:13013']),
       }),
     );
     await pumpEditor(tester);

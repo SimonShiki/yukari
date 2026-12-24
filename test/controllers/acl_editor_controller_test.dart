@@ -62,7 +62,9 @@ void main() {
     expect(controller.ruleKey(0, 3), keyB);
 
     // Adaptive step when count * 100 > 65535 (e.g. 700 rules -> step = 93).
-    final many = [for (var i = 0; i < 700; i++) AclRule(name: 'r$i', priority: i)];
+    final many = [
+      for (var i = 0; i < 700; i++) AclRule(name: 'r$i', priority: i),
+    ];
     controller.updateChain(
       0,
       controller.chains.value.single.copyWith(rules: many),
@@ -149,23 +151,21 @@ void main() {
     expect(controller.members.value, ['visitor']);
     expect(controller.rulesReferencingGroupCount('guest'), 0);
     expect(controller.rulesReferencingGroupCount('visitor'), 1);
-    expect(
-      controller.chains.value.single.rules.single.sourceGroups,
-      ['visitor'],
-    );
-    expect(
-      controller.chains.value.single.rules.single.destinationGroups,
-      ['visitor', 'other'],
-    );
+    expect(controller.chains.value.single.rules.single.sourceGroups, [
+      'visitor',
+    ]);
+    expect(controller.chains.value.single.rules.single.destinationGroups, [
+      'visitor',
+      'other',
+    ]);
 
     // Deleting removes from declares and members while preserving rule refs.
     controller.removeGroup(0);
     expect(controller.declares.value, isEmpty);
     expect(controller.members.value, isEmpty);
-    expect(
-      controller.chains.value.single.rules.single.sourceGroups,
-      ['visitor'],
-    );
+    expect(controller.chains.value.single.rules.single.sourceGroups, [
+      'visitor',
+    ]);
   });
 
   test('selectTab clamps tabIndex to valid range', () {
@@ -226,7 +226,11 @@ void main() {
   test('acl_groups helpers summarize counts and parse tokens', () {
     expect(aclSummaryOf(null), isNull);
     expect(declaredAclGroupsOf(null), isEmpty);
-    expect(parsePortTokens('80, 443\n8000-8100 80'), ['80', '443', '8000-8100']);
+    expect(parsePortTokens('80, 443\n8000-8100 80'), [
+      '80',
+      '443',
+      '8000-8100',
+    ]);
     expect(parseAclTokens(' guest \n\nadmin\nguest'), ['guest', 'admin']);
     final acl = AclConfig(
       group: AclGroupInfo(

@@ -80,9 +80,7 @@ void main() {
     for (final args in commands) {
       final out = StringBuffer();
       final err = StringBuffer();
-      final backend = FakeCliBackend(
-        rawInfos: {'net-1': sampleInstanceJson()},
-      );
+      final backend = FakeCliBackend(rawInfos: {'net-1': sampleInstanceJson()});
       final code = await runYukariCli(
         ['--data-dir', dataDir, ...args],
         environmentBuilder: (dir) =>
@@ -95,38 +93,48 @@ void main() {
     }
   });
 
-  test('config export --include-secrets preserves secrets only when requested', () async {
-    final tomlOut = StringBuffer();
-    final jsonOut = StringBuffer();
-    final backend = FakeCliBackend();
+  test(
+    'config export --include-secrets preserves secrets only when requested',
+    () async {
+      final tomlOut = StringBuffer();
+      final jsonOut = StringBuffer();
+      final backend = FakeCliBackend();
 
-    await runYukariCli(
-      ['--data-dir', dataDir, 'config', 'export', 'net-1', '--include-secrets'],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: tomlOut,
-    );
-    await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        'config',
-        'export',
-        'net-1',
-        '--format',
-        'json',
-        '--include-secrets',
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: jsonOut,
-    );
+      await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          'config',
+          'export',
+          'net-1',
+          '--include-secrets',
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: tomlOut,
+      );
+      await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          'config',
+          'export',
+          'net-1',
+          '--format',
+          'json',
+          '--include-secrets',
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: jsonOut,
+      );
 
-    for (final s in [...sentinels, privateKey32]) {
-      expect(tomlOut.toString(), contains(s));
-      expect(jsonOut.toString(), contains(s));
-    }
-  });
+      for (final s in [...sentinels, privateKey32]) {
+        expect(tomlOut.toString(), contains(s));
+        expect(jsonOut.toString(), contains(s));
+      }
+    },
+  );
 
   test('MCP tools redact all 4 secret types', () async {
     final c2s = StreamController<String>();

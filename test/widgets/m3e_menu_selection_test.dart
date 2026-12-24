@@ -165,121 +165,124 @@ void main() {
     expect(itemColor(tester, 0), colors.secondaryContainer);
   });
 
-  testWidgets('multi-group M3EMenuPanel renders separate elevated cards and selects per group', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'multi-group M3EMenuPanel renders separate elevated cards and selects per group',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    var selected = '';
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [AppLocalizations.delegate],
-        home: Scaffold(
-          body: M3EMenuPanel(
-            groups: [
-              [
-                M3EMenuAction(
-                  label: 'Name',
-                  selected: true,
-                  onPressed: () => selected = 'name',
-                ),
-                M3EMenuAction(
-                  label: 'Package',
-                  onPressed: () => selected = 'package',
-                ),
+      var selected = '';
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [AppLocalizations.delegate],
+          home: Scaffold(
+            body: M3EMenuPanel(
+              groups: [
+                [
+                  M3EMenuAction(
+                    label: 'Name',
+                    selected: true,
+                    onPressed: () => selected = 'name',
+                  ),
+                  M3EMenuAction(
+                    label: 'Package',
+                    onPressed: () => selected = 'package',
+                  ),
+                ],
+                [
+                  M3EMenuAction(
+                    label: 'Ascending',
+                    selected: true,
+                    onPressed: () => selected = 'asc',
+                  ),
+                  M3EMenuAction(
+                    label: 'Descending',
+                    onPressed: () => selected = 'desc',
+                  ),
+                ],
               ],
-              [
-                M3EMenuAction(
-                  label: 'Ascending',
-                  selected: true,
-                  onPressed: () => selected = 'asc',
-                ),
-                M3EMenuAction(
-                  label: 'Descending',
-                  onPressed: () => selected = 'desc',
-                ),
-              ],
-            ],
-            onSelected: (action) => action.onPressed?.call(),
+              onSelected: (action) => action.onPressed?.call(),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(
-      find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
-      findsNWidgets(2),
-    );
-    expect(find.byType(M3ESegmentedColumn), findsNWidgets(2));
-    expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
+        findsNWidgets(2),
+      );
+      expect(find.byType(M3ESegmentedColumn), findsNWidgets(2));
+      expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
 
-    await tester.tap(find.text('Descending'));
-    expect(selected, 'desc');
-  });
+      await tester.tap(find.text('Descending'));
+      expect(selected, 'desc');
+    },
+  );
 
-  testWidgets('closeOnSelect false keeps M3EMenuAnchor open and updates selection', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'closeOnSelect false keeps M3EMenuAnchor open and updates selection',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    var keepOpenSelected = false;
-    var closed = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [AppLocalizations.delegate],
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => M3EMenuAnchor(
-              actions: [
-                M3EMenuAction(
-                  label: 'Stay open',
-                  selected: keepOpenSelected,
-                  closeOnSelect: false,
+      var keepOpenSelected = false;
+      var closed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [AppLocalizations.delegate],
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => M3EMenuAnchor(
+                actions: [
+                  M3EMenuAction(
+                    label: 'Stay open',
+                    selected: keepOpenSelected,
+                    closeOnSelect: false,
+                    onPressed: () =>
+                        setState(() => keepOpenSelected = !keepOpenSelected),
+                  ),
+                  M3EMenuAction(
+                    label: 'Close now',
+                    onPressed: () => closed = true,
+                  ),
+                ],
+                childBuilder: (context, menu) => IconButton(
+                  tooltip: 'Open',
                   onPressed: () =>
-                      setState(() => keepOpenSelected = !keepOpenSelected),
+                      menu.openAt(const Rect.fromLTWH(0, 0, 48, 48)),
+                  icon: const Icon(Icons.filter_list),
                 ),
-                M3EMenuAction(
-                  label: 'Close now',
-                  onPressed: () => closed = true,
-                ),
-              ],
-              childBuilder: (context, menu) => IconButton(
-                tooltip: 'Open',
-                onPressed: () => menu.openAt(const Rect.fromLTWH(0, 0, 48, 48)),
-                icon: const Icon(Icons.filter_list),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.byTooltip('Open'));
-    await tester.pumpAndSettle();
-    expect(find.byType(M3EMenuPanel), findsOneWidget);
+      await tester.tap(find.byTooltip('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
 
-    await tester.tap(find.text('Stay open'));
-    await tester.pumpAndSettle();
-    expect(keepOpenSelected, isTrue);
-    expect(find.byType(M3EMenuPanel), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(M3EMenuPanel),
-        matching: find.byIcon(Icons.check_rounded),
-      ),
-      findsOneWidget,
-    );
+      await tester.tap(find.text('Stay open'));
+      await tester.pumpAndSettle();
+      expect(keepOpenSelected, isTrue);
+      expect(find.byType(M3EMenuPanel), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(M3EMenuPanel),
+          matching: find.byIcon(Icons.check_rounded),
+        ),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('Close now'));
-    await tester.pumpAndSettle();
-    expect(closed, isTrue);
-    expect(find.byType(M3EMenuPanel), findsNothing);
-  });
+      await tester.tap(find.text('Close now'));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(find.byType(M3EMenuPanel), findsNothing);
+    },
+  );
 
   testWidgets('maxLines null allows wrapping without ellipsis truncation', (
     tester,
@@ -295,9 +298,7 @@ void main() {
         localizationsDelegates: const [AppLocalizations.delegate],
         home: Scaffold(
           body: M3EMenuPanel(
-            actions: const [
-              M3EMenuAction(label: longMessage, maxLines: null),
-            ],
+            actions: const [M3EMenuAction(label: longMessage, maxLines: null)],
             onSelected: (_) {},
           ),
         ),

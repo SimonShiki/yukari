@@ -17,54 +17,57 @@ void main() {
     dataDir = createTempDataDir();
   });
 
-  test('network create assigns non-conflicting listeners and hides secret', () async {
-    final out = StringBuffer();
-    final backend = FakeCliBackend();
+  test(
+    'network create assigns non-conflicting listeners and hides secret',
+    () async {
+      final out = StringBuffer();
+      final backend = FakeCliBackend();
 
-    final code = await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        '--json',
-        'network',
-        'create',
-        'office',
-        '--secret',
-        'TOP_SECRET_CREATE',
-        '--peer',
-        'tcp://example.com:11010',
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: out,
-    );
+      final code = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'network',
+          'create',
+          'office',
+          '--secret',
+          'TOP_SECRET_CREATE',
+          '--peer',
+          'tcp://example.com:11010',
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: out,
+      );
 
-    expect(code, CliExitCode.ok);
-    expect(out.toString(), isNot(contains('TOP_SECRET_CREATE')));
+      expect(code, CliExitCode.ok);
+      expect(out.toString(), isNot(contains('TOP_SECRET_CREATE')));
 
-    final json = jsonDecode(out.toString()) as Map<String, Object?>;
-    expect(json['ok'], isTrue);
-    expect(json['hasSecret'], isTrue);
+      final json = jsonDecode(out.toString()) as Map<String, Object?>;
+      expect(json['ok'], isTrue);
+      expect(json['hasSecret'], isTrue);
 
-    final loaded = await NetworkStore.inDirectory(dataDir).load();
-    expect(loaded, hasLength(1));
-    final net = loaded.values.single;
-    expect(net.networkName, 'office');
-    expect(net.networkSecret, 'TOP_SECRET_CREATE');
-    expect(net.listeners.map((u) => u.toString()), [
-      'tcp://0.0.0.0:11010',
-      'udp://0.0.0.0:11010',
-    ]);
+      final loaded = await NetworkStore.inDirectory(dataDir).load();
+      expect(loaded, hasLength(1));
+      final net = loaded.values.single;
+      expect(net.networkName, 'office');
+      expect(net.networkSecret, 'TOP_SECRET_CREATE');
+      expect(net.listeners.map((u) => u.toString()), [
+        'tcp://0.0.0.0:11010',
+        'udp://0.0.0.0:11010',
+      ]);
 
-    // Creating a duplicate name fails with exit code 3.
-    final dupCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'network', 'create', 'office'],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: StringBuffer(),
-    );
-    expect(dupCode, CliExitCode.validationError);
-  });
+      // Creating a duplicate name fails with exit code 3.
+      final dupCode = await runYukariCli(
+        ['--data-dir', dataDir, '--json', 'network', 'create', 'office'],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: StringBuffer(),
+      );
+      expect(dupCode, CliExitCode.validationError);
+    },
+  );
 
   test('network create accepts dynamic port 0 listeners', () async {
     final out = StringBuffer();
@@ -90,232 +93,265 @@ void main() {
 
     expect(code, CliExitCode.ok);
     final loaded = await NetworkStore.inDirectory(dataDir).load();
-    expect(
-      loaded.values.single.listeners.map((u) => u.toString()),
-      ['tcp://0.0.0.0:0', 'udp://0.0.0.0:0'],
-    );
+    expect(loaded.values.single.listeners.map((u) => u.toString()), [
+      'tcp://0.0.0.0:0',
+      'udp://0.0.0.0:0',
+    ]);
   });
 
-  test('network update preserves secrets and enforces expectedUpdatedAt', () async {
-    final privateKey32 = base64Encode(List<int>.filled(32, 9));
-    final fixedTime = DateTime.utc(2026, 1, 1, 12, 0, 0);
-    await NetworkStore.inDirectory(dataDir).save({
-      'id-1': Network(
-        networkName: 'alpha',
-        networkSecret: 'KEEP_ME_SECRET',
-        vpnPortal: VpnPortal(
-          wireguardListen: '0.0.0.0:22022',
-          wireguardPrivateKey: 'KEEP_WG_KEY',
-        ),
-        secureMode: SecureMode(
-          enabled: true,
-          localPrivateKey: privateKey32,
-          localPublicKey: 'PUB_KEY',
-        ),
-        managedCredentials: [
-          ManagedCredential(
-            id: 'c1',
-            secret: 'KEEP_CRED_SECRET',
-            expiryUnix: 1900000000,
+  test(
+    'network update preserves secrets and enforces expectedUpdatedAt',
+    () async {
+      final privateKey32 = base64Encode(List<int>.filled(32, 9));
+      final fixedTime = DateTime.utc(2026, 1, 1, 12, 0, 0);
+      await NetworkStore.inDirectory(dataDir).save({
+        'id-1': Network(
+          networkName: 'alpha',
+          networkSecret: 'KEEP_ME_SECRET',
+          vpnPortal: VpnPortal(
+            wireguardListen: '0.0.0.0:22022',
+            wireguardPrivateKey: 'KEEP_WG_KEY',
           ),
+          secureMode: SecureMode(
+            enabled: true,
+            localPrivateKey: privateKey32,
+            localPublicKey: 'PUB_KEY',
+          ),
+          managedCredentials: [
+            ManagedCredential(
+              id: 'c1',
+              secret: 'KEEP_CRED_SECRET',
+              expiryUnix: 1900000000,
+            ),
+          ],
+          createdAt: fixedTime,
+          updatedAt: fixedTime,
+        ),
+      });
+
+      final staleOut = StringBuffer();
+      final staleCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'network',
+          'update',
+          'alpha',
+          '--mtu',
+          '1300',
+          '--expected-updated-at',
+          '2025-01-01T00:00:00Z',
         ],
-        createdAt: fixedTime,
-        updatedAt: fixedTime,
-      ),
-    });
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: staleOut,
+      );
+      expect(staleCode, CliExitCode.validationError);
+      expect((jsonDecode(staleOut.toString()) as Map)['code'], 'conflict');
 
-    final staleOut = StringBuffer();
-    final staleCode = await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        '--json',
-        'network',
-        'update',
-        'alpha',
-        '--mtu',
-        '1300',
-        '--expected-updated-at',
-        '2025-01-01T00:00:00Z',
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: staleOut,
-    );
-    expect(staleCode, CliExitCode.validationError);
-    expect((jsonDecode(staleOut.toString()) as Map)['code'], 'conflict');
+      final okOut = StringBuffer();
+      final okCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'network',
+          'update',
+          'alpha',
+          '--mtu',
+          '1300',
+          '--expected-updated-at',
+          fixedTime.toIso8601String(),
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: okOut,
+      );
+      expect(okCode, CliExitCode.ok);
+      expect(okOut.toString(), isNot(contains('KEEP_ME_SECRET')));
+      expect(okOut.toString(), isNot(contains('KEEP_WG_KEY')));
+      expect(okOut.toString(), isNot(contains(privateKey32)));
+      expect(okOut.toString(), isNot(contains('KEEP_CRED_SECRET')));
 
-    final okOut = StringBuffer();
-    final okCode = await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        '--json',
-        'network',
-        'update',
-        'alpha',
-        '--mtu',
-        '1300',
-        '--expected-updated-at',
-        fixedTime.toIso8601String(),
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: okOut,
-    );
-    expect(okCode, CliExitCode.ok);
-    expect(okOut.toString(), isNot(contains('KEEP_ME_SECRET')));
-    expect(okOut.toString(), isNot(contains('KEEP_WG_KEY')));
-    expect(okOut.toString(), isNot(contains(privateKey32)));
-    expect(okOut.toString(), isNot(contains('KEEP_CRED_SECRET')));
+      final updated = (await NetworkStore.inDirectory(dataDir).load())['id-1']!;
+      expect(updated.flags.mtu, 1300);
+      expect(updated.networkSecret, 'KEEP_ME_SECRET');
+      expect(updated.vpnPortal!.wireguardPrivateKey, 'KEEP_WG_KEY');
+      expect(updated.secureMode!.localPrivateKey, privateKey32);
+      expect(updated.managedCredentials.single.secret, 'KEEP_CRED_SECRET');
+    },
+  );
 
-    final updated = (await NetworkStore.inDirectory(dataDir).load())['id-1']!;
-    expect(updated.flags.mtu, 1300);
-    expect(updated.networkSecret, 'KEEP_ME_SECRET');
-    expect(updated.vpnPortal!.wireguardPrivateKey, 'KEEP_WG_KEY');
-    expect(updated.secureMode!.localPrivateKey, privateKey32);
-    expect(updated.managedCredentials.single.secret, 'KEEP_CRED_SECRET');
-  });
+  test(
+    'network delete refuses running network unless --stop is passed',
+    () async {
+      await NetworkStore.inDirectory(dataDir)
+          .save({'id-1': Network()..networkName = 'alpha'});
 
-  test('network delete refuses running network unless --stop is passed', () async {
-    await NetworkStore.inDirectory(dataDir).save({
-      'id-1': Network()..networkName = 'alpha',
-    });
+      final backend = FakeCliBackend(
+        rawInfos: {'id-1': sampleInstanceJson(running: true)},
+      );
+      final blockedCode = await runYukariCli(
+        ['--data-dir', dataDir, '--json', 'network', 'delete', 'alpha'],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: StringBuffer(),
+      );
+      expect(blockedCode, CliExitCode.validationError);
+      expect(backend.stopped, isEmpty);
 
-    final backend = FakeCliBackend(
-      rawInfos: {'id-1': sampleInstanceJson(running: true)},
-    );
-    final blockedCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'network', 'delete', 'alpha'],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: StringBuffer(),
-    );
-    expect(blockedCode, CliExitCode.validationError);
-    expect(backend.stopped, isEmpty);
+      final stopOut = StringBuffer();
+      final okCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'network',
+          'delete',
+          'alpha',
+          '--stop',
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: backend),
+        out: stopOut,
+      );
+      expect(okCode, CliExitCode.ok);
+      expect(backend.stopped, ['id-1']);
+      expect(await NetworkStore.inDirectory(dataDir).load(), isEmpty);
+    },
+  );
 
-    final stopOut = StringBuffer();
-    final okCode = await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        '--json',
-        'network',
-        'delete',
-        'alpha',
-        '--stop',
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: backend),
-      out: stopOut,
-    );
-    expect(okCode, CliExitCode.ok);
-    expect(backend.stopped, ['id-1']);
-    expect(await NetworkStore.inDirectory(dataDir).load(), isEmpty);
-  });
-
-  test('config import & apply reject privilegedSetting and redacted JSON', () async {
-    final privFile = p.join(dataDir, 'priv.toml');
-    await File(privFile).writeAsString('''
+  test(
+    'config import & apply reject privilegedSetting and redacted JSON',
+    () async {
+      final privFile = p.join(dataDir, 'priv.toml');
+      await File(privFile).writeAsString('''
 rpc_portal = "0.0.0.0:15888"
 [network_identity]
 network_name = "bad"
 ''');
 
-    final privCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'config', 'import', privFile],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: StringBuffer(),
-    );
-    expect(privCode, CliExitCode.validationError);
+      final privCode = await runYukariCli(
+        ['--data-dir', dataDir, '--json', 'config', 'import', privFile],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+      );
+      expect(privCode, CliExitCode.validationError);
 
-    final validFile = p.join(dataDir, 'good.toml');
-    await File(validFile).writeAsString('''
+      final validFile = p.join(dataDir, 'good.toml');
+      await File(validFile).writeAsString('''
 [network_identity]
 network_name = "imported"
 network_secret = "IMPORT_SECRET"
 ''');
 
-    final importOut = StringBuffer();
-    final importCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'config', 'import', validFile],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: importOut,
-    );
-    expect(importCode, CliExitCode.ok);
-    expect(importOut.toString(), isNot(contains('IMPORT_SECRET')));
+      final importOut = StringBuffer();
+      final importCode = await runYukariCli(
+        ['--data-dir', dataDir, '--json', 'config', 'import', validFile],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: importOut,
+      );
+      expect(importCode, CliExitCode.ok);
+      expect(importOut.toString(), isNot(contains('IMPORT_SECRET')));
 
-    final redactedJsonFile = p.join(dataDir, 'redacted.json');
-    await File(redactedJsonFile).writeAsString(
-      jsonEncode({'networkName': 'imported', 'hasSecret': true}),
-    );
+      final redactedJsonFile = p.join(dataDir, 'redacted.json');
+      await File(redactedJsonFile).writeAsString(
+        jsonEncode({'networkName': 'imported', 'hasSecret': true}),
+      );
 
-    final applyCode = await runYukariCli(
-      [
-        '--data-dir',
-        dataDir,
-        '--json',
-        'config',
-        'apply',
-        'imported',
-        redactedJsonFile,
-      ],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: StringBuffer(),
-    );
-    expect(applyCode, CliExitCode.validationError);
+      final applyCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'config',
+          'apply',
+          'imported',
+          redactedJsonFile,
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+      );
+      expect(applyCode, CliExitCode.validationError);
 
-    final redactedSecureFile = p.join(dataDir, 'redacted-secure.json');
-    await File(redactedSecureFile).writeAsString(
-      jsonEncode({
-        'networkName': 'imported',
-        'networkSecret': 'IMPORT_SECRET',
-        'secureMode': {'enabled': true, 'hasPrivateKey': true},
-      }),
-    );
-    final secureApplyCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'config', 'apply', 'imported', redactedSecureFile],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: StringBuffer(),
-    );
-    expect(secureApplyCode, CliExitCode.validationError);
+      final redactedSecureFile = p.join(dataDir, 'redacted-secure.json');
+      await File(redactedSecureFile).writeAsString(
+        jsonEncode({
+          'networkName': 'imported',
+          'networkSecret': 'IMPORT_SECRET',
+          'secureMode': {'enabled': true, 'hasPrivateKey': true},
+        }),
+      );
+      final secureApplyCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'config',
+          'apply',
+          'imported',
+          redactedSecureFile,
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+      );
+      expect(secureApplyCode, CliExitCode.validationError);
 
-    final secretlessTomlFile = p.join(dataDir, 'secretless.toml');
-    await File(secretlessTomlFile).writeAsString('''
+      final secretlessTomlFile = p.join(dataDir, 'secretless.toml');
+      await File(secretlessTomlFile).writeAsString('''
 [network_identity]
 network_name = "imported"
 ''');
-    final secretlessApplyCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'config', 'apply', 'imported', secretlessTomlFile],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: StringBuffer(),
-    );
-    expect(secretlessApplyCode, CliExitCode.validationError);
+      final secretlessApplyCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'config',
+          'apply',
+          'imported',
+          secretlessTomlFile,
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+      );
+      expect(secretlessApplyCode, CliExitCode.validationError);
 
-    final redactedUriToml = p.join(dataDir, 'redacted-uri.toml');
-    await File(redactedUriToml).writeAsString('''
+      final redactedUriToml = p.join(dataDir, 'redacted-uri.toml');
+      await File(redactedUriToml).writeAsString('''
 socks5_proxy = "socks5://***@127.0.0.1:1080"
 [network_identity]
 network_name = "no-secret"
 ''');
-    final redactedUriCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'config', 'import', redactedUriToml],
-      environmentBuilder: (dir) =>
-          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-      out: StringBuffer(),
-    );
-    expect(redactedUriCode, CliExitCode.validationError);
-  });
+      final redactedUriCode = await runYukariCli(
+        ['--data-dir', dataDir, '--json', 'config', 'import', redactedUriToml],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+      );
+      expect(redactedUriCode, CliExitCode.validationError);
+    },
+  );
 
   test('create normalizes empty fields, rejects invalid id, and delete respects expectedUpdatedAt before stopping', () async {
     final blankOut = StringBuffer();
     final blankIdCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'network', 'create', 'net-one', '--id', '  '],
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'net-one',
+        '--id',
+        '  ',
+      ],
       environmentBuilder: (dir) =>
           testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
       out: blankOut,
@@ -349,7 +385,16 @@ network_name = "no-secret"
     expect(config['ipv4'], isNull);
 
     final collideCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'network', 'create', 'net-two', '--id', 'net-one'],
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'net-two',
+        '--id',
+        'net-one',
+      ],
       environmentBuilder: (dir) =>
           testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
       out: StringBuffer(),
@@ -380,14 +425,24 @@ network_name = "no-secret"
 
     final updateOut = StringBuffer();
     final updateCode = await runYukariCli(
-      ['--data-dir', dataDir, '--json', 'network', 'update', 'net-one', '--mtu', '1360'],
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'update',
+        'net-one',
+        '--mtu',
+        '1360',
+      ],
       environmentBuilder: (dir) =>
           testEnvironment(dataDir: dir ?? dataDir, backend: backend),
       out: updateOut,
     );
     expect(updateCode, CliExitCode.ok);
     expect(
-      (jsonDecode(updateOut.toString()) as Map<String, Object?>)['restartRequired'],
+      (jsonDecode(updateOut.toString())
+          as Map<String, Object?>)['restartRequired'],
       isTrue,
     );
   });
@@ -404,9 +459,8 @@ network_name = "no-secret"
     );
     expect(importBadCode, CliExitCode.validationError);
 
-    await NetworkStore.inDirectory(dataDir).save({
-      'id-1': Network()..networkName = 'alpha',
-    });
+    await NetworkStore.inDirectory(dataDir)
+        .save({'id-1': Network()..networkName = 'alpha'});
 
     final applyBadCode = await runYukariCli(
       ['--data-dir', dataDir, '--json', 'config', 'apply', 'alpha', badToml],
@@ -434,7 +488,8 @@ network_name = "alpha"
     );
     expect(onlineCode, CliExitCode.ok);
     expect(
-      (jsonDecode(onlineOut.toString()) as Map<String, Object?>)['restartRequired'],
+      (jsonDecode(onlineOut.toString())
+          as Map<String, Object?>)['restartRequired'],
       isTrue,
     );
 
@@ -448,7 +503,8 @@ network_name = "alpha"
     );
     expect(offlineApplyCode, CliExitCode.ok);
     expect(
-      (jsonDecode(offlineOut.toString()) as Map<String, Object?>)['restartRequired'],
+      (jsonDecode(offlineOut.toString())
+          as Map<String, Object?>)['restartRequired'],
       isFalse,
     );
 

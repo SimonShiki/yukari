@@ -25,7 +25,10 @@ void main() {
   group('deriveIpv6SubnetCidr', () {
     test('masks host bits off valid IPv6 CIDRs', () {
       expect(deriveIpv6SubnetCidr('fd00::1/64'), 'fd00::/64');
-      expect(deriveIpv6SubnetCidr('fd6b:8c2d:91e4:1234::5/48'), 'fd6b:8c2d:91e4::/48');
+      expect(
+        deriveIpv6SubnetCidr('fd6b:8c2d:91e4:1234::5/48'),
+        'fd6b:8c2d:91e4::/48',
+      );
       expect(deriveIpv6SubnetCidr('fd00::5/126'), 'fd00::4/126');
       expect(deriveIpv6SubnetCidr('fd00::1/0'), '::/0');
     });

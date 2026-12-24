@@ -93,53 +93,54 @@ void main() {
     },
   );
 
-  testWidgets('RestartBar fits 360px phone width without overflow in both modes', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'RestartBar fits 360px phone width without overflow in both modes',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    for (final locale in const [Locale('en'), Locale('zh')]) {
-      final l10n = lookupAppLocalizations(locale);
-      for (final (tooltip, applyText) in [
-        (l10n.networkApplyNotice, l10n.networkApply),
-        (l10n.networkRestartNotice, l10n.networkSaveAndRestart),
-      ]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            locale: locale,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              ...GlobalMaterialLocalizations.delegates,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              floatingActionButtonLocation:
-                  FloatingActionButtonLocation.centerFloat,
-              floatingActionButton: RestartBar(
-                visible: () => true,
-                applying: () => false,
-                noticeTooltip: tooltip,
-                label: l10n.networkApplyRequired,
-                discardLabel: l10n.networkDiscard,
-                applyLabel: applyText,
-                onDiscard: () {},
-                onApply: () {},
+      for (final locale in const [Locale('en'), Locale('zh')]) {
+        final l10n = lookupAppLocalizations(locale);
+        for (final (tooltip, applyText) in [
+          (l10n.networkApplyNotice, l10n.networkApply),
+          (l10n.networkRestartNotice, l10n.networkSaveAndRestart),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: locale,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                floatingActionButtonLocation:
+                    FloatingActionButtonLocation.centerFloat,
+                floatingActionButton: RestartBar(
+                  visible: () => true,
+                  applying: () => false,
+                  noticeTooltip: tooltip,
+                  label: l10n.networkApplyRequired,
+                  discardLabel: l10n.networkDiscard,
+                  applyLabel: applyText,
+                  onDiscard: () {},
+                  onApply: () {},
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
-        expect(find.text(l10n.networkApplyRequired), findsOneWidget);
-        expect(find.text(l10n.networkDiscard), findsOneWidget);
-        expect(find.text(applyText), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
+          expect(find.text(l10n.networkApplyRequired), findsOneWidget);
+          expect(find.text(l10n.networkDiscard), findsOneWidget);
+          expect(find.text(applyText), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
       }
-    }
-  });
+    },
+  );
 
   testWidgets('discard resets edited fields and hides the restart bar', (
     tester,
@@ -179,10 +180,7 @@ void main() {
       expect(backend.stopped, isEmpty);
       expect(backend.patched, isEmpty);
       expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
-      expect(
-        tester.widget<TabBar>(find.byType(TabBar)).controller!.index,
-        0,
-      );
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
 
       // Fix Basic tab with a new network name (restart-required) and tap Restart network to apply.
       await tester.enterText(field(strings.networkName), 'alpha-2');
@@ -204,29 +202,28 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Apply validates both tabs and hot-patches without stopping',
-    (tester) async {
-      final (:controller, :backend) = await pumpRunningEditor(tester);
+  testWidgets('Apply validates both tabs and hot-patches without stopping', (
+    tester,
+  ) async {
+    final (:controller, :backend) = await pumpRunningEditor(tester);
 
-      await tester.enterText(field(strings.networkHostname), 'live-host');
-      await tester.pumpAndSettle();
+    await tester.enterText(field(strings.networkHostname), 'live-host');
+    await tester.pumpAndSettle();
 
-      await tester.runAsync(() async {
-        await tester.tap(find.text(strings.networkApply));
-        await tester.pump();
-        for (var i = 0; i < 100 && controller.applying.value; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
-      });
-      await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text(strings.networkApply));
+      await tester.pump();
+      for (var i = 0; i < 100 && controller.applying.value; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    await tester.pumpAndSettle();
 
-      expect(backend.stopped, isEmpty);
-      expect(backend.patched, hasLength(1));
-      expect(backend.started['n1']!.hostname, 'live-host');
-      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
-    },
-  );
+    expect(backend.stopped, isEmpty);
+    expect(backend.patched, hasLength(1));
+    expect(backend.started['n1']!.hostname, 'live-host');
+    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+  });
 
   testWidgets(
     'predictive back declines with pending changes and prompts before leaving',

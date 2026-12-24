@@ -90,67 +90,74 @@ void main() {
     },
   );
 
-  test('discard reverts working copy, list signals, and bumps resetRevision', () async {
-    await seedNetworks();
-    final running = signal<Map<String, Instance>>({'n1': runningInstance('alpha')});
-    addTearDown(running.dispose);
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      runningInstances: running,
-    );
-    addTearDown(controller.dispose);
+  test(
+    'discard reverts working copy, list signals, and bumps resetRevision',
+    () async {
+      await seedNetworks();
+      final running = signal<Map<String, Instance>>({
+        'n1': runningInstance('alpha'),
+      });
+      addTearDown(running.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        runningInstances: running,
+      );
+      addTearDown(controller.dispose);
 
-    final initialRev = controller.resetRevision.value;
-    controller.setPeer(
-      Node(url: Uri.parse('tcp://relay.example.com:11010'), name: 'p1'),
-    );
-    controller.setListener(
-      ListenerList.local,
-      'tcp://0.0.0.0:11010',
-    );
-    controller.setDnsZone(DnsZone(origin: 'corp.local'));
-    expect(controller.hasPendingChanges.value, isTrue);
+      final initialRev = controller.resetRevision.value;
+      controller.setPeer(
+        Node(url: Uri.parse('tcp://relay.example.com:11010'), name: 'p1'),
+      );
+      controller.setListener(ListenerList.local, 'tcp://0.0.0.0:11010');
+      controller.setDnsZone(DnsZone(origin: 'corp.local'));
+      expect(controller.hasPendingChanges.value, isTrue);
 
-    controller.discard();
+      controller.discard();
 
-    expect(controller.hasPendingChanges.value, isFalse);
-    expect(controller.showRestartBar.value, isFalse);
-    expect(controller.nodes.value, isEmpty);
-    expect(controller.listeners.value, isEmpty);
-    expect(controller.dnsZones.value, isEmpty);
-    expect(controller.resetRevision.value, initialRev + 1);
-  });
+      expect(controller.hasPendingChanges.value, isFalse);
+      expect(controller.showRestartBar.value, isFalse);
+      expect(controller.nodes.value, isEmpty);
+      expect(controller.listeners.value, isEmpty);
+      expect(controller.dnsZones.value, isEmpty);
+      expect(controller.resetRevision.value, initialRev + 1);
+    },
+  );
 
-  test('saveAndRestart persists and restarts only the current network', () async {
-    await seedNetworks();
-    final backend = FakeBackend();
-    await backend.start('n1', saved.networks.peek()['n1']!);
-    await backend.start('n2', saved.networks.peek()['n2']!);
-    await refreshInstances(backend);
-    seedInstanceLogs('n1', [
-      LogEntry.parse('{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}'),
-    ]);
-    addTearDown(() => clearInstanceLogs('n1'));
+  test(
+    'saveAndRestart persists and restarts only the current network',
+    () async {
+      await seedNetworks();
+      final backend = FakeBackend();
+      await backend.start('n1', saved.networks.peek()['n1']!);
+      await backend.start('n2', saved.networks.peek()['n2']!);
+      await refreshInstances(backend);
+      seedInstanceLogs('n1', [
+        LogEntry.parse(
+          '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
+        ),
+      ]);
+      addTearDown(() => clearInstanceLogs('n1'));
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      backend: signal<NetworkBackend>(backend),
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        backend: signal<NetworkBackend>(backend),
+      );
+      addTearDown(controller.dispose);
 
-    controller.update((n) => n.hostname = 'restarted-host');
-    expect(await controller.saveAndRestart(), isTrue);
+      controller.update((n) => n.hostname = 'restarted-host');
+      expect(await controller.saveAndRestart(), isTrue);
 
-    expect(backend.stopped, ['n1']);
-    expect(backend.started.keys, containsAll(['n1', 'n2']));
-    expect(backend.started['n1']!.hostname, 'restarted-host');
-    expect((await persisted('n1')).hostname, 'restarted-host');
-    expect(instanceLogs('n1').value, isEmpty);
-    expect(controller.hasPendingChanges.value, isFalse);
-    expect(controller.showRestartBar.value, isFalse);
-  });
+      expect(backend.stopped, ['n1']);
+      expect(backend.started.keys, containsAll(['n1', 'n2']));
+      expect(backend.started['n1']!.hostname, 'restarted-host');
+      expect((await persisted('n1')).hostname, 'restarted-host');
+      expect(instanceLogs('n1').value, isEmpty);
+      expect(controller.hasPendingChanges.value, isFalse);
+      expect(controller.showRestartBar.value, isFalse);
+    },
+  );
 
   test('saveAndRestart respects TUN permission denial and elevation', () async {
     await seedNetworks();
@@ -200,91 +207,105 @@ void main() {
     expect(controller.working.value!.hostname, 'failed-stop');
     expect(controller.hasPendingChanges.value, isTrue);
     expect(controller.showRestartBar.value, isTrue);
-    expect(messages.single, contains(strings.controllerNetworkStop('alpha', '')));
+    expect(
+      messages.single,
+      contains(strings.controllerNetworkStop('alpha', '')),
+    );
   });
 
-  test('saveAndRestart keeps draft and does not stop if store write fails', () async {
-    final store = await seedWith({'n1': Network()..networkName = 'alpha'});
-    final backend = FakeBackend();
-    await backend.start('n1', saved.networks.peek()['n1']!);
-    await refreshInstances(backend);
-    await store.file.delete();
-    await Directory(store.file.path).create();
-    final messages = <String>[];
+  test(
+    'saveAndRestart keeps draft and does not stop if store write fails',
+    () async {
+      final store = await seedWith({'n1': Network()..networkName = 'alpha'});
+      final backend = FakeBackend();
+      await backend.start('n1', saved.networks.peek()['n1']!);
+      await refreshInstances(backend);
+      await store.file.delete();
+      await Directory(store.file.path).create();
+      final messages = <String>[];
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: messages.add,
-      backend: signal<NetworkBackend>(backend),
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: messages.add,
+        backend: signal<NetworkBackend>(backend),
+      );
+      addTearDown(controller.dispose);
 
-    controller.update((n) => n.hostname = 'write-fail');
-    expect(await controller.saveAndRestart(), isFalse);
+      controller.update((n) => n.hostname = 'write-fail');
+      expect(await controller.saveAndRestart(), isFalse);
 
-    expect(backend.stopped, isEmpty);
-    expect(controller.working.value!.hostname, 'write-fail');
-    expect(messages.single, startsWith(strings.controllerSave('')));
+      expect(backend.stopped, isEmpty);
+      expect(controller.working.value!.hostname, 'write-fail');
+      expect(messages.single, startsWith(strings.controllerSave('')));
 
-    await Directory(store.file.path).delete();
-  });
+      await Directory(store.file.path).delete();
+    },
+  );
 
-  test('saveAndRestart reports start failure and keeps updated config saved', () async {
-    await seedNetworks();
-    final backend = FakeBackend();
-    await backend.start('n1', saved.networks.peek()['n1']!);
-    await refreshInstances(backend);
-    backend.startError = Exception('tun error');
-    final messages = <String>[];
+  test(
+    'saveAndRestart reports start failure and keeps updated config saved',
+    () async {
+      await seedNetworks();
+      final backend = FakeBackend();
+      await backend.start('n1', saved.networks.peek()['n1']!);
+      await refreshInstances(backend);
+      backend.startError = Exception('tun error');
+      final messages = <String>[];
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: messages.add,
-      backend: signal<NetworkBackend>(backend),
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: messages.add,
+        backend: signal<NetworkBackend>(backend),
+      );
+      addTearDown(controller.dispose);
 
-    controller.update((n) => n.hostname = 'start-fail');
-    expect(await controller.saveAndRestart(), isFalse);
+      controller.update((n) => n.hostname = 'start-fail');
+      expect(await controller.saveAndRestart(), isFalse);
 
-    expect((await persisted('n1')).hostname, 'start-fail');
-    expect(backend.stopped, ['n1']);
-    expect(messages.single, contains(strings.controllerNetworkRun('alpha', '')));
-  });
+      expect((await persisted('n1')).hostname, 'start-fail');
+      expect(backend.stopped, ['n1']);
+      expect(
+        messages.single,
+        contains(strings.controllerNetworkRun('alpha', '')),
+      );
+    },
+  );
 
-  test('external stop flushes staged edits and disposal drops unapplied edits', () async {
-    await seedNetworks();
-    final running = signal<Map<String, Instance>>({'n1': runningInstance('alpha')});
-    addTearDown(running.dispose);
+  test(
+    'external stop flushes staged edits and disposal drops unapplied edits',
+    () async {
+      await seedNetworks();
+      final running = signal<Map<String, Instance>>({
+        'n1': runningInstance('alpha'),
+      });
+      addTearDown(running.dispose);
 
-    final disposedEditor = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      runningInstances: running,
-    );
-    disposedEditor.update((n) => n.hostname = 'discarded-on-dispose');
-    disposedEditor.dispose();
-    await saved.settled();
-    expect((await persisted('n1')).hostname, isNull);
+      final disposedEditor = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        runningInstances: running,
+      );
+      disposedEditor.update((n) => n.hostname = 'discarded-on-dispose');
+      disposedEditor.dispose();
+      await saved.settled();
+      expect((await persisted('n1')).hostname, isNull);
 
-    final liveEditor = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      runningInstances: running,
-    );
-    addTearDown(liveEditor.dispose);
-    liveEditor.update((n) => n.hostname = 'flushed-on-stop');
-    running.value = const {};
-    await saved.settled();
-    expect((await persisted('n1')).hostname, 'flushed-on-stop');
-  });
+      final liveEditor = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        runningInstances: running,
+      );
+      addTearDown(liveEditor.dispose);
+      liveEditor.update((n) => n.hostname = 'flushed-on-stop');
+      running.value = const {};
+      await saved.settled();
+      expect((await persisted('n1')).hostname, 'flushed-on-stop');
+    },
+  );
 
   test('discard on a stopped network bumps resetRevision without reverting working', () async {
     await seedNetworks();
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-    );
+    final controller = NetworkEditorController(id: 'n1', showMessage: (_) {});
     addTearDown(controller.dispose);
 
     controller.update((n) => n.hostname = 'accepted-host');
@@ -301,7 +322,9 @@ void main() {
     final backend = FakeBackend();
     await backend.start('n1', saved.networks.peek()['n1']!);
     await refreshInstances(backend);
-    final running = signal<Map<String, Instance>>({'n1': runningInstance('alpha')});
+    final running = signal<Map<String, Instance>>({
+      'n1': runningInstance('alpha'),
+    });
     addTearDown(running.dispose);
 
     final controller = NetworkEditorController(
@@ -355,7 +378,9 @@ void main() {
     await backend.start('n1', saved.networks.peek()['n1']!);
     await refreshInstances(backend);
     seedInstanceLogs('n1', [
-      LogEntry.parse('{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}'),
+      LogEntry.parse(
+        '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
+      ),
     ]);
     addTearDown(() => clearInstanceLogs('n1'));
 
@@ -386,137 +411,149 @@ void main() {
     expect(instanceLogs('n1').value, hasLength(1));
   });
 
-  test('applyChanges rolls back saved config and keeps draft when hot-patch fails', () async {
-    await seedNetworks();
-    final backend = FakeBackend()..patchError = Exception('port busy');
-    await backend.start('n1', saved.networks.peek()['n1']!);
-    await refreshInstances(backend);
-    final messages = <String>[];
+  test(
+    'applyChanges rolls back saved config and keeps draft when hot-patch fails',
+    () async {
+      await seedNetworks();
+      final backend = FakeBackend()..patchError = Exception('port busy');
+      await backend.start('n1', saved.networks.peek()['n1']!);
+      await refreshInstances(backend);
+      final messages = <String>[];
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: messages.add,
-      backend: signal<NetworkBackend>(backend),
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: messages.add,
+        backend: signal<NetworkBackend>(backend),
+      );
+      addTearDown(controller.dispose);
 
-    controller.update((n) => n.hostname = 'fail-hot');
-    expect(await controller.applyChanges(), isFalse);
-    expect((await persisted('n1')).hostname, isNull);
-    expect(controller.working.value!.hostname, 'fail-hot');
-    expect(controller.hasPendingChanges.value, isTrue);
-    expect(controller.showRestartBar.value, isTrue);
-    expect(
-      messages.single,
-      contains(strings.controllerNetworkPatch('alpha', '')),
-    );
-  });
+      controller.update((n) => n.hostname = 'fail-hot');
+      expect(await controller.applyChanges(), isFalse);
+      expect((await persisted('n1')).hostname, isNull);
+      expect(controller.working.value!.hostname, 'fail-hot');
+      expect(controller.hasPendingChanges.value, isTrue);
+      expect(controller.showRestartBar.value, isTrue);
+      expect(
+        messages.single,
+        contains(strings.controllerNetworkPatch('alpha', '')),
+      );
+    },
+  );
 
-  test('applyChanges delegates restart-required edits to saveAndRestart', () async {
-    await seedNetworks();
-    final backend = FakeBackend();
-    await backend.start('n1', saved.networks.peek()['n1']!);
-    await refreshInstances(backend);
+  test(
+    'applyChanges delegates restart-required edits to saveAndRestart',
+    () async {
+      await seedNetworks();
+      final backend = FakeBackend();
+      await backend.start('n1', saved.networks.peek()['n1']!);
+      await refreshInstances(backend);
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      backend: signal<NetworkBackend>(backend),
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        backend: signal<NetworkBackend>(backend),
+      );
+      addTearDown(controller.dispose);
 
-    controller.update((n) => n.networkName = 'alpha-renamed');
-    expect(controller.canHotApply.value, isFalse);
-    expect(await controller.applyChanges(), isTrue);
-    expect(backend.stopped, ['n1']);
-    expect(backend.patched, isEmpty);
-    expect((await persisted('n1')).networkName, 'alpha-renamed');
-  });
+      controller.update((n) => n.networkName = 'alpha-renamed');
+      expect(controller.canHotApply.value, isFalse);
+      expect(await controller.applyChanges(), isTrue);
+      expect(backend.stopped, ['n1']);
+      expect(backend.patched, isEmpty);
+      expect((await persisted('n1')).networkName, 'alpha-renamed');
+    },
+  );
 
-  test('pendingApplyKind stays stable on polls with unchanged instance status', () async {
-    await seedNetworks();
-    final running = signal<Map<String, Instance>>({
-      'n1': runningInstance('alpha'),
-    });
-    addTearDown(running.dispose);
+  test(
+    'pendingApplyKind stays stable on polls with unchanged instance status',
+    () async {
+      await seedNetworks();
+      final running = signal<Map<String, Instance>>({
+        'n1': runningInstance('alpha'),
+      });
+      addTearDown(running.dispose);
 
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-      runningInstances: running,
-    );
-    addTearDown(controller.dispose);
+      final controller = NetworkEditorController(
+        id: 'n1',
+        showMessage: (_) {},
+        runningInstances: running,
+      );
+      addTearDown(controller.dispose);
 
-    var notifications = 0;
-    final stop = effect(() {
-      controller.canHotApply.value;
-      notifications++;
-    });
-    addTearDown(stop);
+      var notifications = 0;
+      final stop = effect(() {
+        controller.canHotApply.value;
+        notifications++;
+      });
+      addTearDown(stop);
 
-    controller.update((n) => n.hostname = 'hot-host');
-    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
-    final notificationsAfterEdit = notifications;
+      controller.update((n) => n.hostname = 'hot-host');
+      expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+      final notificationsAfterEdit = notifications;
 
-    // Simulate a 2-second poll replacing the map with fresh Instance objects
-    // while status remains running.
-    running.value = {
-      'n1': Instance(
-        network: Network()..networkName = 'alpha',
-        status: InstanceStatus.running,
-        version: '2.4.6',
-        myself: null,
-        peers: const [],
-        events: const [],
-      ),
-    };
-    expect(notifications, notificationsAfterEdit);
-    expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
+      // Simulate a 2-second poll replacing the map with fresh Instance objects
+      // while status remains running.
+      running.value = {
+        'n1': Instance(
+          network: Network()..networkName = 'alpha',
+          status: InstanceStatus.running,
+          version: '2.4.6',
+          myself: null,
+          peers: const [],
+          events: const [],
+        ),
+      };
+      expect(notifications, notificationsAfterEdit);
+      expect(controller.pendingApplyKind.value, NetworkApplyKind.hotPatch);
 
-    // Changing status to failed switches apply kind and notifies subscribers.
-    running.value = {
-      'n1': Instance(
-        network: Network()..networkName = 'alpha',
-        status: InstanceStatus.failed,
-        myself: null,
-        peers: const [],
-        events: const [],
-      ),
-    };
-    expect(controller.pendingApplyKind.value, NetworkApplyKind.restartRequired);
-    expect(notifications, notificationsAfterEdit + 1);
-  });
+      // Changing status to failed switches apply kind and notifies subscribers.
+      running.value = {
+        'n1': Instance(
+          network: Network()..networkName = 'alpha',
+          status: InstanceStatus.failed,
+          myself: null,
+          peers: const [],
+          events: const [],
+        ),
+      };
+      expect(
+        controller.pendingApplyKind.value,
+        NetworkApplyKind.restartRequired,
+      );
+      expect(notifications, notificationsAfterEdit + 1);
+    },
+  );
 
-  test('controller manages form validity signals and validity input watcher', () async {
-    await seedNetworks();
-    final controller = NetworkEditorController(
-      id: 'n1',
-      showMessage: (_) {},
-    );
-    expect(controller.basicValid.value, isTrue);
-    expect(controller.advancedValid.value, isTrue);
+  test(
+    'controller manages form validity signals and validity input watcher',
+    () async {
+      await seedNetworks();
+      final controller = NetworkEditorController(id: 'n1', showMessage: (_) {});
+      expect(controller.basicValid.value, isTrue);
+      expect(controller.advancedValid.value, isTrue);
 
-    var notifications = 0;
-    final stop = controller.watchValidityInputs(() => notifications++);
-    final initial = notifications;
+      var notifications = 0;
+      final stop = controller.watchValidityInputs(() => notifications++);
+      final initial = notifications;
 
-    controller.update((n) => n.dhcp = false);
-    expect(notifications, initial + 1);
-    controller.resetRevision.value++;
-    expect(notifications, initial + 2);
+      controller.update((n) => n.dhcp = false);
+      expect(notifications, initial + 1);
+      controller.resetRevision.value++;
+      expect(notifications, initial + 2);
 
-    controller.setFormValidity(basic: false, advanced: true);
-    expect(controller.basicValid.value, isFalse);
-    expect(controller.advancedValid.value, isTrue);
+      controller.setFormValidity(basic: false, advanced: true);
+      expect(controller.basicValid.value, isFalse);
+      expect(controller.advancedValid.value, isTrue);
 
-    stop();
-    controller.resetRevision.value++;
-    expect(notifications, initial + 2);
+      stop();
+      controller.resetRevision.value++;
+      expect(notifications, initial + 2);
 
-    controller.dispose();
-    // Calls after disposal are ignored cleanly.
-    controller.setFormValidity(basic: true, advanced: false);
-  });
+      controller.dispose();
+      // Calls after disposal are ignored cleanly.
+      controller.setFormValidity(basic: true, advanced: false);
+    },
+  );
 }
 
 class _FailingStopBackend extends FakeBackend {

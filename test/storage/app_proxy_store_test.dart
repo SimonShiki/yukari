@@ -6,27 +6,32 @@ import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/storage/app_proxy_store.dart';
 
 void main() {
-  test('AppProxyConfig normalizes, keeps separate lists, and round-trips JSON', () {
-    final config = AppProxyConfig.normalized(
-      mode: AppProxyMode.allow,
-      allowPackages: [' com.b ', 'com.a', '', 'com.a'],
-      denyPackages: ['org.z', 'org.a'],
-    );
-    expect(config.allowPackages, ['com.a', 'com.b']);
-    expect(config.denyPackages, ['org.a', 'org.z']);
-    expect(config.activePackages, ['com.a', 'com.b']);
+  test(
+    'AppProxyConfig normalizes, keeps separate lists, and round-trips JSON',
+    () {
+      final config = AppProxyConfig.normalized(
+        mode: AppProxyMode.allow,
+        allowPackages: [' com.b ', 'com.a', '', 'com.a'],
+        denyPackages: ['org.z', 'org.a'],
+      );
+      expect(config.allowPackages, ['com.a', 'com.b']);
+      expect(config.denyPackages, ['org.a', 'org.z']);
+      expect(config.activePackages, ['com.a', 'com.b']);
 
-    final switchedToDeny = config.copyWith(mode: AppProxyMode.deny);
-    expect(switchedToDeny.allowPackages, ['com.a', 'com.b']);
-    expect(switchedToDeny.activePackages, ['org.a', 'org.z']);
+      final switchedToDeny = config.copyWith(mode: AppProxyMode.deny);
+      expect(switchedToDeny.allowPackages, ['com.a', 'com.b']);
+      expect(switchedToDeny.activePackages, ['org.a', 'org.z']);
 
-    final toggled = switchedToDeny.togglePackage('org.m').togglePackage('org.a');
-    expect(toggled.denyPackages, ['org.m', 'org.z']);
-    expect(toggled.allowPackages, ['com.a', 'com.b']);
+      final toggled = switchedToDeny
+          .togglePackage('org.m')
+          .togglePackage('org.a');
+      expect(toggled.denyPackages, ['org.m', 'org.z']);
+      expect(toggled.allowPackages, ['com.a', 'com.b']);
 
-    final roundTripped = AppProxyConfig.fromJson(toggled.toJson());
-    expect(roundTripped, toggled);
-  });
+      final roundTripped = AppProxyConfig.fromJson(toggled.toJson());
+      expect(roundTripped, toggled);
+    },
+  );
 
   test('AppProxyStore loads defaults, saves, and enforces readOnly', () async {
     final dir = Directory.systemTemp.createTempSync('yukari_app_proxy_test_');

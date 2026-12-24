@@ -339,7 +339,9 @@ void main() {
         'configs': {'dhcpIpv6Cidr': 'fd00::/+64'},
       }),
       'configs with trailing-colon STUN': network({
-        'configs': {'stunServers': ['stun.example.com:']},
+        'configs': {
+          'stunServers': ['stun.example.com:'],
+        },
       }),
     };
 
@@ -352,25 +354,28 @@ void main() {
     });
   });
 
-  test('accepts mixed-case hosts, uppercase IPv6 hex, and uppercase DNS zones', () {
-    expect(shareableHost('MyServer.Example.COM'), isTrue);
-    expect(shareableHost('2001:DB8::1'), isTrue);
+  test(
+    'accepts mixed-case hosts, uppercase IPv6 hex, and uppercase DNS zones',
+    () {
+      expect(shareableHost('MyServer.Example.COM'), isTrue);
+      expect(shareableHost('2001:DB8::1'), isTrue);
 
-    final encoded = jsonEncode({
-      'v': shareDocumentVersion,
-      'kind': 'network',
-      'name': 'alpha',
-      'configs': {'acceptDns': true, 'dnsZone': 'MyHome.lan.'},
-      'peers': [
-        {'url': 'tcp://MyServer.Example.COM:11010'},
-        {'url': 'tcp://[2001:DB8::1]:11010'},
-      ],
-    });
-    final decoded = ShareDocument.decode(encoded);
-    expect(decoded.configs?.dnsZone, 'MyHome.lan.');
-    expect(decoded.peers.first.url.host, 'myserver.example.com');
-    expect(decoded.peers.last.url.host, '2001:db8::1');
-  });
+      final encoded = jsonEncode({
+        'v': shareDocumentVersion,
+        'kind': 'network',
+        'name': 'alpha',
+        'configs': {'acceptDns': true, 'dnsZone': 'MyHome.lan.'},
+        'peers': [
+          {'url': 'tcp://MyServer.Example.COM:11010'},
+          {'url': 'tcp://[2001:DB8::1]:11010'},
+        ],
+      });
+      final decoded = ShareDocument.decode(encoded);
+      expect(decoded.configs?.dnsZone, 'MyHome.lan.');
+      expect(decoded.peers.first.url.host, 'myserver.example.com');
+      expect(decoded.peers.last.url.host, '2001:db8::1');
+    },
+  );
 
   test('round-trips a v4 guest share document without a network secret', () {
     final privateKey = base64.encode(List<int>.generate(32, (i) => i + 1));
@@ -419,119 +424,122 @@ void main() {
     }
   });
 
-  test('rejects malformed guest credentials and guest + secret combinations', () {
-    final validKey = base64.encode(List<int>.filled(32, 7));
-    final validGuest = {
-      'id': 'guest-1',
-      'privateKey': validKey,
-      'expiryUnix': 1900000000,
-    };
-    final invalidCases = <String, Map<String, Object?>>{
-      'guest not object': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': 'bad',
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'blank guest id': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {...validGuest, 'id': '   '},
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'overlong guest id': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {...validGuest, 'id': 'a' * 129},
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'invalid base64 key': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {...validGuest, 'privateKey': 'not-base64!!!'},
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'short private key': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {
-          ...validGuest,
-          'privateKey': base64.encode(List<int>.filled(31, 1)),
+  test(
+    'rejects malformed guest credentials and guest + secret combinations',
+    () {
+      final validKey = base64.encode(List<int>.filled(32, 7));
+      final validGuest = {
+        'id': 'guest-1',
+        'privateKey': validKey,
+        'expiryUnix': 1900000000,
+      };
+      final invalidCases = <String, Map<String, Object?>>{
+        'guest not object': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': 'bad',
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
         },
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'negative expiryUnix': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {...validGuest, 'expiryUnix': -1},
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'missing expiryUnix': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'guest': {'id': 'g1', 'privateKey': validKey},
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'guest on node share': {
-        'v': 4,
-        'kind': 'node',
-        'guest': validGuest,
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-      'guest with network secret': {
-        'v': 4,
-        'kind': 'network',
-        'name': 'n',
-        'secret': 'leaked',
-        'guest': validGuest,
-        'peers': [
-          {'url': 'tcp://relay.example.com:11010'},
-        ],
-      },
-    };
+        'blank guest id': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {...validGuest, 'id': '   '},
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'overlong guest id': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {...validGuest, 'id': 'a' * 129},
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'invalid base64 key': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {...validGuest, 'privateKey': 'not-base64!!!'},
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'short private key': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {
+            ...validGuest,
+            'privateKey': base64.encode(List<int>.filled(31, 1)),
+          },
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'negative expiryUnix': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {...validGuest, 'expiryUnix': -1},
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'missing expiryUnix': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'guest': {'id': 'g1', 'privateKey': validKey},
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'guest on node share': {
+          'v': 4,
+          'kind': 'node',
+          'guest': validGuest,
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+        'guest with network secret': {
+          'v': 4,
+          'kind': 'network',
+          'name': 'n',
+          'secret': 'leaked',
+          'guest': validGuest,
+          'peers': [
+            {'url': 'tcp://relay.example.com:11010'},
+          ],
+        },
+      };
 
-    invalidCases.forEach((reason, json) {
-      expect(
-        () => ShareDocument.decodeRoot(json),
-        throwsFormatException,
-        reason: reason,
+      invalidCases.forEach((reason, json) {
+        expect(
+          () => ShareDocument.decodeRoot(json),
+          throwsFormatException,
+          reason: reason,
+        );
+      });
+
+      final illegalDoc = ShareDocument(
+        kind: ShareKind.network,
+        name: 'n',
+        secret: 'leaked',
+        guest: SharedGuestCredential(
+          id: 'g1',
+          privateKey: validKey,
+          expiryUnix: 0,
+        ),
+        peers: sharedNetworkDocument().peers,
       );
-    });
-
-    final illegalDoc = ShareDocument(
-      kind: ShareKind.network,
-      name: 'n',
-      secret: 'leaked',
-      guest: SharedGuestCredential(
-        id: 'g1',
-        privateKey: validKey,
-        expiryUnix: 0,
-      ),
-      peers: sharedNetworkDocument().peers,
-    );
-    expect(() => illegalDoc.encode(), throwsStateError);
-  });
+      expect(() => illegalDoc.encode(), throwsStateError);
+    },
+  );
 }

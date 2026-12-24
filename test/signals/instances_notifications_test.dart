@@ -78,9 +78,7 @@ void main() {
 
   test('a changed network keeps the other instance object stable', () async {
     var beta = _info();
-    final backend = FakeBackend(
-      collected: () => {'n1': _info(), 'n2': beta},
-    );
+    final backend = FakeBackend(collected: () => {'n1': _info(), 'n2': beta});
     await refreshInstances(backend);
     final first = instances.peek();
 
@@ -196,46 +194,46 @@ void main() {
     expect(instances.peek(), same(updated));
   });
 
-  test('refreshInstance then refreshInstances reuses unchanged instance', () async {
-    final info = _info();
-    await refreshInstance('n1', FakeBackend(collected: () => {'n1': info}));
-    final first = instances.peek()['n1'];
-
-    await refreshInstances(
-      FakeBackend(collected: () => {'n1': info, 'n2': _info()}),
-    );
-
-    expect(instances.peek()['n1'], same(first));
-    expect(instances.peek().keys, ['n1', 'n2']);
-  });
-
   test(
-    'refreshInstance picks up saved network edits without masking other networks',
+    'refreshInstance then refreshInstances reuses unchanged instance',
     () async {
-      final backend = FakeBackend(
-        collected: () => {'n1': _info(), 'n2': _info()},
+      final info = _info();
+      await refreshInstance('n1', FakeBackend(collected: () => {'n1': info}));
+      final first = instances.peek()['n1'];
+
+      await refreshInstances(
+        FakeBackend(collected: () => {'n1': info, 'n2': _info()}),
       );
-      await refreshInstances(backend);
-      final n1Before = instances.peek()['n1'];
-      final n2Before = instances.peek()['n2'];
 
-      final editedN1 = saved.networks.peek()['n1']!.copy()..flags.noTun = true;
-      final editedN2 = saved.networks.peek()['n2']!.copy()..flags.noTun = true;
-      await saved.updateNetwork('n1', editedN1);
-      await saved.updateNetwork('n2', editedN2);
-
-      await refreshInstance('n1', backend);
-      final n1AfterSingle = instances.peek()['n1'];
-      expect(n1AfterSingle, isNot(same(n1Before)));
-      expect(n1AfterSingle!.network.flags.noTun, isTrue);
-      expect(instances.peek()['n2'], same(n2Before));
-
-      await refreshInstances(backend);
-      expect(instances.peek()['n1'], same(n1AfterSingle));
-      expect(instances.peek()['n2'], isNot(same(n2Before)));
-      expect(instances.peek()['n2']!.network.flags.noTun, isTrue);
+      expect(instances.peek()['n1'], same(first));
+      expect(instances.peek().keys, ['n1', 'n2']);
     },
   );
+
+  test('refreshInstance picks up saved network edits without masking other networks', () async {
+    final backend = FakeBackend(
+      collected: () => {'n1': _info(), 'n2': _info()},
+    );
+    await refreshInstances(backend);
+    final n1Before = instances.peek()['n1'];
+    final n2Before = instances.peek()['n2'];
+
+    final editedN1 = saved.networks.peek()['n1']!.copy()..flags.noTun = true;
+    final editedN2 = saved.networks.peek()['n2']!.copy()..flags.noTun = true;
+    await saved.updateNetwork('n1', editedN1);
+    await saved.updateNetwork('n2', editedN2);
+
+    await refreshInstance('n1', backend);
+    final n1AfterSingle = instances.peek()['n1'];
+    expect(n1AfterSingle, isNot(same(n1Before)));
+    expect(n1AfterSingle!.network.flags.noTun, isTrue);
+    expect(instances.peek()['n2'], same(n2Before));
+
+    await refreshInstances(backend);
+    expect(instances.peek()['n1'], same(n1AfterSingle));
+    expect(instances.peek()['n2'], isNot(same(n2Before)));
+    expect(instances.peek()['n2']!.network.flags.noTun, isTrue);
+  });
 }
 
 Map<String, Object?> _info() =>

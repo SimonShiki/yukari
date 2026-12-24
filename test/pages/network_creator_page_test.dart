@@ -87,10 +87,10 @@ void main() {
 
     expect(created.single.networkName, 'fresh');
     expect(created.single.hostname, 'device');
-    expect(
-      created.single.listeners.map((u) => u.toString()),
-      ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
-    );
+    expect(created.single.listeners.map((u) => u.toString()), [
+      'tcp://0.0.0.0:11010',
+      'udp://0.0.0.0:11010',
+    ]);
     expect(navigated.single, startsWith('/networks/edit/'));
     expect(messages, isEmpty);
   });
@@ -112,10 +112,10 @@ void main() {
     await tester.tap(find.text(strings.commonCreate));
     await tester.pumpAndSettle();
 
-    expect(
-      created.single.listeners.map((u) => u.toString()),
-      ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
-    );
+    expect(created.single.listeners.map((u) => u.toString()), [
+      'tcp://0.0.0.0:11011',
+      'udp://0.0.0.0:11011',
+    ]);
   });
 
   testWidgets('a blank hostname is stored as null', (tester) async {

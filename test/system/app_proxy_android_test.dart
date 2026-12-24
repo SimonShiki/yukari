@@ -14,14 +14,11 @@ void main() {
   });
 
   test('complementUidRanges excludes positive UIDs and keeps UID 0', () {
-    expect(
-      complementUidRanges([0, 10001, 10002, 10005], maxUid: 20000),
-      [
-        (start: 0, end: 10000),
-        (start: 10003, end: 10004),
-        (start: 10006, end: 20000),
-      ],
-    );
+    expect(complementUidRanges([0, 10001, 10002, 10005], maxUid: 20000), [
+      (start: 0, end: 10000),
+      (start: 10003, end: 10004),
+      (start: 10006, end: 20000),
+    ]);
     expect(complementUidRanges(const [], maxUid: 20000), [
       (start: 0, end: 20000),
     ]);
@@ -38,39 +35,43 @@ com.example.two 10124 1 /data/user/0/com.example.two
   });
 
   test('AndroidAppProxyRouting swaps 9500/9501 hitlessly and resolves multi-user UIDs', () async {
-    final v4Rules = <int, List<String>>{32766: ['from all lookup main']};
-    final v6Rules = <int, List<String>>{32766: ['from all lookup main']};
+    final v4Rules = <int, List<String>>{
+      32766: ['from all lookup main'],
+    };
+    final v6Rules = <int, List<String>>{
+      32766: ['from all lookup main'],
+    };
     // Simulate legacy yukari.sh rule at pref 1000.
     v4Rules[1000] = ['from all lookup main'];
 
     final cmd = FakeSystemCommand(
       runHandler: (exe, args) {
-      if (exe != 'ip') return null;
-      final rules = args[0] == '-4' ? v4Rules : v6Rules;
-      final verb = args[2];
-      if (verb == 'show') {
-        final lines = [
-          for (final entry in rules.entries)
-            for (final body in entry.value) '${entry.key}:\t$body',
-        ];
-        return ok(lines.join('\n'));
-      }
-      if (verb == 'add') {
-        final pref = int.parse(args[4]);
-        final body = args.sublist(5).join(' ');
-        rules.putIfAbsent(pref, () => []).add(body);
-        return ok('');
-      }
-      if (verb == 'del') {
-        final pref = int.parse(args[4]);
-        final list = rules[pref];
-        if (list != null && list.isNotEmpty) {
-          list.removeAt(0);
-          if (list.isEmpty) rules.remove(pref);
+        if (exe != 'ip') return null;
+        final rules = args[0] == '-4' ? v4Rules : v6Rules;
+        final verb = args[2];
+        if (verb == 'show') {
+          final lines = [
+            for (final entry in rules.entries)
+              for (final body in entry.value) '${entry.key}:\t$body',
+          ];
+          return ok(lines.join('\n'));
         }
-        return ok('');
-      }
-      return null;
+        if (verb == 'add') {
+          final pref = int.parse(args[4]);
+          final body = args.sublist(5).join(' ');
+          rules.putIfAbsent(pref, () => []).add(body);
+          return ok('');
+        }
+        if (verb == 'del') {
+          final pref = int.parse(args[4]);
+          final list = rules[pref];
+          if (list != null && list.isNotEmpty) {
+            list.removeAt(0);
+            if (list.isEmpty) rules.remove(pref);
+          }
+          return ok('');
+        }
+        return null;
       },
     );
 
@@ -79,7 +80,8 @@ com.example.two 10124 1 /data/user/0/com.example.two
       readPackagesList: () async =>
           'com.allowed 10100 0 /data\ncom.denied 10200 0 /data\n',
       listUserIds: () async => [0, 10],
-      userHasPackage: (userId, pkg) async => userId == 10 && pkg == 'com.allowed',
+      userHasPackage: (userId, pkg) async =>
+          userId == 10 && pkg == 'com.allowed',
     );
 
     // Allow mode: UID 0 + 10100 + 10*100000+10100 (1010100), cleans legacy 1000.
@@ -123,29 +125,32 @@ com.example.two 10124 1 /data/user/0/com.example.two
     expect(v6Rules.containsKey(9501), isFalse);
   });
 
-  test('AndroidAppProxyRouting allow with empty packages allows only UID 0', () async {
-    final v4Rules = <int, List<String>>{};
-    final cmd = FakeSystemCommand(
-      runHandler: (exe, args) {
-        if (exe != 'ip' || args[0] != '-4') return ok('');
-        if (args[2] == 'show') return ok('');
-        if (args[2] == 'add') {
-          final pref = int.parse(args[4]);
-          v4Rules.putIfAbsent(pref, () => []).add(args.sublist(5).join(' '));
+  test(
+    'AndroidAppProxyRouting allow with empty packages allows only UID 0',
+    () async {
+      final v4Rules = <int, List<String>>{};
+      final cmd = FakeSystemCommand(
+        runHandler: (exe, args) {
+          if (exe != 'ip' || args[0] != '-4') return ok('');
+          if (args[2] == 'show') return ok('');
+          if (args[2] == 'add') {
+            final pref = int.parse(args[4]);
+            v4Rules.putIfAbsent(pref, () => []).add(args.sublist(5).join(' '));
+            return ok('');
+          }
           return ok('');
-        }
-        return ok('');
-      },
-    );
-    final routing = AndroidAppProxyRouting(
-      command: cmd,
-      readPackagesList: () async => '',
-      listUserIds: () async => [0],
-      userHasPackage: (_, _) async => false,
-    );
-    await routing.apply(const AppProxyConfig(mode: AppProxyMode.allow));
-    expect(v4Rules[9500], ['uidrange 0-0 lookup main']);
-  });
+        },
+      );
+      final routing = AndroidAppProxyRouting(
+        command: cmd,
+        readPackagesList: () async => '',
+        listUserIds: () async => [0],
+        userHasPackage: (_, _) async => false,
+      );
+      await routing.apply(const AppProxyConfig(mode: AppProxyMode.allow));
+      expect(v4Rules[9500], ['uidrange 0-0 lookup main']);
+    },
+  );
 
   test('AndroidAppProxyRouting fails closed and preserves existing rules when add fails', () async {
     final v4Rules = <int, List<String>>{
@@ -157,10 +162,12 @@ com.example.two 10124 1 /data/user/0/com.example.two
         if (exe != 'ip' || args[0] != '-4') return ok('');
         final verb = args[2];
         if (verb == 'show') {
-          return ok([
-            for (final entry in v4Rules.entries)
-              for (final body in entry.value) '${entry.key}:\t$body',
-          ].join('\n'));
+          return ok(
+            [
+              for (final entry in v4Rules.entries)
+                for (final body in entry.value) '${entry.key}:\t$body',
+            ].join('\n'),
+          );
         }
         if (verb == 'add') {
           addCount++;

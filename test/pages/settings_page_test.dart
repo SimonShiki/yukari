@@ -528,130 +528,136 @@ void main() {
     expect(tester.widget<Switch>(pageTransitions).value, isTrue);
   });
 
-  testWidgets('Networks section shows All/Allow/Deny and conditional app-list entry', (
-    tester,
-  ) async {
-    await initAppProxy(null);
-    addTearDown(() => initAppProxy(null));
+  testWidgets(
+    'Networks section shows All/Allow/Deny and conditional app-list entry',
+    (tester) async {
+      await initAppProxy(null);
+      addTearDown(() => initAppProxy(null));
 
-    await pump(
-      tester,
-      ServiceState.running,
-      backend: FakeBackend(),
-      appProxySupport: true,
-      runningInstances: signal<Map<String, Instance>>({}),
-    );
+      await pump(
+        tester,
+        ServiceState.running,
+        backend: FakeBackend(),
+        appProxySupport: true,
+        runningInstances: signal<Map<String, Instance>>({}),
+      );
 
-    expect(find.text('Networks'), findsOneWidget);
-    expect(find.text('App proxy'), findsOneWidget);
-    expect(find.text('Allowed apps'), findsNothing);
+      expect(find.text('Networks'), findsOneWidget);
+      expect(find.text('App proxy'), findsOneWidget);
+      expect(find.text('Allowed apps'), findsNothing);
 
-    await tester.ensureVisible(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Allow').last);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Allow').last);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Allowed apps'), findsOneWidget);
-    expect(find.text('No apps selected'), findsOneWidget);
+      expect(find.text('Allowed apps'), findsOneWidget);
+      expect(find.text('No apps selected'), findsOneWidget);
 
-    await tester.tap(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Deny').last);
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deny').last);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Denied apps'), findsOneWidget);
-  });
+      expect(find.text('Denied apps'), findsOneWidget);
+    },
+  );
 
-  testWidgets('restart toolbar appears only in App mode with running networks', (
-    tester,
-  ) async {
-    await initAppProxy(null);
-    addTearDown(() => initAppProxy(null));
+  testWidgets(
+    'restart toolbar appears only in App mode with running networks',
+    (tester) async {
+      await initAppProxy(null);
+      addTearDown(() => initAppProxy(null));
 
-    final running = signal<Map<String, Instance>>({
-      'n1': Instance(
-        network: Network()..networkName = 'alpha',
-        status: InstanceStatus.running,
-        myself: null,
-        peers: const [],
-        events: const [],
-      ),
-    });
-    await pump(
-      tester,
-      ServiceState.running,
-      backend: FakeBackend(),
-      appProxySupport: true,
-      runningInstances: running,
-    );
+      final running = signal<Map<String, Instance>>({
+        'n1': Instance(
+          network: Network()..networkName = 'alpha',
+          status: InstanceStatus.running,
+          myself: null,
+          peers: const [],
+          events: const [],
+        ),
+      });
+      await pump(
+        tester,
+        ServiceState.running,
+        backend: FakeBackend(),
+        appProxySupport: true,
+        runningInstances: running,
+      );
 
-    await tester.ensureVisible(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Allow').last);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Allow').last);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
-    expect(find.text('Restart to apply'), findsOneWidget);
-    expect(find.byTooltip('Restart the VPN to apply changes'), findsOneWidget);
-    expect(find.text('Discard'), findsOneWidget);
-    expect(find.text('Save and Restart'), findsOneWidget);
+      expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
+      expect(find.text('Restart to apply'), findsOneWidget);
+      expect(
+        find.byTooltip('Restart the VPN to apply changes'),
+        findsOneWidget,
+      );
+      expect(find.text('Discard'), findsOneWidget);
+      expect(find.text('Save and Restart'), findsOneWidget);
 
-    await tester.tap(find.text('Discard'));
-    await tester.pumpAndSettle();
-    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
-    expect(appProxyConfig.value.mode, AppProxyMode.all);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(appProxyConfig.value.mode, AppProxyMode.all);
 
-    await tester.ensureVisible(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Allow').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save and Restart'));
-    await tester.pumpAndSettle();
-    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
-    expect(savedAppProxyConfig.value.mode, AppProxyMode.allow);
-  });
+      await tester.ensureVisible(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Allow').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save and Restart'));
+      await tester.pumpAndSettle();
+      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(savedAppProxyConfig.value.mode, AppProxyMode.allow);
+    },
+  );
 
-  testWidgets('Service mode hides restart toolbar even when networks are running', (
-    tester,
-  ) async {
-    await initAppProxy(null);
-    addTearDown(() => initAppProxy(null));
+  testWidgets(
+    'Service mode hides restart toolbar even when networks are running',
+    (tester) async {
+      await initAppProxy(null);
+      addTearDown(() => initAppProxy(null));
 
-    final running = signal<Map<String, Instance>>({
-      'n1': Instance(
-        network: Network()..networkName = 'alpha',
-        status: InstanceStatus.running,
-        myself: null,
-        peers: const [],
-        events: const [],
-      ),
-    });
-    await pump(
-      tester,
-      ServiceState.running,
-      backend: _ServiceBackend(),
-      appProxySupport: true,
-      runningInstances: running,
-    );
+      final running = signal<Map<String, Instance>>({
+        'n1': Instance(
+          network: Network()..networkName = 'alpha',
+          status: InstanceStatus.running,
+          myself: null,
+          peers: const [],
+          events: const [],
+        ),
+      });
+      await pump(
+        tester,
+        ServiceState.running,
+        backend: _ServiceBackend(),
+        appProxySupport: true,
+        runningInstances: running,
+      );
 
-    await tester.ensureVisible(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('App proxy'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Deny').last);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('App proxy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deny').last);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
-    expect(savedAppProxyConfig.value.mode, AppProxyMode.deny);
-  });
+      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(savedAppProxyConfig.value.mode, AppProxyMode.deny);
+    },
+  );
 
   testWidgets('scrolls to service section when focusServiceSection is set', (
     tester,
@@ -673,6 +679,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend_signals.focusServiceSection.value, isFalse);
-    expect(tester.getRect(find.byType(ServiceSection)).top, greaterThanOrEqualTo(0));
+    expect(
+      tester.getRect(find.byType(ServiceSection)).top,
+      greaterThanOrEqualTo(0),
+    );
   });
 }

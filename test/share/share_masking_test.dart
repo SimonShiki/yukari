@@ -470,9 +470,7 @@ void main() {
   });
 
   test('adds this device as an ordinary peer when asked', () {
-    final network = listenerNetwork(
-      local: ['tcp://198.51.100.7:11010'],
-    );
+    final network = listenerNetwork(local: ['tcp://198.51.100.7:11010']);
 
     final document = shareNetwork(
       network,
@@ -491,9 +489,7 @@ void main() {
   });
 
   test('does not add a peer the network already lists', () {
-    final network = listenerNetwork(
-      local: ['tcp://relay.example.com:11010'],
-    );
+    final network = listenerNetwork(local: ['tcp://relay.example.com:11010']);
 
     final document = shareNetwork(
       network,
@@ -506,9 +502,7 @@ void main() {
   });
 
   test('caps total peers at shareMaxPeers when appending self peers', () {
-    final network = listenerNetwork(
-      local: ['tcp://198.51.100.7:11010'],
-    );
+    final network = listenerNetwork(local: ['tcp://198.51.100.7:11010']);
     network.nodes = [
       for (var index = 0; index < shareMaxPeers; index++)
         Node(
@@ -534,11 +528,10 @@ void main() {
   });
 
   test('shares no configs until the sender asks for them', () {
-    final network =
-        listenerNetwork(local: ['tcp://198.51.100.7:11010'])
-          ..flags = (NetworkFlags()
-            ..noTun = true
-            ..dnsZone = 'home.example.com.');
+    final network = listenerNetwork(local: ['tcp://198.51.100.7:11010'])
+      ..flags = (NetworkFlags()
+        ..noTun = true
+        ..dnsZone = 'home.example.com.');
     // The network does differ from the defaults, so only the option can keep
     // the key off the wire.
     expect(configsOf(network, includeTransport: true), isNotNull);
@@ -637,71 +630,73 @@ void main() {
     expect(network.dns, isNull);
   });
 
-  test('shares essential CIDR, encryption, secure, and private mode automatically', () {
-    final sender = listenerNetwork()
-      ..dhcp = false
-      ..ipv4 = '10.144.144.1/24'
-      ..dhcpv6 = false
-      ..ipv6 = 'fd00:1234::1/64'
-      ..secureMode = SecureMode(
-        enabled: true,
-        localPrivateKey: base64.encode(List<int>.filled(32, 3)),
-      )
-      ..flags = (NetworkFlags()
-        ..enableIpv6 = true
-        ..enableEncryption = true
-        ..encryptionAlgorithm = EncryptionAlgorithm.chacha20
-        ..privateMode = true);
+  test(
+    'shares essential CIDR, encryption, secure, and private mode automatically',
+    () {
+      final sender = listenerNetwork()
+        ..dhcp = false
+        ..ipv4 = '10.144.144.1/24'
+        ..dhcpv6 = false
+        ..ipv6 = 'fd00:1234::1/64'
+        ..secureMode = SecureMode(
+          enabled: true,
+          localPrivateKey: base64.encode(List<int>.filled(32, 3)),
+        )
+        ..flags = (NetworkFlags()
+          ..enableIpv6 = true
+          ..enableEncryption = true
+          ..encryptionAlgorithm = EncryptionAlgorithm.chacha20
+          ..privateMode = true);
 
-    final doc = shareNetwork(sender);
-    final decoded = ShareDocument.decode(doc.encode());
-    final imported = networkFromShare(decoded, takenNames: []);
+      final doc = shareNetwork(sender);
+      final decoded = ShareDocument.decode(doc.encode());
+      final imported = networkFromShare(decoded, takenNames: []);
 
-    expect(imported.dhcp, isTrue);
-    expect(imported.dhcpIpv4Cidr, '10.144.144.0/24');
-    expect(imported.ipv4, isNull);
-    expect(imported.dhcpv6, isTrue);
-    expect(imported.dhcpIpv6Cidr, 'fd00:1234::/64');
-    expect(imported.ipv6, isNull);
-    expect(imported.flags.encryptionAlgorithm, EncryptionAlgorithm.chacha20);
-    expect(imported.flags.privateMode, isTrue);
-    expect(imported.secureMode?.enabled, isTrue);
-    expect(imported.secureMode?.localPrivateKey, isNull);
-  });
+      expect(imported.dhcp, isTrue);
+      expect(imported.dhcpIpv4Cidr, '10.144.144.0/24');
+      expect(imported.ipv4, isNull);
+      expect(imported.dhcpv6, isTrue);
+      expect(imported.dhcpIpv6Cidr, 'fd00:1234::/64');
+      expect(imported.ipv6, isNull);
+      expect(imported.flags.encryptionAlgorithm, EncryptionAlgorithm.chacha20);
+      expect(imported.flags.privateMode, isTrue);
+      expect(imported.secureMode?.enabled, isTrue);
+      expect(imported.secureMode?.localPrivateKey, isNull);
+    },
+  );
 
-  test('supports directOnly mode, peer filtering, and wildcard host synthesis', () {
-    final network = Network()
-      ..networkName = 'alpha'
-      ..listeners = [
-        'tcp://0.0.0.0:11010',
-        'udp://0.0.0.0:11010',
-      ]
-      ..nodes = [
-        Node(url: Uri.parse('tcp://relay1.example.com:11010'), name: 'r1'),
-        Node(url: Uri.parse('tcp://relay2.example.com:11010'), name: 'r2'),
-      ];
+  test(
+    'supports directOnly mode, peer filtering, and wildcard host synthesis',
+    () {
+      final network = Network()
+        ..networkName = 'alpha'
+        ..listeners = ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010']
+        ..nodes = [
+          Node(url: Uri.parse('tcp://relay1.example.com:11010'), name: 'r1'),
+          Node(url: Uri.parse('tcp://relay2.example.com:11010'), name: 'r2'),
+        ];
 
-    final filtered = shareNetwork(
-      network,
-      options: const ShareOptions(excludedPeerIndices: {0}),
-    );
-    expect(
-      filtered.peers.map((p) => p.address),
-      ['tcp://relay2.example.com:11010'],
-    );
+      final filtered = shareNetwork(
+        network,
+        options: const ShareOptions(excludedPeerIndices: {0}),
+      );
+      expect(filtered.peers.map((p) => p.address), [
+        'tcp://relay2.example.com:11010',
+      ]);
 
-    final direct = shareNetwork(
-      network,
-      options: const ShareOptions(
-        selfPeerMode: SelfPeerMode.directOnly,
-        selfHost: '192.168.1.50',
-      ),
-    );
-    expect(direct.peers.map((p) => p.address), [
-      'tcp://192.168.1.50:11010',
-      'udp://192.168.1.50:11010',
-    ]);
-  });
+      final direct = shareNetwork(
+        network,
+        options: const ShareOptions(
+          selfPeerMode: SelfPeerMode.directOnly,
+          selfHost: '192.168.1.50',
+        ),
+      );
+      expect(direct.peers.map((p) => p.address), [
+        'tcp://192.168.1.50:11010',
+        'udp://192.168.1.50:11010',
+      ]);
+    },
+  );
 
   test('shares optional transport and STUN configs when opted in', () {
     final network = listenerNetwork()
@@ -753,51 +748,58 @@ void main() {
     final dualStack = Network()
       ..listeners = ['tcp://0.0.0.0:11010', 'tcp://[::]:11011'];
     expect(
-      synthesizeListenersForHost(dualStack, '[2001:DB8::1]')
-          .map((u) => u.toString()),
+      synthesizeListenersForHost(
+        dualStack,
+        '[2001:DB8::1]',
+      ).map((u) => u.toString()),
       ['tcp://[2001:db8::1]:11011'],
     );
     expect(
-      synthesizeListenersForHost(dualStack, 'Home.Example.COM')
-          .map((u) => u.toString()),
+      synthesizeListenersForHost(
+        dualStack,
+        'Home.Example.COM',
+      ).map((u) => u.toString()),
       ['tcp://home.example.com:11010', 'tcp://home.example.com:11011'],
     );
   });
 
-  test('guest share strips networkSecret and forces self public key + secureMode', () {
-    final selfPub = base64.encode(List<int>.filled(32, 9));
-    final guestKey = base64.encode(List<int>.filled(32, 12));
-    final sender = Network()
-      ..networkName = 'alpha'
-      ..networkSecret = 'top-secret'
-      ..listeners = ['tcp://198.51.100.7:11010']
-      ..secureMode = SecureMode(enabled: true, localPublicKey: selfPub);
+  test(
+    'guest share strips networkSecret and forces self public key + secureMode',
+    () {
+      final selfPub = base64.encode(List<int>.filled(32, 9));
+      final guestKey = base64.encode(List<int>.filled(32, 12));
+      final sender = Network()
+        ..networkName = 'alpha'
+        ..networkSecret = 'top-secret'
+        ..listeners = ['tcp://198.51.100.7:11010']
+        ..secureMode = SecureMode(enabled: true, localPublicKey: selfPub);
 
-    final doc = shareNetwork(
-      sender,
-      options: ShareOptions(
-        selfPeerMode: SelfPeerMode.directOnly,
-        includeSelfPublicKey: false,
-        guestCredential: SharedGuestCredential(
-          id: 'guest-1',
-          privateKey: guestKey,
-          expiryUnix: 1900000000,
+      final doc = shareNetwork(
+        sender,
+        options: ShareOptions(
+          selfPeerMode: SelfPeerMode.directOnly,
+          includeSelfPublicKey: false,
+          guestCredential: SharedGuestCredential(
+            id: 'guest-1',
+            privateKey: guestKey,
+            expiryUnix: 1900000000,
+          ),
         ),
-      ),
-    );
+      );
 
-    expect(doc.secret, isNull);
-    expect(doc.hasSecret, isFalse);
-    expect(doc.isGuest, isTrue);
-    expect(doc.configs?.secureMode, isTrue);
-    expect(doc.peers.single.publicKey, selfPub);
+      expect(doc.secret, isNull);
+      expect(doc.hasSecret, isFalse);
+      expect(doc.isGuest, isTrue);
+      expect(doc.configs?.secureMode, isTrue);
+      expect(doc.peers.single.publicKey, selfPub);
 
-    final imported = networkFromShare(doc, takenNames: const []);
-    expect(imported.networkSecret, isNull);
-    expect(imported.secureMode?.enabled, isTrue);
-    expect(imported.secureMode?.localPrivateKey, guestKey);
-    expect(imported.secureMode?.localPublicKey, isNull);
-  });
+      final imported = networkFromShare(doc, takenNames: const []);
+      expect(imported.networkSecret, isNull);
+      expect(imported.secureMode?.enabled, isTrue);
+      expect(imported.secureMode?.localPrivateKey, guestKey);
+      expect(imported.secureMode?.localPublicKey, isNull);
+    },
+  );
 }
 
 /// A network with one saved peer and the listeners a test gives it, so the

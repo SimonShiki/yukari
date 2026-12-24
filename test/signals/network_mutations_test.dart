@@ -88,14 +88,8 @@ void main() {
     });
 
     await saved.reload();
-    expect(
-      saved.networks.peek()['cli-1']!.networkName,
-      'from-cli-updated',
-    );
-    expect(
-      saved.latestNetwork('n1')!.networkName,
-      'draft-in-progress',
-    );
+    expect(saved.networks.peek()['cli-1']!.networkName, 'from-cli-updated');
+    expect(saved.latestNetwork('n1')!.networkName, 'draft-in-progress');
     saved.discardNetworkEdit('n1');
   });
 }

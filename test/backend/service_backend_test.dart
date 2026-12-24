@@ -109,29 +109,32 @@ void main() {
     expect(relay.active, isEmpty);
   });
 
-  test('applies app proxy on start, reloads via IPC, and reverts on stop', () async {
-    final proxyStore = AppProxyStore.inDirectory(p.dirname(store.file.path));
-    final initial = AppProxyConfig.normalized(
-      mode: AppProxyMode.allow,
-      allowPackages: ['com.example.a'],
-    );
-    await proxyStore.save(initial);
-    await serve();
+  test(
+    'applies app proxy on start, reloads via IPC, and reverts on stop',
+    () async {
+      final proxyStore = AppProxyStore.inDirectory(p.dirname(store.file.path));
+      final initial = AppProxyConfig.normalized(
+        mode: AppProxyMode.allow,
+        allowPackages: ['com.example.a'],
+      );
+      await proxyStore.save(initial);
+      await serve();
 
-    expect(appProxyRouting.applied, [initial]);
+      expect(appProxyRouting.applied, [initial]);
 
-    final updated = AppProxyConfig.normalized(
-      mode: AppProxyMode.deny,
-      denyPackages: ['com.example.b'],
-    );
-    await proxyStore.save(updated);
-    await client.applyAppProxy(updated);
+      final updated = AppProxyConfig.normalized(
+        mode: AppProxyMode.deny,
+        denyPackages: ['com.example.b'],
+      );
+      await proxyStore.save(updated);
+      await client.applyAppProxy(updated);
 
-    expect(appProxyRouting.applied.last, updated);
+      expect(appProxyRouting.applied.last, updated);
 
-    await daemon.stop();
-    expect(appProxyRouting.reverted, greaterThanOrEqualTo(1));
-  });
+      await daemon.stop();
+      expect(appProxyRouting.reverted, greaterThanOrEqualTo(1));
+    },
+  );
 
   test('stops an active relay when a relaunch disables it', () async {
     await store.save({
@@ -304,23 +307,26 @@ void main() {
     expect(await client.collectInfos(), isEmpty);
   });
 
-  test('renaming a running network keeps collect, DNS, and stop working', () async {
-    await store.save({'n1': _dnsNetwork('alpha')});
-    await serve();
-    await client.start('n1', Network());
-    expect(magicDns.started, ['n1']);
+  test(
+    'renaming a running network keeps collect, DNS, and stop working',
+    () async {
+      await store.save({'n1': _dnsNetwork('alpha')});
+      await serve();
+      await client.start('n1', Network());
+      expect(magicDns.started, ['n1']);
 
-    await store.save({'n1': _dnsNetwork('renamed')});
-    final saved = await store.load();
-    final instances = await client.collect(saved);
-    expect(instances.keys, ['n1']);
-    expect(instances['n1']!.network.networkName, 'renamed');
+      await store.save({'n1': _dnsNetwork('renamed')});
+      final saved = await store.load();
+      final instances = await client.collect(saved);
+      expect(instances.keys, ['n1']);
+      expect(instances['n1']!.network.networkName, 'renamed');
 
-    await client.stop(['n1']);
-    expect(runtime.stopped, ['n1']);
-    expect(magicDns.reverted, contains('n1'));
-    expect(await client.collectInfos(), isEmpty);
-  });
+      await client.stop(['n1']);
+      expect(runtime.stopped, ['n1']);
+      expect(magicDns.reverted, contains('n1'));
+      expect(await client.collectInfos(), isEmpty);
+    },
+  );
 
   test('an older Magic DNS start cannot revert a newer start', () async {
     await store.save({'n1': _dnsNetwork('alpha')});
@@ -475,7 +481,11 @@ void main() {
     final assigned = (setup as MagicDnsAuto).assignedAddress;
     expect(await assigned!('n1'), '10.126.126.2');
     expect(await assigned('gone'), isNull);
-    expect(backend.collectInstanceCalls, 2, reason: 'uses single-instance query');
+    expect(
+      backend.collectInstanceCalls,
+      2,
+      reason: 'uses single-instance query',
+    );
     expect(backend.collects, 0, reason: 'never collects every instance');
   });
 
@@ -486,36 +496,39 @@ void main() {
     );
   });
 
-  test('collectInfos accepts v13 JSON strings and rejects malformed entries', () async {
-    Future<void> serve(Object? Function() reply, {required bool valid}) async {
-      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final server = IpcServer(socket, methods: {'collect': (_) => reply()});
-      addTearDown(server.close);
-      final endpoint = IpcEndpoint(socket.address, socket.port);
-      final client = ServiceBackend(() async => endpoint);
-      addTearDown(client.dispose);
-      if (valid) {
-        final infos = await client.collectInfos();
-        expect(infos['n1'], {'running': true});
-      } else {
-        await expectLater(client.collectInfos(), throwsFormatException);
+  test(
+    'collectInfos accepts v13 JSON strings and rejects malformed entries',
+    () async {
+      Future<void> serve(
+        Object? Function() reply, {
+        required bool valid,
+      }) async {
+        final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final server = IpcServer(socket, methods: {'collect': (_) => reply()});
+        addTearDown(server.close);
+        final endpoint = IpcEndpoint(socket.address, socket.port);
+        final client = ServiceBackend(() async => endpoint);
+        addTearDown(client.dispose);
+        if (valid) {
+          final infos = await client.collectInfos();
+          expect(infos['n1'], {'running': true});
+        } else {
+          await expectLater(client.collectInfos(), throwsFormatException);
+        }
       }
-    }
 
-    await serve(() => {'n1': '{"running":true}'}, valid: true);
-    await serve(() => {'n1': 123}, valid: false);
-  });
+      await serve(() => {'n1': '{"running":true}'}, valid: true);
+      await serve(() => {'n1': 123}, valid: false);
+    },
+  );
 
   test('ServiceBackend with autoConnect=false defers _locate and dispose stops _open', () async {
     var locateCalls = 0;
     final gate = Completer<IpcEndpoint>();
-    final lazy = ServiceBackend(
-      () {
-        locateCalls++;
-        return gate.future;
-      },
-      autoConnect: false,
-    );
+    final lazy = ServiceBackend(() {
+      locateCalls++;
+      return gate.future;
+    }, autoConnect: false);
     await Future<void>.delayed(Duration.zero);
     expect(locateCalls, 0);
 
@@ -528,12 +541,18 @@ void main() {
     await expectLater(pending, throwsA(isA<ServiceUnavailableException>()));
   });
 
-  test('ServiceDaemon recovers system DNS on Linux startup and tolerates failures', () async {
-    runtime.recoverError = StateError('resolv.conf locked');
-    await serve();
-    expect(runtime.recoverCalls, 1);
-    expect(logs.any((l) => l.contains('Could not recover system DNS')), isTrue);
-  });
+  test(
+    'ServiceDaemon recovers system DNS on Linux startup and tolerates failures',
+    () async {
+      runtime.recoverError = StateError('resolv.conf locked');
+      await serve();
+      expect(runtime.recoverCalls, 1);
+      expect(
+        logs.any((l) => l.contains('Could not recover system DNS')),
+        isTrue,
+      );
+    },
+  );
 
   test('daemon does not expose callJsonRpc over IPC', () async {
     await serve();
@@ -557,9 +576,7 @@ void main() {
   });
 
   test('daemon patches hot and local-only edits without restarting and enforces guards', () async {
-    await store.save({
-      'n1': _dnsNetwork('alpha'),
-    });
+    await store.save({'n1': _dnsNetwork('alpha')});
     await serve();
     final initial = (await store.load())['n1']!;
     await client.start('n1', initial);
@@ -668,58 +685,74 @@ void main() {
     await expectLater(malformed.getAclStats('n1'), throwsFormatException);
   });
 
-  test('forwards collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
-    await serve();
-    await client.start('n1', Network());
-    final event = runtime.pushEvent('n1', {'PeerAdded': 7});
+  test(
+    'forwards collectInstanceInfo, drainInstanceEvents, and instanceChanges',
+    () async {
+      await serve();
+      await client.start('n1', Network());
+      final event = runtime.pushEvent('n1', {'PeerAdded': 7});
 
-    final info = await client.collectInstanceInfo('n1');
-    expect(info, isNotNull);
-    expect(info!['running'], isTrue);
-    expect(await client.collectInstanceInfo('missing'), isNull);
+      final info = await client.collectInstanceInfo('n1');
+      expect(info, isNotNull);
+      expect(info!['running'], isTrue);
+      expect(await client.collectInstanceInfo('missing'), isNull);
 
-    final drained = await client.drainInstanceEvents('n1', afterSeq: 0, limit: 10);
-    expect(drained, isNotNull);
-    expect(drained!.latestSeq, event.seq);
-    expect(drained.dropped, isFalse);
-    expect(drained.events.single.seq, event.seq);
-    expect(await client.drainInstanceEvents('missing'), isNull);
+      final drained = await client.drainInstanceEvents(
+        'n1',
+        afterSeq: 0,
+        limit: 10,
+      );
+      expect(drained, isNotNull);
+      expect(drained!.latestSeq, event.seq);
+      expect(drained.dropped, isFalse);
+      expect(drained.events.single.seq, event.seq);
+      expect(await client.drainInstanceEvents('missing'), isNull);
 
-    final received = Completer<void>();
-    final sub = client.instanceChanges.listen((_) {
-      if (!received.isCompleted) received.complete();
-    });
-    addTearDown(sub.cancel);
-    runtime.notifyChange();
-    await received.future.timeout(const Duration(seconds: 2));
-  });
+      final received = Completer<void>();
+      final sub = client.instanceChanges.listen((_) {
+        if (!received.isCompleted) received.complete();
+      });
+      addTearDown(sub.cancel);
+      runtime.notifyChange();
+      await received.future.timeout(const Duration(seconds: 2));
+    },
+  );
 
-  test('new IPC methods fall back on legacy daemon and reject malformed payloads', () async {
-    Future<ServiceBackend> connectMethod(
-      String name,
-      Object? Function() handler,
-    ) async {
-      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final server = IpcServer(socket, methods: {name: (_) => handler()});
-      addTearDown(server.close);
-      final endpoint = IpcEndpoint(socket.address, socket.port);
-      final custom = ServiceBackend(() async => endpoint);
-      addTearDown(custom.dispose);
-      return custom;
-    }
+  test(
+    'new IPC methods fall back on legacy daemon and reject malformed payloads',
+    () async {
+      Future<ServiceBackend> connectMethod(
+        String name,
+        Object? Function() handler,
+      ) async {
+        final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final server = IpcServer(socket, methods: {name: (_) => handler()});
+        addTearDown(server.close);
+        final endpoint = IpcEndpoint(socket.address, socket.port);
+        final custom = ServiceBackend(() async => endpoint);
+        addTearDown(custom.dispose);
+        return custom;
+      }
 
-    final legacyDrain = await connectMethod(
-      'drainInstanceEvents',
-      () => throw RpcException.methodNotFound('drainInstanceEvents'),
-    );
-    expect(await legacyDrain.drainInstanceEvents('n1'), isNull);
+      final legacyDrain = await connectMethod(
+        'drainInstanceEvents',
+        () => throw RpcException.methodNotFound('drainInstanceEvents'),
+      );
+      expect(await legacyDrain.drainInstanceEvents('n1'), isNull);
 
-    final badInfo = await connectMethod('collectInstanceInfo', () => 42);
-    await expectLater(badInfo.collectInstanceInfo('n1'), throwsFormatException);
+      final badInfo = await connectMethod('collectInstanceInfo', () => 42);
+      await expectLater(
+        badInfo.collectInstanceInfo('n1'),
+        throwsFormatException,
+      );
 
-    final badDrain = await connectMethod('drainInstanceEvents', () => 'bad');
-    await expectLater(badDrain.drainInstanceEvents('n1'), throwsFormatException);
-  });
+      final badDrain = await connectMethod('drainInstanceEvents', () => 'bad');
+      await expectLater(
+        badDrain.drainInstanceEvents('n1'),
+        throwsFormatException,
+      );
+    },
+  );
 }
 
 /// A network with Magic DNS on.

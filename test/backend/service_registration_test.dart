@@ -96,10 +96,7 @@ void main() {
 
     test('copies the library a release build downloaded', () async {
       // Release builds bundle the prebuilt library under its asset name.
-      bundle([
-        'libdartaotyukari_service.so',
-        'linux-x86_64-libyukari_ffi.so',
-      ]);
+      bundle(['libdartaotyukari_service.so', 'linux-x86_64-libyukari_ffi.so']);
 
       await service.prepare(executable.path);
 

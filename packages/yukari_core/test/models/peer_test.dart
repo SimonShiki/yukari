@@ -5,11 +5,7 @@ import 'package:yukari_core/models/peer.dart';
 
 void main() {
   Map<String, Object?> peerJson(List<Map<String, Object?>> conns) => {
-    'route': {
-      'peer_id': 42,
-      'hostname': 'guest-a',
-      'next_hop_peer_id': 42,
-    },
+    'route': {'peer_id': 42, 'hostname': 'guest-a', 'next_hop_peer_id': 42},
     'peer': {'conns': conns},
   };
 
@@ -48,7 +44,9 @@ void main() {
     final peer = Peer.fromJson(
       peerJson([
         {'noise_remote_static_pubkey': 'invalid'},
-        {'tunnel': {'tunnel_type': 'tcp'}},
+        {
+          'tunnel': {'tunnel_type': 'tcp'},
+        },
         {'noise_remote_static_pubkey': keyBytes},
       ]),
     );

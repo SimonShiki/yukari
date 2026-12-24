@@ -341,43 +341,40 @@ void main() {
     },
   );
 
-  test(
-    'serviceUpgradable is true only in reachable service mode with older version',
-    () async {
-      var version = service_meta.serviceVersion - 1;
-      final ffiHome = controller(
-        backend: FakeBackend(),
-        service: () async => version,
-      );
-      await ffiHome.checkServiceVersion();
-      expect(
-        ffiHome.serviceUpgradable.value,
-        isFalse,
-        reason: 'app mode must not offer a service upgrade',
-      );
+  test('serviceUpgradable is true only in reachable service mode with older version', () async {
+    var version = service_meta.serviceVersion - 1;
+    final ffiHome = controller(
+      backend: FakeBackend(),
+      service: () async => version,
+    );
+    await ffiHome.checkServiceVersion();
+    expect(
+      ffiHome.serviceUpgradable.value,
+      isFalse,
+      reason: 'app mode must not offer a service upgrade',
+    );
 
-      final serviceBackend = _StatusBackend(
-        kind: BackendKind.service,
-        status: BackendStatus.ready,
-      );
-      final serviceHome = controller(
-        backend: serviceBackend,
-        service: () async => version,
-      );
-      await serviceHome.checkServiceVersion();
-      expect(serviceHome.serviceUpgradable.value, isTrue);
+    final serviceBackend = _StatusBackend(
+      kind: BackendKind.service,
+      status: BackendStatus.ready,
+    );
+    final serviceHome = controller(
+      backend: serviceBackend,
+      service: () async => version,
+    );
+    await serviceHome.checkServiceVersion();
+    expect(serviceHome.serviceUpgradable.value, isTrue);
 
-      serviceBackend.statusSignal.value = BackendStatus.unavailable;
-      expect(serviceHome.serviceUpgradable.value, isFalse);
+    serviceBackend.statusSignal.value = BackendStatus.unavailable;
+    expect(serviceHome.serviceUpgradable.value, isFalse);
 
-      serviceBackend.statusSignal.value = BackendStatus.ready;
-      expect(serviceHome.serviceUpgradable.value, isTrue);
+    serviceBackend.statusSignal.value = BackendStatus.ready;
+    expect(serviceHome.serviceUpgradable.value, isTrue);
 
-      version = service_meta.serviceVersion;
-      await serviceHome.checkServiceVersion();
-      expect(serviceHome.serviceUpgradable.value, isFalse);
-    },
-  );
+    version = service_meta.serviceVersion;
+    await serviceHome.checkServiceVersion();
+    expect(serviceHome.serviceUpgradable.value, isFalse);
+  });
 
   test('requestServiceUpgrade sets focusServiceSection', () {
     backend_signals.focusServiceSection.value = false;

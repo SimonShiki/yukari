@@ -163,7 +163,8 @@ void main() {
             };
             if (matches) {
               failedCalls.add(call);
-              if (failure == 'platform') throw PlatformException(code: 'unavailable');
+              if (failure == 'platform')
+                throw PlatformException(code: 'unavailable');
               throw MissingPluginException('Native system UI unavailable');
             }
             return null;

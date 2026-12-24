@@ -37,10 +37,7 @@ void main() {
     NetworkBackend? backend,
   }) {
     final backendSignal = signal<NetworkBackend>(backend ?? FakeBackend());
-    final created = TrayController(
-      platform: platform,
-      backend: backendSignal,
-    );
+    final created = TrayController(platform: platform, backend: backendSignal);
     addTearDown(() {
       created.dispose();
       backendSignal.dispose();

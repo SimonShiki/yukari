@@ -14,11 +14,17 @@ void main() {
     expect(
       deepEquals(
         {
-          'a': [1, {'b': 'x'}],
+          'a': [
+            1,
+            {'b': 'x'},
+          ],
           'c': null,
         },
         {
-          'a': [1, {'b': 'x'}],
+          'a': [
+            1,
+            {'b': 'x'},
+          ],
           'c': null,
         },
       ),
@@ -26,8 +32,12 @@ void main() {
     );
     expect(
       deepEquals(
-        {'a': {'b': 1}},
-        {'a': {'b': 2}},
+        {
+          'a': {'b': 1},
+        },
+        {
+          'a': {'b': 2},
+        },
       ),
       isFalse,
     );
@@ -35,25 +45,28 @@ void main() {
     expect(deepEquals({'a': 1}, [1]), isFalse);
   });
 
-  test('Network.sameConfigAs ignores timestamps and detects nested changes', () {
-    final a = Network(
-      networkName: 'alpha',
-      createdAt: DateTime.utc(2025, 1, 1),
-      updatedAt: DateTime.utc(2025, 1, 1),
-      additionalConfiguration: {
-        'nested': {'k': 'v'},
-      },
-    );
-    final b = a.copy()
-      ..createdAt = DateTime.utc(2026, 1, 1)
-      ..updatedAt = DateTime.utc(2026, 2, 1);
+  test(
+    'Network.sameConfigAs ignores timestamps and detects nested changes',
+    () {
+      final a = Network(
+        networkName: 'alpha',
+        createdAt: DateTime.utc(2025, 1, 1),
+        updatedAt: DateTime.utc(2025, 1, 1),
+        additionalConfiguration: {
+          'nested': {'k': 'v'},
+        },
+      );
+      final b = a.copy()
+        ..createdAt = DateTime.utc(2026, 1, 1)
+        ..updatedAt = DateTime.utc(2026, 2, 1);
 
-    expect(a.sameConfigAs(b), isTrue);
+      expect(a.sameConfigAs(b), isTrue);
 
-    (b.additionalConfiguration['nested'] as Map)['k'] = 'changed';
-    expect(a.sameConfigAs(b), isFalse);
+      (b.additionalConfiguration['nested'] as Map)['k'] = 'changed';
+      expect(a.sameConfigAs(b), isFalse);
 
-    final c = a.copy()..hostname = 'new-host';
-    expect(a.sameConfigAs(c), isFalse);
-  });
+      final c = a.copy()..hostname = 'new-host';
+      expect(a.sameConfigAs(c), isFalse);
+    },
+  );
 }

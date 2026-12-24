@@ -38,13 +38,19 @@ void main() {
     test('allows path, query, and implicit port only for ws and wss', () {
       expect(parseListenerUri('ws://example.com/path?a=1')?.port, isNull);
       expect(parseListenerUri('wss://example.com/socket'), isNotNull);
-      expect(isValidListenerUri(Uri.parse('ws://example.com/path?a=1')), isTrue);
+      expect(
+        isValidListenerUri(Uri.parse('ws://example.com/path?a=1')),
+        isTrue,
+      );
       expect(isValidListenerUri(Uri.parse('wss://example.com')), isTrue);
 
       expect(parseListenerUri('tcp://0.0.0.0:11010/path'), isNull);
       expect(parseListenerUri('tcp://0.0.0.0:11010?a=1'), isNull);
       expect(parseListenerUri('tcp://0.0.0.0'), isNull);
-      expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010/path')), isFalse);
+      expect(
+        isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010/path')),
+        isFalse,
+      );
       expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0:11010?a=1')), isFalse);
       expect(isValidListenerUri(Uri.parse('tcp://0.0.0.0')), isFalse);
     });

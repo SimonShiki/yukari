@@ -34,7 +34,9 @@ Future<Uri> buildLibraryWithXmake({
     'release',
     '-y',
   ];
-  if (platform == 'linux' && arch == 'arm64' && Abi.current() != Abi.linuxArm64) {
+  if (platform == 'linux' &&
+      arch == 'arm64' &&
+      Abi.current() != Abi.linuxArm64) {
     configureArgs.add('--cross=aarch64-linux-gnu-');
   } else if (platform == 'linux' &&
       arch == 'x86_64' &&

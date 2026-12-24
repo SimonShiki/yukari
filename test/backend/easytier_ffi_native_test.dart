@@ -64,15 +64,10 @@ void main() {
           status: native.YUKARI_OK,
           bytes: payload,
         );
-        final decoded = consumeNativeResult<Object?>(
-          result,
-          'op',
-          (bytes) {
-            expect(() => bytes[0] = 0, throwsUnsupportedError);
-            return jsonDecode(utf8.decode(bytes));
-          },
-          release: (_) => freed++,
-        );
+        final decoded = consumeNativeResult<Object?>(result, 'op', (bytes) {
+          expect(() => bytes[0] = 0, throwsUnsupportedError);
+          return jsonDecode(utf8.decode(bytes));
+        }, release: (_) => freed++);
         expect(decoded, {'ok': true});
       });
       expect(freed, 1);
@@ -162,89 +157,98 @@ void main() {
       );
     });
 
-    test('callJsonRpc returns logger config and rejects unexposed services', () {
-      final response = callJsonRpc(
-        serviceName: 'api.logger.LoggerRpcService',
-        methodName: 'get_logger_config',
-      );
-      expect(response, isA<Map<String, Object?>>());
-      expect((response as Map<String, Object?>).containsKey('level'), isTrue);
+    test(
+      'callJsonRpc returns logger config and rejects unexposed services',
+      () {
+        final response = callJsonRpc(
+          serviceName: 'api.logger.LoggerRpcService',
+          methodName: 'get_logger_config',
+        );
+        expect(response, isA<Map<String, Object?>>());
+        expect((response as Map<String, Object?>).containsKey('level'), isTrue);
 
-      expect(
-        () => callJsonRpc(
-          serviceName: 'api.manage.WebClientService',
-          methodName: 'list_network_instance',
-        ),
-        throwsA(
-          isA<EasyTierFfiException>().having(
-            (e) => e.code,
-            'code',
-            native.YUKARI_ERR_RUNTIME,
+        expect(
+          () => callJsonRpc(
+            serviceName: 'api.manage.WebClientService',
+            methodName: 'list_network_instance',
           ),
-        ),
-      );
-    });
+          throwsA(
+            isA<EasyTierFfiException>().having(
+              (e) => e.code,
+              'code',
+              native.YUKARI_ERR_RUNTIME,
+            ),
+          ),
+        );
+      },
+    );
 
-    test('MobileTunConfig.fromJson parses valid and rejects malformed JSON', () {
-      final parsed = MobileTunConfig.fromJson({
-        'instance_names': ['alpha', 'beta'],
-        'addresses': ['10.1.0.1/24'],
-        'routes': ['10.1.0.0/24', '100.100.100.101/32'],
-        'dns': '100.100.100.101',
-        'rejected': [
-          {'instance_name': 'gamma', 'error': 'route conflict'},
-        ],
-      });
-      expect(parsed.instanceNames, ['alpha', 'beta']);
-      expect(parsed.addresses, ['10.1.0.1/24']);
-      expect(parsed.routes, ['10.1.0.0/24', '100.100.100.101/32']);
-      expect(parsed.dns, '100.100.100.101');
-      expect(parsed.rejectedErrorFor('gamma'), 'route conflict');
-      expect(parsed.rejectedErrorFor('alpha'), isNull);
+    test(
+      'MobileTunConfig.fromJson parses valid and rejects malformed JSON',
+      () {
+        final parsed = MobileTunConfig.fromJson({
+          'instance_names': ['alpha', 'beta'],
+          'addresses': ['10.1.0.1/24'],
+          'routes': ['10.1.0.0/24', '100.100.100.101/32'],
+          'dns': '100.100.100.101',
+          'rejected': [
+            {'instance_name': 'gamma', 'error': 'route conflict'},
+          ],
+        });
+        expect(parsed.instanceNames, ['alpha', 'beta']);
+        expect(parsed.addresses, ['10.1.0.1/24']);
+        expect(parsed.routes, ['10.1.0.0/24', '100.100.100.101/32']);
+        expect(parsed.dns, '100.100.100.101');
+        expect(parsed.rejectedErrorFor('gamma'), 'route conflict');
+        expect(parsed.rejectedErrorFor('alpha'), isNull);
 
-      final empty = MobileTunConfig.fromJson({
-        'instance_names': <Object?>[],
-        'addresses': <Object?>[],
-        'routes': <Object?>[],
-        'dns': null,
-        'rejected': <Object?>[],
-      });
-      expect(empty, const MobileTunConfig());
-
-      expect(
-        () => MobileTunConfig.fromJson({'instance_names': 'not-a-list'}),
-        throwsFormatException,
-      );
-      expect(
-        () => MobileTunConfig.fromJson({
+        final empty = MobileTunConfig.fromJson({
           'instance_names': <Object?>[],
           'addresses': <Object?>[],
           'routes': <Object?>[],
-          'dns': 123,
+          'dns': null,
           'rejected': <Object?>[],
-        }),
-        throwsFormatException,
-      );
-    });
+        });
+        expect(empty, const MobileTunConfig());
 
-    test('mobile TUN FFI functions report YUKARI_ERR_RUNTIME on non-mobile', () {
-      expect(
-        () => getMobileTunConfig(['alpha']),
-        throwsA(
-          isA<EasyTierFfiException>()
-              .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
-              .having((e) => e.message, 'message', contains('mobile')),
-        ),
-      );
-      expect(
-        () => attachMobileTunFd(7, ['alpha']),
-        throwsA(
-          isA<EasyTierFfiException>()
-              .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
-              .having((e) => e.message, 'message', contains('mobile')),
-        ),
-      );
-    });
+        expect(
+          () => MobileTunConfig.fromJson({'instance_names': 'not-a-list'}),
+          throwsFormatException,
+        );
+        expect(
+          () => MobileTunConfig.fromJson({
+            'instance_names': <Object?>[],
+            'addresses': <Object?>[],
+            'routes': <Object?>[],
+            'dns': 123,
+            'rejected': <Object?>[],
+          }),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'mobile TUN FFI functions report YUKARI_ERR_RUNTIME on non-mobile',
+      () {
+        expect(
+          () => getMobileTunConfig(['alpha']),
+          throwsA(
+            isA<EasyTierFfiException>()
+                .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
+                .having((e) => e.message, 'message', contains('mobile')),
+          ),
+        );
+        expect(
+          () => attachMobileTunFd(7, ['alpha']),
+          throwsA(
+            isA<EasyTierFfiException>()
+                .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
+                .having((e) => e.message, 'message', contains('mobile')),
+          ),
+        );
+      },
+    );
 
     test('start, collectNetworkInfos, and stopAllNetworkInstances', () {
       final name = 'ffi-native-test-${DateTime.now().microsecondsSinceEpoch}';
@@ -301,118 +305,124 @@ void main() {
       expect(events.any((e) => e.contains('ConfigPatched')), isTrue);
     });
 
-    test('patches ACL + whitelist and reads getAclStats across multiple instances', () async {
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      final nameA = 'ffi-acl-a-$stamp';
-      final nameB = 'ffi-acl-b-$stamp';
-      addTearDown(stopAllNetworkInstances);
+    test(
+      'patches ACL + whitelist and reads getAclStats across multiple instances',
+      () async {
+        final stamp = DateTime.now().microsecondsSinceEpoch;
+        final nameA = 'ffi-acl-a-$stamp';
+        final nameB = 'ffi-acl-b-$stamp';
+        addTearDown(stopAllNetworkInstances);
 
-      runNetworkInstance(
-        'instance_name = "$nameA"\n'
-        '[network_identity]\n'
-        'network_name = "acl-net-a"\n'
-        '[flags]\n'
-        'no_tun = true\n',
-      );
-      runNetworkInstance(
-        'instance_name = "$nameB"\n'
-        '[network_identity]\n'
-        'network_name = "acl-net-b"\n'
-        '[flags]\n'
-        'no_tun = true\n',
-      );
-
-      final base = Network()..networkName = 'acl-net-a';
-      final withAcl = base.copy()
-        ..tcpWhitelist = ['443']
-        ..acl = AclConfig(
-          chains: [
-            AclChain(
-              name: 'in1',
-              chainType: AclChainType.inbound,
-              defaultAction: AclAction.drop,
-              rules: [
-                AclRule(
-                  name: 'allow_ssh',
-                  priority: 100,
-                  protocol: AclProtocol.tcp,
-                  ports: ['22'],
-                  action: AclAction.allow,
-                  stateful: true,
-                ),
-              ],
-            ),
-          ],
+        runNetworkInstance(
+          'instance_name = "$nameA"\n'
+          '[network_identity]\n'
+          'network_name = "acl-net-a"\n'
+          '[flags]\n'
+          'no_tun = true\n',
+        );
+        runNetworkInstance(
+          'instance_name = "$nameB"\n'
+          '[network_identity]\n'
+          'network_name = "acl-net-b"\n'
+          '[flags]\n'
+          'no_tun = true\n',
         );
 
-      final setPlan = planNetworkConfigPatch(base, withAcl);
-      expect(setPlan.kind, NetworkApplyKind.hotPatch);
-      patchNetworkConfig(nameA, setPlan.patch!);
+        final base = Network()..networkName = 'acl-net-a';
+        final withAcl = base.copy()
+          ..tcpWhitelist = ['443']
+          ..acl = AclConfig(
+            chains: [
+              AclChain(
+                name: 'in1',
+                chainType: AclChainType.inbound,
+                defaultAction: AclAction.drop,
+                rules: [
+                  AclRule(
+                    name: 'allow_ssh',
+                    priority: 100,
+                    protocol: AclProtocol.tcp,
+                    ports: ['22'],
+                    action: AclAction.allow,
+                    stateful: true,
+                  ),
+                ],
+              ),
+            ],
+          );
 
-      final rawA = getAclStats(nameA);
-      expect(rawA, isNotNull);
-      final statsA = AclStats.fromJson(rawA!);
-      final ruleNames = statsA.rules.map((r) => r.rule.name).toList();
-      expect(ruleNames, containsAll(['allow_ssh', 'tcp_whitelist']));
+        final setPlan = planNetworkConfigPatch(base, withAcl);
+        expect(setPlan.kind, NetworkApplyKind.hotPatch);
+        patchNetworkConfig(nameA, setPlan.patch!);
 
-      final statsB = AclStats.fromJson(getAclStats(nameB)!);
-      expect(statsB.rules, isEmpty);
+        final rawA = getAclStats(nameA);
+        expect(rawA, isNotNull);
+        final statsA = AclStats.fromJson(rawA!);
+        final ruleNames = statsA.rules.map((r) => r.rule.name).toList();
+        expect(ruleNames, containsAll(['allow_ssh', 'tcp_whitelist']));
 
-      final cleared = withAcl.copy()..acl = null;
-      final clearPlan = planNetworkConfigPatch(withAcl, cleared);
-      expect(clearPlan.kind, NetworkApplyKind.hotPatch);
-      patchNetworkConfig(nameA, clearPlan.patch!);
+        final statsB = AclStats.fromJson(getAclStats(nameB)!);
+        expect(statsB.rules, isEmpty);
 
-      final clearedStats = AclStats.fromJson(getAclStats(nameA)!);
-      expect(
-        clearedStats.rules.map((r) => r.rule.name),
-        isNot(contains('allow_ssh')),
-      );
+        final cleared = withAcl.copy()..acl = null;
+        final clearPlan = planNetworkConfigPatch(withAcl, cleared);
+        expect(clearPlan.kind, NetworkApplyKind.hotPatch);
+        patchNetworkConfig(nameA, clearPlan.patch!);
 
-      final ffiBackend = FfiBackend();
-      addTearDown(ffiBackend.dispose);
-      expect(await ffiBackend.getAclStats('does-not-exist-$stamp'), isNull);
-    });
+        final clearedStats = AclStats.fromJson(getAclStats(nameA)!);
+        expect(
+          clearedStats.rules.map((r) => r.rule.name),
+          isNot(contains('allow_ssh')),
+        );
 
-    test('collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
-      final name = 'ffi-events-test-${DateTime.now().microsecondsSinceEpoch}';
-      addTearDown(stopAllNetworkInstances);
+        final ffiBackend = FfiBackend();
+        addTearDown(ffiBackend.dispose);
+        expect(await ffiBackend.getAclStats('does-not-exist-$stamp'), isNull);
+      },
+    );
 
-      expect(collectInstanceInfo(name), isNull);
-      expect(drainInstanceEvents(name), isNull);
+    test(
+      'collectInstanceInfo, drainInstanceEvents, and instanceChanges',
+      () async {
+        final name = 'ffi-events-test-${DateTime.now().microsecondsSinceEpoch}';
+        addTearDown(stopAllNetworkInstances);
 
-      final backend = FfiBackend();
-      addTearDown(backend.dispose);
-      final notified = Completer<void>();
-      final sub = backend.instanceChanges.listen((_) {
-        if (!notified.isCompleted) notified.complete();
-      });
-      addTearDown(sub.cancel);
+        expect(collectInstanceInfo(name), isNull);
+        expect(drainInstanceEvents(name), isNull);
 
-      runNetworkInstance(
-        'instance_name = "$name"\n'
-        'hostname = "before"\n'
-        '[flags]\n'
-        'no_tun = true\n',
-      );
-      await notified.future.timeout(const Duration(seconds: 5));
+        final backend = FfiBackend();
+        addTearDown(backend.dispose);
+        final notified = Completer<void>();
+        final sub = backend.instanceChanges.listen((_) {
+          if (!notified.isCompleted) notified.complete();
+        });
+        addTearDown(sub.cancel);
 
-      final info = collectInstanceInfo(name);
-      expect(info, isNotNull);
-      expect(info!.containsKey('running'), isTrue);
+        runNetworkInstance(
+          'instance_name = "$name"\n'
+          'hostname = "before"\n'
+          '[flags]\n'
+          'no_tun = true\n',
+        );
+        await notified.future.timeout(const Duration(seconds: 5));
 
-      patchNetworkConfig(name, {'hostname': 'after'});
-      final drained = drainInstanceEvents(name, afterSeq: 0, limit: 200);
-      expect(drained, isNotNull);
-      expect(drained!.events.any((e) => e.seq >= 1), isTrue);
+        final info = collectInstanceInfo(name);
+        expect(info, isNotNull);
+        expect(info!.containsKey('running'), isTrue);
 
-      final caughtUp = drainInstanceEvents(name, afterSeq: drained.latestSeq);
-      expect(caughtUp, isNotNull);
-      expect(caughtUp!.events, isEmpty);
+        patchNetworkConfig(name, {'hostname': 'after'});
+        final drained = drainInstanceEvents(name, afterSeq: 0, limit: 200);
+        expect(drained, isNotNull);
+        expect(drained!.events.any((e) => e.seq >= 1), isTrue);
 
-      stopAllNetworkInstances();
-      expect(collectInstanceInfo(name), isNull);
-      expect(drainInstanceEvents(name), isNull);
-    });
+        final caughtUp = drainInstanceEvents(name, afterSeq: drained.latestSeq);
+        expect(caughtUp, isNotNull);
+        expect(caughtUp!.events, isEmpty);
+
+        stopAllNetworkInstances();
+        expect(collectInstanceInfo(name), isNull);
+        expect(drainInstanceEvents(name), isNull);
+      },
+    );
   });
 }

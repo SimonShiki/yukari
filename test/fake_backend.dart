@@ -60,7 +60,8 @@ class FakeBackend extends NetworkBackend {
     _latestSeq[id] = nextSeq;
     final entry = InstanceEvent(
       seq: nextSeq,
-      timestampMs: timestampMs ?? DateTime.utc(2024, 1, 1).millisecondsSinceEpoch,
+      timestampMs:
+          timestampMs ?? DateTime.utc(2024, 1, 1).millisecondsSinceEpoch,
       event: event,
     );
     _events.putIfAbsent(id, () => []).add(entry);

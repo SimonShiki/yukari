@@ -468,27 +468,30 @@ void main() {
     await controller.scanImage(Uint8List.fromList(<int>[1]));
   });
 
-  test('reset bumps scannerRestart after an error and new share clears error', () {
-    final controller = create();
-    expect(controller.scannerRestart.value, 0);
+  test(
+    'reset bumps scannerRestart after an error and new share clears error',
+    () {
+      final controller = create();
+      expect(controller.scannerRestart.value, 0);
 
-    // No prior frames or errors: reset leaves scanner untouched.
-    controller.reset();
-    expect(controller.scannerRestart.value, 0);
+      // No prior frames or errors: reset leaves scanner untouched.
+      controller.reset();
+      expect(controller.scannerRestart.value, 0);
 
-    // A foreign transfer sets error; reset increments scannerRestart to clear
-    // duplicate caches on the camera.
-    feedUntilSettled(controller, foreignSender());
-    expect(controller.error.value, isNotNull);
-    controller.reset();
-    expect(controller.scannerRestart.value, 1);
-    expect(controller.error.value, isNull);
+      // A foreign transfer sets error; reset increments scannerRestart to clear
+      // duplicate caches on the camera.
+      feedUntilSettled(controller, foreignSender());
+      expect(controller.error.value, isNotNull);
+      controller.reset();
+      expect(controller.scannerRestart.value, 1);
+      expect(controller.error.value, isNull);
 
-    // Receiving a new share without clicking reset also clears stale error.
-    feedUntilSettled(controller, foreignSender());
-    expect(controller.error.value, isNotNull);
-    final valid = senderFor(sharedNetworkDocument());
-    controller.addPayload(valid.next().payload);
-    expect(controller.error.value, isNull);
-  });
+      // Receiving a new share without clicking reset also clears stale error.
+      feedUntilSettled(controller, foreignSender());
+      expect(controller.error.value, isNotNull);
+      final valid = senderFor(sharedNetworkDocument());
+      controller.addPayload(valid.next().payload);
+      expect(controller.error.value, isNull);
+    },
+  );
 }

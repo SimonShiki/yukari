@@ -306,10 +306,7 @@ expiry_unix = 100
 '''),
       throwsFormatException,
     );
-    expect(
-      () => parseEasyTierConfig('dhcp = 123'),
-      throwsFormatException,
-    );
+    expect(() => parseEasyTierConfig('dhcp = 123'), throwsFormatException);
     expect(
       () => parseEasyTierConfig('[flags]\nmtu = "bad"'),
       throwsFormatException,

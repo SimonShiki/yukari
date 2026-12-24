@@ -193,15 +193,18 @@ void main() {
     },
   );
 
-  test('restart stops and starts active scanner without changing pace', () async {
-    await session.start();
-    final active = session.scanner;
-    camera.calls.clear();
+  test(
+    'restart stops and starts active scanner without changing pace',
+    () async {
+      await session.start();
+      final active = session.scanner;
+      camera.calls.clear();
 
-    await session.restart();
+      await session.restart();
 
-    expect(camera.calls, <String>['stop balanced', 'start balanced']);
-    expect(session.scanner, same(active));
-    expect(active!.value.isRunning, isTrue);
-  });
+      expect(camera.calls, <String>['stop balanced', 'start balanced']);
+      expect(session.scanner, same(active));
+      expect(active!.value.isRunning, isTrue);
+    },
+  );
 }

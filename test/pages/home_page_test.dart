@@ -503,15 +503,16 @@ void main() {
       await pumpHome(tester, controller: home);
       await settle(tester);
 
-      final notice = lookupAppLocalizations(
-        const Locale('en'),
-      ).homeServiceUpgradeNotice(service_meta.serviceVersion);
+      final notice = lookupAppLocalizations(const Locale('en'))
+          .homeServiceUpgradeNotice(service_meta.serviceVersion);
       expect(find.text('Running in service mode'), findsOneWidget);
       expect(find.text('Service v$olderVersion'), findsOneWidget);
       expect(find.text(notice), findsOneWidget);
       expect(find.byIcon(Icons.upgrade_rounded), findsOneWidget);
 
-      final bannerCard = tester.widget<CardSurface>(find.byType(CardSurface).first);
+      final bannerCard = tester.widget<CardSurface>(
+        find.byType(CardSurface).first,
+      );
       expect(bannerCard.onTap, isNotNull);
 
       await tester.tap(find.text(notice));

@@ -487,7 +487,11 @@ void main() {
         '.example.com:11010"},"tunnel_type":"tcp"}}}}';
     await tester.runAsync(seedNetworks);
     final versions = List.generate(30, (i) => LogEntry.parse(version));
-    final initialLogs = [LogEntry.parse(peer), LogEntry.parse(long), ...versions];
+    final initialLogs = [
+      LogEntry.parse(peer),
+      LogEntry.parse(long),
+      ...versions,
+    ];
     // Newest first: the peer joins after the thirty connections.
     seedInstanceLogs('n1', initialLogs);
     addTearDown(() => clearInstanceLogs('n1'));
@@ -505,7 +509,9 @@ void main() {
     final before = tester.getRect(viewed);
 
     seedInstanceLogs('n1', [
-      LogEntry.parse('{"time":"2024-01-01T00:00:09Z","event":{"PeerAdded":"9"}}'),
+      LogEntry.parse(
+        '{"time":"2024-01-01T00:00:09Z","event":{"PeerAdded":"9"}}',
+      ),
       ...initialLogs,
     ]);
     await tester.pumpAndSettle();
@@ -534,9 +540,7 @@ void main() {
     expect(position.pixels, position.minScrollExtent);
   });
 
-  testWidgets('edit fab invokes onEdit callback when provided', (
-    tester,
-  ) async {
+  testWidgets('edit fab invokes onEdit callback when provided', (tester) async {
     await tester.runAsync(seedNetworks);
     var edited = 0;
     final controller = NetworkInstanceController(
@@ -692,11 +696,11 @@ void main() {
       }
 
       // Renew online guest with +1h preset.
-      await tester.tap(
-        find.byTooltip(strings.cardMoreOptions('online-guest')),
-      );
+      await tester.tap(find.byTooltip(strings.cardMoreOptions('online-guest')));
       await tester.pumpAndSettle();
-      await tester.runAsync(() => tester.tap(find.text(strings.credentialRenew)));
+      await tester.runAsync(
+        () => tester.tap(find.text(strings.credentialRenew)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.credentialRenewPreset1h));
       await tester.pumpAndSettle();
@@ -722,9 +726,8 @@ void main() {
         '192.168.1.0/24',
       );
       await confirmAndWait(find.text(strings.commonSave));
-      final pending = (await persisted('n1')).managedCredentials.firstWhere(
-        (c) => c.id == 'pending-guest',
-      );
+      final pending = (await persisted('n1')).managedCredentials
+          .firstWhere((c) => c.id == 'pending-guest');
       expect(pending.groups, ['team', 'dev']);
       expect(pending.allowedProxyCidrs, ['192.168.1.0/24']);
 
@@ -733,7 +736,9 @@ void main() {
         tester,
         find.byTooltip(strings.cardMoreOptions('expired-guest')),
       );
-      await tester.runAsync(() => tester.tap(find.text(strings.credentialRenew)));
+      await tester.runAsync(
+        () => tester.tap(find.text(strings.credentialRenew)),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.credentialRenewCustom));
       await tester.pumpAndSettle();
@@ -747,10 +752,7 @@ void main() {
 
       // Remove both unmatched credentials; bottom section disappears.
       for (final id in ['pending-guest', 'expired-guest']) {
-        await tapVisible(
-          tester,
-          find.byTooltip(strings.cardMoreOptions(id)),
-        );
+        await tapVisible(tester, find.byTooltip(strings.cardMoreOptions(id)));
         await tester.runAsync(
           () => tester.tap(find.text(strings.credentialRevoke)),
         );
@@ -833,10 +835,8 @@ void main() {
         routes: [
           GoRoute(
             path: '/instance',
-            builder: (context, state) => NetworkInstancePage(
-              id: 'n1',
-              controller: controller,
-            ),
+            builder: (context, state) =>
+                NetworkInstancePage(id: 'n1', controller: controller),
           ),
           GoRoute(
             path: shareSendRoutePattern,
@@ -1138,7 +1138,10 @@ void main() {
       await tester.runAsync(seedNetworks);
       seedInstanceLogs('n1', [LogEntry.parse(version), LogEntry.parse(peer)]);
       addTearDown(() => clearInstanceLogs('n1'));
-      final controller = await pumpInstance(tester, initialTab: InstanceTab.logs);
+      final controller = await pumpInstance(
+        tester,
+        initialTab: InstanceTab.logs,
+      );
 
       final listBefore = tester.widget<LogEntryList>(find.byType(LogEntryList));
       final tilesBefore = tester
@@ -1165,7 +1168,13 @@ void main() {
       final tilesDirect = tester
           .widgetList<LogEntryTile>(find.byType(LogEntryTile))
           .toList();
-      expect(identical(tester.widget<LogEntryList>(find.byType(LogEntryList)), listBefore), isTrue);
+      expect(
+        identical(
+          tester.widget<LogEntryList>(find.byType(LogEntryList)),
+          listBefore,
+        ),
+        isTrue,
+      );
       expect(identical(tilesDirect[0], tilesAfter[0]), isTrue);
       expect(identical(tilesDirect[1], tilesAfter[1]), isFalse);
       expect(tilesDirect[1].expanded, isTrue);

@@ -272,78 +272,81 @@ void main() {
       ],
     };
 
-    test('matches online peer by derived public key and lists unmatched ones', () async {
-      final onlineSecret = base64.encode(List<int>.filled(32, 11));
-      final onlinePub = await derivePublicKey(onlineSecret);
-      final pendingSecret = base64.encode(List<int>.filled(32, 22));
-      final expiredSecret = base64.encode(List<int>.filled(32, 33));
-      final otherPub = base64.encode(List<int>.filled(32, 44));
+    test(
+      'matches online peer by derived public key and lists unmatched ones',
+      () async {
+        final onlineSecret = base64.encode(List<int>.filled(32, 11));
+        final onlinePub = await derivePublicKey(onlineSecret);
+        final pendingSecret = base64.encode(List<int>.filled(32, 22));
+        final expiredSecret = base64.encode(List<int>.filled(32, 33));
+        final otherPub = base64.encode(List<int>.filled(32, 44));
 
-      await seedWith({
-        'n1': Network()
-          ..networkName = 'mesh'
-          ..managedCredentials = [
-            ManagedCredential(
-              id: 'guest-1',
-              secret: onlineSecret,
-              expiryUnix: nowUnix + 2 * 3600 + 15 * 60,
-              groups: ['guest'],
-              allowRelay: true,
-              allowedProxyCidrs: ['192.168.1.0/24'],
-              reusable: false,
+        await seedWith({
+          'n1': Network()
+            ..networkName = 'mesh'
+            ..managedCredentials = [
+              ManagedCredential(
+                id: 'guest-1',
+                secret: onlineSecret,
+                expiryUnix: nowUnix + 2 * 3600 + 15 * 60,
+                groups: ['guest'],
+                allowRelay: true,
+                allowedProxyCidrs: ['192.168.1.0/24'],
+                reusable: false,
+              ),
+              ManagedCredential(
+                id: 'guest-pending',
+                secret: pendingSecret,
+                expiryUnix: nowUnix + 3600,
+              ),
+              ManagedCredential(
+                id: 'guest-expired',
+                secret: expiredSecret,
+                expiryUnix: nowUnix - 600,
+              ),
+            ],
+        });
+
+        final backend = FakeBackend(
+          collected: () => {
+            'n1': infoWithPeerKeys(
+              matchedPubKey: onlinePub,
+              unmatchedPubKey: otherPub,
             ),
-            ManagedCredential(
-              id: 'guest-pending',
-              secret: pendingSecret,
-              expiryUnix: nowUnix + 3600,
-            ),
-            ManagedCredential(
-              id: 'guest-expired',
-              secret: expiredSecret,
-              expiryUnix: nowUnix - 600,
-            ),
-          ],
-      });
+          },
+        );
+        final controller = NetworkInstanceController(
+          id: 'n1',
+          backend: backend,
+          clock: () => fixedNow,
+        );
+        addTearDown(controller.dispose);
 
-      final backend = FakeBackend(
-        collected: () => {
-          'n1': infoWithPeerKeys(
-            matchedPubKey: onlinePub,
-            unmatchedPubKey: otherPub,
-          ),
-        },
-      );
-      final controller = NetworkInstanceController(
-        id: 'n1',
-        backend: backend,
-        clock: () => fixedNow,
-      );
-      addTearDown(controller.dispose);
+        await controller.refresh();
+        await pumpEventQueue();
 
-      await controller.refresh();
-      await pumpEventQueue();
+        final cards = controller.peerCards.value;
+        expect(cards, hasLength(3));
+        final matched = cards[1];
+        expect(matched.lease, isNotNull);
+        expect(matched.lease!.credentialId, 'guest-1');
+        expect(matched.lease!.groups, ['guest']);
+        expect(matched.lease!.allowRelay, isTrue);
+        expect(matched.lease!.allowedProxyCidrs, ['192.168.1.0/24']);
+        expect(matched.lease!.reusable, isFalse);
+        expect(matched.tags.first.label, contains('guest-1'));
+        expect(matched.tags.first.label, contains('2h15m'));
 
-      final cards = controller.peerCards.value;
-      expect(cards, hasLength(3));
-      final matched = cards[1];
-      expect(matched.lease, isNotNull);
-      expect(matched.lease!.credentialId, 'guest-1');
-      expect(matched.lease!.groups, ['guest']);
-      expect(matched.lease!.allowRelay, isTrue);
-      expect(matched.lease!.allowedProxyCidrs, ['192.168.1.0/24']);
-      expect(matched.lease!.reusable, isFalse);
-      expect(matched.tags.first.label, contains('guest-1'));
-      expect(matched.tags.first.label, contains('2h15m'));
+        final relayed = cards[2];
+        expect(relayed.lease, isNull);
+        expect(relayed.tags.first.label, 'Credential');
 
-      final relayed = cards[2];
-      expect(relayed.lease, isNull);
-      expect(relayed.tags.first.label, 'Credential');
-
-      expect(
-        controller.unmatchedCredentials.value.map((c) => c.id),
-        ['guest-pending', 'guest-expired'],
-      );
-    });
+        expect(controller.unmatchedCredentials.value.map((c) => c.id), [
+          'guest-pending',
+          'guest-expired',
+        ]);
+      },
+    );
 
     test('renew, update, and revoke persist and hot-patch config', () async {
       final onlineSecret = base64.encode(List<int>.filled(32, 51));
@@ -419,9 +422,8 @@ void main() {
         ..allowRelay = true
         ..reusable = false;
       expect(await controller.updateCredential(good), isTrue);
-      final updated = (await persisted('n1')).managedCredentials.firstWhere(
-        (c) => c.id == 'active-1',
-      );
+      final updated = (await persisted('n1')).managedCredentials
+          .firstWhere((c) => c.id == 'active-1');
       expect(updated.groups, ['guest', 'ops']);
       expect(updated.allowedProxyCidrs, ['10.0.0.0/24']);
       expect(updated.allowRelay, isTrue);
@@ -430,48 +432,52 @@ void main() {
 
       // Revoke removes credential and patches.
       expect(await controller.revokeCredential('expired-1'), isTrue);
-      expect(
-        (await persisted('n1')).managedCredentials.map((c) => c.id),
-        ['active-1'],
-      );
+      expect((await persisted('n1')).managedCredentials.map((c) => c.id), [
+        'active-1',
+      ]);
     });
 
-    test('patch failure rolls back persisted credential and shows message', () async {
-      final secret = base64.encode(List<int>.filled(32, 61));
-      final pub = await derivePublicKey(secret);
-      final messages = <String>[];
+    test(
+      'patch failure rolls back persisted credential and shows message',
+      () async {
+        final secret = base64.encode(List<int>.filled(32, 61));
+        final pub = await derivePublicKey(secret);
+        final messages = <String>[];
 
-      await seedWith({
-        'n1': Network()
-          ..networkName = 'mesh'
-          ..managedCredentials = [
-            ManagedCredential(
-              id: 'c1',
-              secret: secret,
-              expiryUnix: nowUnix + 3600,
-            ),
-          ],
-      });
+        await seedWith({
+          'n1': Network()
+            ..networkName = 'mesh'
+            ..managedCredentials = [
+              ManagedCredential(
+                id: 'c1',
+                secret: secret,
+                expiryUnix: nowUnix + 3600,
+              ),
+            ],
+        });
 
-      final backend = FakeBackend(
-        collected: () => {'n1': infoWithPeerKeys(matchedPubKey: pub)},
-      )..patchError = StateError('rpc failed');
+        final backend = FakeBackend(
+          collected: () => {'n1': infoWithPeerKeys(matchedPubKey: pub)},
+        )..patchError = StateError('rpc failed');
 
-      final controller = NetworkInstanceController(
-        id: 'n1',
-        backend: backend,
-        clock: () => fixedNow,
-        showMessage: messages.add,
-      );
-      addTearDown(controller.dispose);
-      await controller.refresh();
-      await pumpEventQueue();
+        final controller = NetworkInstanceController(
+          id: 'n1',
+          backend: backend,
+          clock: () => fixedNow,
+          showMessage: messages.add,
+        );
+        addTearDown(controller.dispose);
+        await controller.refresh();
+        await pumpEventQueue();
 
-      expect(await controller.revokeCredential('c1'), isFalse);
-      expect((await persisted('n1')).managedCredentials.map((c) => c.id), ['c1']);
-      expect(messages, hasLength(1));
-      expect(messages.single, contains('rpc failed'));
-    });
+        expect(await controller.revokeCredential('c1'), isFalse);
+        expect((await persisted('n1')).managedCredentials.map((c) => c.id), [
+          'c1',
+        ]);
+        expect(messages, hasLength(1));
+        expect(messages.single, contains('rpc failed'));
+      },
+    );
 
     test('unrelated network edit preserves matched credentials', () async {
       final secret = base64.encode(List<int>.filled(32, 71));

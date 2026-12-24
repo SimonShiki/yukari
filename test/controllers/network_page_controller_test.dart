@@ -187,31 +187,34 @@ void main() {
     expect(selection.selecting.value, isFalse);
   });
 
-  test('the selection shares as one bundle path and leaves selection', () async {
-    await seedWith({
-      'n1': shareableNetwork('alpha'),
-      'n2': shareableNetwork('beta'),
-    });
-    final pushed = <String>[];
-    final controller = build(
-      backend: FakeBackend(),
-      messages: <String>[],
-      pushed: pushed,
-    );
-    controller.start();
-    addTearDown(controller.dispose);
+  test(
+    'the selection shares as one bundle path and leaves selection',
+    () async {
+      await seedWith({
+        'n1': shareableNetwork('alpha'),
+        'n2': shareableNetwork('beta'),
+      });
+      final pushed = <String>[];
+      final controller = build(
+        backend: FakeBackend(),
+        messages: <String>[],
+        pushed: pushed,
+      );
+      controller.start();
+      addTearDown(controller.dispose);
 
-    controller.selection
-      ..enter()
-      ..select(['n2', 'n1']);
-    controller.openSelectionShare();
+      controller.selection
+        ..enter()
+        ..select(['n2', 'n1']);
+      controller.openSelectionShare();
 
-    expect(pushed, [
-      shareSendPaths(ShareKind.network, ['n1', 'n2']),
-    ]);
-    expect(controller.selection.selecting.value, isFalse);
-    expect(controller.selection.ids.value, isEmpty);
-  });
+      expect(pushed, [
+        shareSendPaths(ShareKind.network, ['n1', 'n2']),
+      ]);
+      expect(controller.selection.selecting.value, isFalse);
+      expect(controller.selection.ids.value, isEmpty);
+    },
+  );
 
   test('a selection past one bundle names the limit', () async {
     await seedWith({
@@ -280,24 +283,27 @@ void main() {
     expect(instanceLogs('n1').value.single.kind, 'TunDeviceReady');
   });
 
-  test('multiple TUN networks run concurrently and remain toggleable', () async {
-    await seedNetworks();
-    final backend = FakeBackend();
-    final messages = <String>[];
-    final controller = build(backend: backend, messages: messages);
-    controller.start();
-    addTearDown(controller.dispose);
-    await controller.refresh();
-    await controller.toggle('n1', true);
-    await controller.refresh();
+  test(
+    'multiple TUN networks run concurrently and remain toggleable',
+    () async {
+      await seedNetworks();
+      final backend = FakeBackend();
+      final messages = <String>[];
+      final controller = build(backend: backend, messages: messages);
+      controller.start();
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      await controller.toggle('n1', true);
+      await controller.refresh();
 
-    expect(controller.cards.value.first.onToggle, isNotNull);
-    expect(controller.cards.value.last.onToggle, isNotNull);
-    await controller.toggle('n2', true);
+      expect(controller.cards.value.first.onToggle, isNotNull);
+      expect(controller.cards.value.last.onToggle, isNotNull);
+      await controller.toggle('n2', true);
 
-    expect(messages, isEmpty);
-    expect(backend.started.keys, ['n1', 'n2']);
-  });
+      expect(messages, isEmpty);
+      expect(backend.started.keys, ['n1', 'n2']);
+    },
+  );
 
   test('missing privileges are explained instead of starting', () async {
     await seedNetworks();
@@ -764,50 +770,53 @@ void main() {
     expect(navigated, isEmpty);
   });
 
-  test('wide pane edits running network and guards leaving pending changes', () async {
-    await seedNetworks();
-    var hasPending = false;
-    var asked = 0;
-    var allowDiscard = false;
-    final controller = build(
-      backend: FakeBackend(
-        collected: () => {
-          'n1': {'running': true},
+  test(
+    'wide pane edits running network and guards leaving pending changes',
+    () async {
+      await seedNetworks();
+      var hasPending = false;
+      var asked = 0;
+      var allowDiscard = false;
+      final controller = build(
+        backend: FakeBackend(
+          collected: () => {
+            'n1': {'running': true},
+          },
+        ),
+        messages: <String>[],
+        isWide: () => true,
+        pendingChanges: () => hasPending,
+        confirmDiscardPendingDialog: () async {
+          asked++;
+          return allowDiscard;
         },
-      ),
-      messages: <String>[],
-      isWide: () => true,
-      pendingChanges: () => hasPending,
-      confirmDiscardPendingDialog: () async {
-        asked++;
-        return allowDiscard;
-      },
-    );
-    controller.start();
-    addTearDown(controller.dispose);
-    await controller.refresh();
+      );
+      controller.start();
+      addTearDown(controller.dispose);
+      await controller.refresh();
 
-    await controller.edit('n1');
-    expect(controller.selectedId.value, 'n1');
-    expect(controller.editingRunningId.value, 'n1');
+      await controller.edit('n1');
+      expect(controller.selectedId.value, 'n1');
+      expect(controller.editingRunningId.value, 'n1');
 
-    hasPending = true;
-    expect(await controller.closeRunningEditor(), isFalse);
-    expect(asked, 1);
-    expect(controller.editingRunningId.value, 'n1');
+      hasPending = true;
+      expect(await controller.closeRunningEditor(), isFalse);
+      expect(asked, 1);
+      expect(controller.editingRunningId.value, 'n1');
 
-    expect(await controller.select('n2'), isFalse);
-    expect(asked, 2);
-    expect(controller.selectedId.value, 'n1');
+      expect(await controller.select('n2'), isFalse);
+      expect(asked, 2);
+      expect(controller.selectedId.value, 'n1');
 
-    await controller.log('n1');
-    expect(asked, 3);
-    expect(controller.editingRunningId.value, 'n1');
+      await controller.log('n1');
+      expect(asked, 3);
+      expect(controller.editingRunningId.value, 'n1');
 
-    allowDiscard = true;
-    expect(await controller.closeRunningEditor(), isTrue);
-    expect(controller.editingRunningId.value, isNull);
-  });
+      allowDiscard = true;
+      expect(await controller.closeRunningEditor(), isTrue);
+      expect(controller.editingRunningId.value, isNull);
+    },
+  );
 
   test('imports a picked config', () async {
     await seedNetworks();
@@ -1220,93 +1229,104 @@ void main() {
     File writeToml(String name, String content) =>
         File(p.join(tempDir.path, name))..writeAsStringSync(content);
 
-    test('setDraggingConfig updates state and ignores disposed calls', () async {
-      await seedNetworks();
-      final controller = build(backend: FakeBackend(), messages: <String>[]);
+    test(
+      'setDraggingConfig updates state and ignores disposed calls',
+      () async {
+        await seedNetworks();
+        final controller = build(backend: FakeBackend(), messages: <String>[]);
 
-      expect(controller.draggingConfig.value, isFalse);
-      controller.setDraggingConfig(true);
-      expect(controller.draggingConfig.value, isTrue);
-      controller.setDraggingConfig(false);
-      expect(controller.draggingConfig.value, isFalse);
+        expect(controller.draggingConfig.value, isFalse);
+        controller.setDraggingConfig(true);
+        expect(controller.draggingConfig.value, isTrue);
+        controller.setDraggingConfig(false);
+        expect(controller.draggingConfig.value, isFalse);
 
-      controller.dispose();
-      controller.setDraggingConfig(true);
-      expect(controller.draggingConfig.peek(), isFalse);
-    });
+        controller.dispose();
+        controller.setDraggingConfig(true);
+        expect(controller.draggingConfig.peek(), isFalse);
+      },
+    );
 
-    test('imports a single dropped .toml file silently and clears drag', () async {
-      await seedNetworks();
-      final messages = <String>[];
-      final controller = build(
-        backend: FakeBackend(),
-        messages: messages,
-        validateConfig: (_) {},
-      );
-      addTearDown(controller.dispose);
-      final file = writeToml(
-        'dropped.TOML',
-        '[network_identity]\nnetwork_name = "dropped"\n',
-      );
+    test(
+      'imports a single dropped .toml file silently and clears drag',
+      () async {
+        await seedNetworks();
+        final messages = <String>[];
+        final controller = build(
+          backend: FakeBackend(),
+          messages: messages,
+          validateConfig: (_) {},
+        );
+        addTearDown(controller.dispose);
+        final file = writeToml(
+          'dropped.TOML',
+          '[network_identity]\nnetwork_name = "dropped"\n',
+        );
 
-      controller.setDraggingConfig(true);
-      await controller.importDroppedFiles([file.path]);
-      await saved.settled();
+        controller.setDraggingConfig(true);
+        await controller.importDroppedFiles([file.path]);
+        await saved.settled();
 
-      expect(controller.draggingConfig.value, isFalse);
-      expect(
-        saved.networks.value.values.map((network) => network.networkName),
-        contains('dropped'),
-      );
-      expect(messages, isEmpty);
-    });
+        expect(controller.draggingConfig.value, isFalse);
+        expect(
+          saved.networks.value.values.map((network) => network.networkName),
+          contains('dropped'),
+        );
+        expect(messages, isEmpty);
+      },
+    );
 
-    test('reports empty drop, non-toml, missing, oversized, and bad UTF-8', () async {
-      await seedNetworks();
-      final messages = <String>[];
-      final controller = build(
-        backend: FakeBackend(),
-        messages: messages,
-        validateConfig: (_) {},
-      );
-      addTearDown(controller.dispose);
+    test(
+      'reports empty drop, non-toml, missing, oversized, and bad UTF-8',
+      () async {
+        await seedNetworks();
+        final messages = <String>[];
+        final controller = build(
+          backend: FakeBackend(),
+          messages: messages,
+          validateConfig: (_) {},
+        );
+        addTearDown(controller.dispose);
 
-      await controller.importDroppedFiles(const []);
-      expect(messages.single, strings.controllerImportDropTomlOnly);
+        await controller.importDroppedFiles(const []);
+        expect(messages.single, strings.controllerImportDropTomlOnly);
 
-      messages.clear();
-      await controller.importDroppedFiles(const [
-        'hello',
-        'https://example.com/alpha.toml',
-      ]);
-      expect(messages.single, strings.controllerImportDropTomlOnly);
+        messages.clear();
+        await controller.importDroppedFiles(const [
+          'hello',
+          'https://example.com/alpha.toml',
+        ]);
+        expect(messages.single, strings.controllerImportDropTomlOnly);
 
-      messages.clear();
-      final txt = writeToml('notes.txt', 'hello');
-      await controller.importDroppedFiles([txt.path]);
-      expect(messages.single, strings.controllerImportNotToml('notes.txt'));
+        messages.clear();
+        final txt = writeToml('notes.txt', 'hello');
+        await controller.importDroppedFiles([txt.path]);
+        expect(messages.single, strings.controllerImportNotToml('notes.txt'));
 
-      messages.clear();
-      final dir = Directory(p.join(tempDir.path, 'dir.toml'))..createSync();
-      await controller.importDroppedFiles([dir.path]);
-      expect(messages.single, strings.controllerFileUnavailable);
+        messages.clear();
+        final dir = Directory(p.join(tempDir.path, 'dir.toml'))..createSync();
+        await controller.importDroppedFiles([dir.path]);
+        expect(messages.single, strings.controllerFileUnavailable);
 
-      messages.clear();
-      await controller.importDroppedFiles([p.join(tempDir.path, 'missing.toml')]);
-      expect(messages.single, strings.controllerFileUnavailable);
+        messages.clear();
+        await controller.importDroppedFiles([
+          p.join(tempDir.path, 'missing.toml'),
+        ]);
+        expect(messages.single, strings.controllerFileUnavailable);
 
-      messages.clear();
-      final huge = File(p.join(tempDir.path, 'huge.toml'))
-        ..writeAsBytesSync(List<int>.filled(maxImportedConfigBytes + 1, 65));
-      await controller.importDroppedFiles([huge.path]);
-      expect(messages.single, contains('huge.toml'));
+        messages.clear();
+        final huge = File(p.join(tempDir.path, 'huge.toml'))
+          ..writeAsBytesSync(List<int>.filled(maxImportedConfigBytes + 1, 65));
+        await controller.importDroppedFiles([huge.path]);
+        expect(messages.single, contains('huge.toml'));
 
-      messages.clear();
-      final badUtf8 = File(p.join(tempDir.path, 'bad_utf8.toml'))
-        ..writeAsBytesSync(const [0xFF, 0xFE, 0xFD]);
-      await controller.importDroppedFiles([badUtf8.path]);
-      expect(messages.single, contains('bad_utf8.toml'));
-    });
+        messages.clear();
+        final badUtf8 = File(p.join(tempDir.path, 'bad_utf8.toml'))
+          ..writeAsBytesSync(const [0xFF, 0xFE, 0xFD]);
+        await controller.importDroppedFiles([badUtf8.path]);
+        expect(messages.single, contains('bad_utf8.toml'));
+      },
+    );
 
     test('rejects invalid dropped config and duplicate name', () async {
       await seedNetworks();

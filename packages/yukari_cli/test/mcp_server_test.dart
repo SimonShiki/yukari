@@ -49,180 +49,198 @@ void main() {
     });
   });
 
-  test('default mode exposes 4 read-only tools and rejects write tool calls', () async {
-    final backend = FakeCliBackend(rawInfos: {'id-a': sampleInstanceJson()});
-    final (_, conn, server) = await _connect(dataDir: dataDir, backend: backend);
-    addTearDown(() async {
-      await conn.shutdown();
-      await server.shutdown();
-    });
-
-    final tools = (await conn.listTools()).tools;
-    expect(tools.map((t) => t.name).toSet(), {
-      'yukari_get_status',
-      'yukari_inspect_network',
-      'yukari_diagnose_connectivity',
-      'yukari_validate_config',
-    });
-    for (final tool in tools) {
-      expect(tool.toolAnnotations?.readOnlyHint, isTrue);
-      expect(tool.toolAnnotations?.destructiveHint, isFalse);
-      expect(tool.toolAnnotations?.idempotentHint, isTrue);
-    }
-
-    for (final writeTool in [
-      ('yukari_set_network_state', {'network': 'alpha', 'action': 'start'}),
-      ('yukari_create_network', {'networkName': 'new-net'}),
-      ('yukari_update_network', {'network': 'alpha', 'mtu': 1300}),
-      ('yukari_delete_network', {'network': 'alpha'}),
-    ]) {
-      final deniedRes = await conn.callTool(
-        CallToolRequest(name: writeTool.$1, arguments: writeTool.$2),
+  test(
+    'default mode exposes 4 read-only tools and rejects write tool calls',
+    () async {
+      final backend = FakeCliBackend(rawInfos: {'id-a': sampleInstanceJson()});
+      final (_, conn, server) = await _connect(
+        dataDir: dataDir,
+        backend: backend,
       );
-      expect(deniedRes.isError, isTrue, reason: writeTool.$1);
-    }
-    expect(backend.started, isEmpty);
-  });
+      addTearDown(() async {
+        await conn.shutdown();
+        await server.shutdown();
+      });
 
-  test('--allow-write exposes 8 tools, enforces policy, and runs V2 CRUD', () async {
-    final backend = FakeCliBackend(rawInfos: {'id-a': sampleInstanceJson()});
-    final (_, conn, server) = await _connect(
-      dataDir: dataDir,
-      backend: backend,
-      allowWrite: true,
-    );
-    addTearDown(() async {
-      await conn.shutdown();
-      await server.shutdown();
-    });
+      final tools = (await conn.listTools()).tools;
+      expect(tools.map((t) => t.name).toSet(), {
+        'yukari_get_status',
+        'yukari_inspect_network',
+        'yukari_diagnose_connectivity',
+        'yukari_validate_config',
+      });
+      for (final tool in tools) {
+        expect(tool.toolAnnotations?.readOnlyHint, isTrue);
+        expect(tool.toolAnnotations?.destructiveHint, isFalse);
+        expect(tool.toolAnnotations?.idempotentHint, isTrue);
+      }
 
-    final tools = (await conn.listTools()).tools;
-    expect(tools.map((t) => t.name).toSet(), {
-      'yukari_get_status',
-      'yukari_inspect_network',
-      'yukari_diagnose_connectivity',
-      'yukari_validate_config',
-      'yukari_set_network_state',
-      'yukari_create_network',
-      'yukari_update_network',
-      'yukari_delete_network',
-    });
-    final deleteTool = tools.singleWhere((t) => t.name == 'yukari_delete_network');
-    expect(deleteTool.toolAnnotations?.destructiveHint, isTrue);
+      for (final writeTool in [
+        ('yukari_set_network_state', {'network': 'alpha', 'action': 'start'}),
+        ('yukari_create_network', {'networkName': 'new-net'}),
+        ('yukari_update_network', {'network': 'alpha', 'mtu': 1300}),
+        ('yukari_delete_network', {'network': 'alpha'}),
+      ]) {
+        final deniedRes = await conn.callTool(
+          CallToolRequest(name: writeTool.$1, arguments: writeTool.$2),
+        );
+        expect(deniedRes.isError, isTrue, reason: writeTool.$1);
+      }
+      expect(backend.started, isEmpty);
+    },
+  );
 
-    final startRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_set_network_state',
-        arguments: {'network': 'alpha', 'action': 'start'},
-      ),
-    );
-    expect(startRes.isError, isNot(true));
-    expect(backend.started.keys, ['id-a']);
+  test(
+    '--allow-write exposes 8 tools, enforces policy, and runs V2 CRUD',
+    () async {
+      final backend = FakeCliBackend(rawInfos: {'id-a': sampleInstanceJson()});
+      final (_, conn, server) = await _connect(
+        dataDir: dataDir,
+        backend: backend,
+        allowWrite: true,
+      );
+      addTearDown(() async {
+        await conn.shutdown();
+        await server.shutdown();
+      });
 
-    final privRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_set_network_state',
-        arguments: {'network': 'priv', 'action': 'start'},
-      ),
-    );
-    expect(privRes.isError, isTrue);
-    expect(backend.started.containsKey('id-priv'), isFalse);
+      final tools = (await conn.listTools()).tools;
+      expect(tools.map((t) => t.name).toSet(), {
+        'yukari_get_status',
+        'yukari_inspect_network',
+        'yukari_diagnose_connectivity',
+        'yukari_validate_config',
+        'yukari_set_network_state',
+        'yukari_create_network',
+        'yukari_update_network',
+        'yukari_delete_network',
+      });
+      final deleteTool = tools.singleWhere(
+        (t) => t.name == 'yukari_delete_network',
+      );
+      expect(deleteTool.toolAnnotations?.destructiveHint, isTrue);
 
-    final createRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_create_network',
-        arguments: {
-          'networkName': 'mcp-created',
-          'secret': 'MCP_SECRET_HIDDEN',
-        },
-      ),
-    );
-    expect(createRes.isError, isNot(true));
-    final createdText = (createRes.content.single as TextContent).text;
-    expect(createdText, isNot(contains('MCP_SECRET_HIDDEN')));
-    final createdJson = jsonDecode(createdText) as Map<String, Object?>;
-    final updatedAt = createdJson['updatedAt'] as String;
+      final startRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_set_network_state',
+          arguments: {'network': 'alpha', 'action': 'start'},
+        ),
+      );
+      expect(startRes.isError, isNot(true));
+      expect(backend.started.keys, ['id-a']);
 
-    final updateRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_update_network',
-        arguments: {
-          'network': 'mcp-created',
-          'mtu': 1320,
-          'expectedUpdatedAt': updatedAt,
-        },
-      ),
-    );
-    expect(updateRes.isError, isNot(true));
-    expect(
-      (updateRes.content.single as TextContent).text,
-      isNot(contains('MCP_SECRET_HIDDEN')),
-    );
+      final privRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_set_network_state',
+          arguments: {'network': 'priv', 'action': 'start'},
+        ),
+      );
+      expect(privRes.isError, isTrue);
+      expect(backend.started.containsKey('id-priv'), isFalse);
 
-    final deleteRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_delete_network',
-        arguments: {'network': 'mcp-created'},
-      ),
-    );
-    expect(deleteRes.isError, isNot(true));
+      final createRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_create_network',
+          arguments: {
+            'networkName': 'mcp-created',
+            'secret': 'MCP_SECRET_HIDDEN',
+          },
+        ),
+      );
+      expect(createRes.isError, isNot(true));
+      final createdText = (createRes.content.single as TextContent).text;
+      expect(createdText, isNot(contains('MCP_SECRET_HIDDEN')));
+      final createdJson = jsonDecode(createdText) as Map<String, Object?>;
+      final updatedAt = createdJson['updatedAt'] as String;
 
-    final mixedCreateRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_create_network',
-        arguments: {
-          'format': 'toml',
-          'content': '[network_identity]\nnetwork_name = "mixed"',
-          'hostname': 'conflicts-with-content',
-        },
-      ),
-    );
-    expect(mixedCreateRes.isError, isTrue);
-  });
+      final updateRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_update_network',
+          arguments: {
+            'network': 'mcp-created',
+            'mtu': 1320,
+            'expectedUpdatedAt': updatedAt,
+          },
+        ),
+      );
+      expect(updateRes.isError, isNot(true));
+      expect(
+        (updateRes.content.single as TextContent).text,
+        isNot(contains('MCP_SECRET_HIDDEN')),
+      );
 
-  test('offline service, invalid args, and policy validation return isError', () async {
-    final backend = FakeCliBackend(unavailable: true);
-    final (_, conn, server) = await _connect(dataDir: dataDir, backend: backend);
-    addTearDown(() async {
-      await conn.shutdown();
-      await server.shutdown();
-    });
+      final deleteRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_delete_network',
+          arguments: {'network': 'mcp-created'},
+        ),
+      );
+      expect(deleteRes.isError, isNot(true));
 
-    final statusRes = await conn.callTool(
-      CallToolRequest(name: 'yukari_get_status'),
-    );
-    expect(statusRes.isError, isTrue);
+      final mixedCreateRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_create_network',
+          arguments: {
+            'format': 'toml',
+            'content': '[network_identity]\nnetwork_name = "mixed"',
+            'hostname': 'conflicts-with-content',
+          },
+        ),
+      );
+      expect(mixedCreateRes.isError, isTrue);
+    },
+  );
 
-    final badRangeRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_inspect_network',
-        arguments: {'network': 'alpha', 'maxEvents': 101},
-      ),
-    );
-    expect(badRangeRes.isError, isTrue);
+  test(
+    'offline service, invalid args, and policy validation return isError',
+    () async {
+      final backend = FakeCliBackend(unavailable: true);
+      final (_, conn, server) = await _connect(
+        dataDir: dataDir,
+        backend: backend,
+      );
+      addTearDown(() async {
+        await conn.shutdown();
+        await server.shutdown();
+      });
 
-    final policyRes = await conn.callTool(
-      CallToolRequest(
-        name: 'yukari_validate_config',
-        arguments: {
-          'format': 'toml',
-          'content': 'rpc_portal = "0.0.0.0:15888"',
-        },
-      ),
-    );
-    expect(policyRes.isError, isTrue);
-    final decoded =
-        jsonDecode((policyRes.content.single as TextContent).text)
-            as Map<String, Object?>;
-    expect(decoded['policyAllowed'], isFalse);
-  });
+      final statusRes = await conn.callTool(
+        CallToolRequest(name: 'yukari_get_status'),
+      );
+      expect(statusRes.isError, isTrue);
+
+      final badRangeRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_inspect_network',
+          arguments: {'network': 'alpha', 'maxEvents': 101},
+        ),
+      );
+      expect(badRangeRes.isError, isTrue);
+
+      final policyRes = await conn.callTool(
+        CallToolRequest(
+          name: 'yukari_validate_config',
+          arguments: {
+            'format': 'toml',
+            'content': 'rpc_portal = "0.0.0.0:15888"',
+          },
+        ),
+      );
+      expect(policyRes.isError, isTrue);
+      final decoded = jsonDecode(
+        (policyRes.content.single as TextContent).text,
+      ) as Map<String, Object?>;
+      expect(decoded['policyAllowed'], isFalse);
+    },
+  );
 
   test('subprocess stdio emits only valid JSON-RPC frames on stdout', () async {
-    final process = await Process.start(
-      'dart',
-      ['bin/yukari_cli.dart', 'mcp', '--data-dir', dataDir],
-      workingDirectory: Directory.current.path,
-    );
+    final process = await Process.start('dart', [
+      'bin/yukari_cli.dart',
+      'mcp',
+      '--data-dir',
+      dataDir,
+    ], workingDirectory: Directory.current.path);
     addTearDown(() => process.kill());
 
     final lines = <String>[];
@@ -245,10 +263,7 @@ void main() {
       }),
     );
     process.stdin.writeln(
-      jsonEncode({
-        'jsonrpc': '2.0',
-        'method': 'notifications/initialized',
-      }),
+      jsonEncode({'jsonrpc': '2.0', 'method': 'notifications/initialized'}),
     );
     process.stdin.writeln(
       jsonEncode({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'}),

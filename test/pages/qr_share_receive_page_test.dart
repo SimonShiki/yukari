@@ -785,7 +785,10 @@ void main() {
         find.text(strings.shareReceiveImageScanning(2, 5)),
         findsOneWidget,
       );
-      expect(identical(tester.widget<M3EButton>(scanFinder), scanBefore), isTrue);
+      expect(
+        identical(tester.widget<M3EButton>(scanFinder), scanBefore),
+        isTrue,
+      );
 
       controller.imageProgress.value = null;
       await tester.pump();

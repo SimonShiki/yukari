@@ -139,7 +139,8 @@ void main() {
       'network_length': 64,
     };
     final peerMap = pair['peer'] as Map<String, Object?>;
-    final conn = (peerMap['conns'] as List<Object?>).single as Map<String, Object?>;
+    final conn =
+        (peerMap['conns'] as List<Object?>).single as Map<String, Object?>;
     conn['fec'] = {'active': true, 'recovered': '14'};
 
     final instance = Instance.fromJsonAndNetwork(json, Network());

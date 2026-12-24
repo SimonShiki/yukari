@@ -886,12 +886,14 @@ void main() {
       findsOneWidget,
     );
     expect(
-      tester.widget<Opacity>(
-        find.descendant(
-          of: find.byType(NetworkDropOverlay),
-          matching: find.byType(Opacity),
-        ),
-      ).opacity,
+      tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(NetworkDropOverlay),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity,
       1,
     );
     expect(identical(tester.widget(scaffold), page), isTrue);
@@ -949,7 +951,8 @@ void main() {
     await dropFiles(
       target,
       [file.path],
-      done: () => saved.networks.value.values.any((n) => n.networkName == 'gamma'),
+      done: () =>
+          saved.networks.value.values.any((n) => n.networkName == 'gamma'),
     );
     await tester.pumpAndSettle();
 
@@ -984,7 +987,8 @@ void main() {
     await dropFiles(
       wideTarget,
       [deltaFile.path],
-      done: () => saved.networks.value.values.any((n) => n.networkName == 'delta'),
+      done: () =>
+          saved.networks.value.values.any((n) => n.networkName == 'delta'),
     );
     await pumpWide(tester);
 
@@ -1088,7 +1092,8 @@ void main() {
       addTearDown(tester.view.reset);
       late NetworkPageController controller;
       controller = NetworkPageController(
-        navigate: (route, id) => navigated.add(id == null ? route : '$route:$id'),
+        navigate: (route, id) =>
+            navigated.add(id == null ? route : '$route:$id'),
         showMessage: messages.add,
         confirmDelete: (_) async => true,
         showTunPermissionWarning: (_) async {},
@@ -1106,7 +1111,11 @@ void main() {
       );
       addTearDown(controller.dispose);
       controller.start();
-      await pumpApp(tester, NetworksPage(controller: controller), settle: false);
+      await pumpApp(
+        tester,
+        NetworksPage(controller: controller),
+        settle: false,
+      );
       await tester.runAsync(controller.refresh);
       await pumpWide(tester);
 
@@ -1245,9 +1254,7 @@ void main() {
       );
       expect(
         identical(
-          tester.widget<NetworkCard>(
-            find.widgetWithText(NetworkCard, 'alpha'),
-          ),
+          tester.widget<NetworkCard>(find.widgetWithText(NetworkCard, 'alpha')),
           cardBefore,
         ),
         isTrue,

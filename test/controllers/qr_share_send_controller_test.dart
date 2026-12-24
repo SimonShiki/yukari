@@ -475,101 +475,110 @@ void main() {
     );
   });
 
-  test('detectPublicAddress probes once and appends public IPv4 candidate', () async {
-    final controller = QrShareSendController(
-      documents: [streamingDocument()],
-      refreshRate: 60,
-      random: Random(7),
-      loadLocalHosts: () async => const [],
-      probePublicHost: () async =>
-          (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
-    );
-    addTearDown(controller.dispose);
+  test(
+    'detectPublicAddress probes once and appends public IPv4 candidate',
+    () async {
+      final controller = QrShareSendController(
+        documents: [streamingDocument()],
+        refreshRate: 60,
+        random: Random(7),
+        loadLocalHosts: () async => const [],
+        probePublicHost: () async =>
+            (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
+      );
+      addTearDown(controller.dispose);
 
-    await controller.detectPublicAddress();
+      await controller.detectPublicAddress();
 
-    expect(controller.probingPublicHost.value, isFalse);
-    expect(controller.hostCandidates.value, [
-      (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
-    ]);
-  });
+      expect(controller.probingPublicHost.value, isFalse);
+      expect(controller.hostCandidates.value, [
+        (host: '203.0.113.5', kind: HostCandidateKind.publicIpv4),
+      ]);
+    },
+  );
 
-  test('exportGif rejects re-entry and blocks density/fps/play changes mid-export', () async {
-    final controller = controllerFor([streamingDocument()]);
-    final first = controller.exportGif();
-    expect(controller.exporting.value, isTrue);
+  test(
+    'exportGif rejects re-entry and blocks density/fps/play changes mid-export',
+    () async {
+      final controller = controllerFor([streamingDocument()]);
+      final first = controller.exportGif();
+      expect(controller.exporting.value, isTrue);
 
-    expect(await controller.exportGif(), isNull);
-    controller.updateDensity(QrShareDensity.fast);
-    controller.updateFps(24);
-    controller.play();
-    expect(controller.density.value, QrShareDensity.easy);
-    expect(controller.fps.value, 15);
-    expect(controller.playing.value, isFalse);
+      expect(await controller.exportGif(), isNull);
+      controller.updateDensity(QrShareDensity.fast);
+      controller.updateFps(24);
+      controller.play();
+      expect(controller.density.value, QrShareDensity.easy);
+      expect(controller.fps.value, 15);
+      expect(controller.playing.value, isFalse);
 
-    controller.cancelExport();
-    await first;
-  });
+      controller.cancelExport();
+      await first;
+    },
+  );
 
-  test('invalid selfHost in directOnly clears stale QR and preserves toggles', () {
-    final asked = <ShareOptions>[];
-    final controller = QrShareSendController(
-      documents: const [],
-      refreshRate: 60,
-      extras: const ShareExtras(
-        selfPeer: true,
-        selfPeerNeedsHost: true,
-        selfPeerRequired: true,
-        dnsConfigs: true,
-      ),
-      resolve: (options) {
-        asked.add(options);
-        final host = options.selfHost?.trim() ?? '';
-        if (host.isEmpty || host == '127.0.0.1') {
+  test(
+    'invalid selfHost in directOnly clears stale QR and preserves toggles',
+    () {
+      final asked = <ShareOptions>[];
+      final controller = QrShareSendController(
+        documents: const [],
+        refreshRate: 60,
+        extras: const ShareExtras(
+          selfPeer: true,
+          selfPeerNeedsHost: true,
+          selfPeerRequired: true,
+          dnsConfigs: true,
+        ),
+        resolve: (options) {
+          asked.add(options);
+          final host = options.selfHost?.trim() ?? '';
+          if (host.isEmpty || host == '127.0.0.1') {
+            return (
+              documents: const <ShareDocument>[],
+              reason: null,
+              extras: ShareExtras(
+                selfPeer: true,
+                selfPeerNeedsHost: true,
+                selfPeerRequired: true,
+                selfHostInvalid: host.isNotEmpty,
+                dnsConfigs: true,
+                preview: ShareDocument(
+                  kind: ShareKind.network,
+                  name: 'host-only',
+                  peers: const [],
+                ),
+              ),
+            );
+          }
           return (
-            documents: const <ShareDocument>[],
+            documents: [sharedNetworkDocument()],
             reason: null,
-            extras: ShareExtras(
+            extras: const ShareExtras(
               selfPeer: true,
               selfPeerNeedsHost: true,
               selfPeerRequired: true,
-              selfHostInvalid: host.isNotEmpty,
               dnsConfigs: true,
-              preview: ShareDocument(
-                kind: ShareKind.network,
-                name: 'host-only',
-                peers: const [],
-              ),
             ),
           );
-        }
-        return (
-          documents: [sharedNetworkDocument()],
-          reason: null,
-          extras: const ShareExtras(
-            selfPeer: true,
-            selfPeerNeedsHost: true,
-            selfPeerRequired: true,
-            dnsConfigs: true,
-          ),
-        );
-      },
-    );
-    addTearDown(controller.dispose);
+        },
+      );
+      addTearDown(controller.dispose);
 
-    controller.setSelfHost('192.168.1.10');
-    expect(controller.frame.value, isNotNull);
-    expect(controller.selfHostInvalid.value, isFalse);
+      controller.setSelfHost('192.168.1.10');
+      expect(controller.frame.value, isNotNull);
+      expect(controller.selfHostInvalid.value, isFalse);
 
-    controller.setSelfHost('127.0.0.1');
-    expect(controller.documents.value, isEmpty);
-    expect(controller.frame.value, isNull);
-    expect(controller.selfHostInvalid.value, isTrue);
+      controller.setSelfHost('127.0.0.1');
+      expect(controller.documents.value, isEmpty);
+      expect(controller.frame.value, isNull);
+      expect(controller.selfHostInvalid.value, isTrue);
 
-    // Other option toggles remain functional while host is invalid.
-    controller.setIncludeDns(true);
-    expect(controller.includeDns.value, isTrue);
-  });
+      // Other option toggles remain functional while host is invalid.
+      controller.setIncludeDns(true);
+      expect(controller.includeDns.value, isTrue);
+    },
+  );
 
   test('setSelfPeerMode(off) clears full peer exclusions from append mode', () {
     final doc = sharedNetworkDocument();
@@ -585,7 +594,8 @@ void main() {
       extras: extras,
       resolve: (options) {
         if (options.selfPeerMode == SelfPeerMode.off &&
-            options.excludedPeerIndices.length >= extras.selectablePeers.length) {
+            options.excludedPeerIndices.length >=
+                extras.selectablePeers.length) {
           return (
             documents: const <ShareDocument>[],
             reason: ShareUnavailableReason.unsupported,
@@ -607,45 +617,51 @@ void main() {
     expect(controller.excludedPeerIndices.value, isEmpty);
   });
 
-  test('constructor resolves public keys even if local host listing fails', () async {
-    final controller = QrShareSendController(
-      documents: [streamingDocument()],
-      refreshRate: 60,
-      extras: const ShareExtras(
-        selfPeer: true,
-        selfPeerNeedsHost: true,
-        selfPublicKeyAvailable: true,
-      ),
-      loadLocalHosts: () async => throw StateError('no netif'),
-      resolvePublicKeys: () async => {'n1': 'derived-key'},
-      resolve: (options) => (
-        documents: [
-          ShareDocument(
-            kind: ShareKind.network,
-            name: 'alpha',
-            peers: [
-              SharedPeer(
-                url: Uri.parse('tcp://198.51.100.7:11010'),
-                publicKey: options.resolvedSelfPublicKeys['n1'],
-              ),
-            ],
-          ),
-        ],
-        reason: null,
+  test(
+    'constructor resolves public keys even if local host listing fails',
+    () async {
+      final controller = QrShareSendController(
+        documents: [streamingDocument()],
+        refreshRate: 60,
         extras: const ShareExtras(
           selfPeer: true,
           selfPeerNeedsHost: true,
           selfPublicKeyAvailable: true,
         ),
-      ),
-    );
-    addTearDown(controller.dispose);
+        loadLocalHosts: () async => throw StateError('no netif'),
+        resolvePublicKeys: () async => {'n1': 'derived-key'},
+        resolve: (options) => (
+          documents: [
+            ShareDocument(
+              kind: ShareKind.network,
+              name: 'alpha',
+              peers: [
+                SharedPeer(
+                  url: Uri.parse('tcp://198.51.100.7:11010'),
+                  publicKey: options.resolvedSelfPublicKeys['n1'],
+                ),
+              ],
+            ),
+          ],
+          reason: null,
+          extras: const ShareExtras(
+            selfPeer: true,
+            selfPeerNeedsHost: true,
+            selfPublicKeyAvailable: true,
+          ),
+        ),
+      );
+      addTearDown(controller.dispose);
 
-    controller.setSelfPeerMode(SelfPeerMode.append);
-    await Future<void>.delayed(Duration.zero);
+      controller.setSelfPeerMode(SelfPeerMode.append);
+      await Future<void>.delayed(Duration.zero);
 
-    expect(controller.documents.value.single.peers.single.publicKey, 'derived-key');
-  });
+      expect(
+        controller.documents.value.single.peers.single.publicKey,
+        'derived-key',
+      );
+    },
+  );
 
   group('guest mode', () {
     final fixedNow = DateTime.utc(2026, 12, 23, 12, 0);
@@ -661,41 +677,41 @@ void main() {
         localPublicKey: base64.encode(List<int>.filled(32, 32)),
       );
 
-    test('switching to guest mode clears stream and does not pollute store', () async {
-      await seedWith({'n1': secureNet()});
-      final target = resolveShareTarget(ShareKind.network, 'n1');
-      final controller = QrShareSendController(
-        documents: target.documents,
-        refreshRate: 60,
-        extras: target.extras,
-        networkId: 'n1',
-        clock: () => fixedNow,
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
-      );
-      addTearDown(controller.dispose);
+    test(
+      'switching to guest mode clears stream and does not pollute store',
+      () async {
+        await seedWith({'n1': secureNet()});
+        final target = resolveShareTarget(ShareKind.network, 'n1');
+        final controller = QrShareSendController(
+          documents: target.documents,
+          refreshRate: 60,
+          extras: target.extras,
+          networkId: 'n1',
+          clock: () => fixedNow,
+          resolve: (options) =>
+              resolveShareTarget(ShareKind.network, 'n1', options: options),
+        );
+        addTearDown(controller.dispose);
 
-      expect(controller.documents.value.single.hasSecret, isTrue);
-      controller.setShareMode(ShareMode.guest);
+        expect(controller.documents.value.single.hasSecret, isTrue);
+        controller.setShareMode(ShareMode.guest);
 
-      expect(controller.shareMode.value, ShareMode.guest);
-      expect(controller.awaitingGuestIssue.value, isTrue);
-      expect(controller.documents.value, isEmpty);
-      expect(controller.frame.value, isNull);
-      expect(controller.selfPeerMode.value, SelfPeerMode.directOnly);
-      expect(controller.includeSelfPublicKey.value, isTrue);
-      controller.setIncludeSelfPublicKey(false);
-      expect(controller.includeSelfPublicKey.value, isTrue);
-      expect((await persisted('n1')).managedCredentials, isEmpty);
+        expect(controller.shareMode.value, ShareMode.guest);
+        expect(controller.awaitingGuestIssue.value, isTrue);
+        expect(controller.documents.value, isEmpty);
+        expect(controller.frame.value, isNull);
+        expect(controller.selfPeerMode.value, SelfPeerMode.directOnly);
+        expect(controller.includeSelfPublicKey.value, isTrue);
+        controller.setIncludeSelfPublicKey(false);
+        expect(controller.includeSelfPublicKey.value, isTrue);
+        expect((await persisted('n1')).managedCredentials, isEmpty);
 
-      // Switching back restores member share without polluting credentials.
-      controller.setShareMode(ShareMode.member);
-      expect(controller.documents.value.single.hasSecret, isTrue);
-      expect((await persisted('n1')).managedCredentials, isEmpty);
-    });
+        // Switching back restores member share without polluting credentials.
+        controller.setShareMode(ShareMode.member);
+        expect(controller.documents.value.single.hasSecret, isTrue);
+        expect((await persisted('n1')).managedCredentials, isEmpty);
+      },
+    );
 
     test('enableSecureMode persists generated X25519 key pair', () async {
       final net = Network()
@@ -709,11 +725,8 @@ void main() {
         extras: target.extras,
         networkId: 'n1',
         initialMode: ShareMode.guest,
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
+        resolve: (options) =>
+            resolveShareTarget(ShareKind.network, 'n1', options: options),
       );
       addTearDown(controller.dispose);
 
@@ -722,14 +735,19 @@ void main() {
       expect(controller.secureModeEnabled.value, isTrue);
       final updated = await persisted('n1');
       expect(updated.secureMode?.enabled, isTrue);
-      expect(base64.decode(updated.secureMode!.localPrivateKey!), hasLength(32));
+      expect(
+        base64.decode(updated.secureMode!.localPrivateKey!),
+        hasLength(32),
+      );
       expect(base64.decode(updated.secureMode!.localPublicKey!), hasLength(32));
     });
 
     test('issueGuestCredential persists, hot-patches, and rolls back on failure', () async {
       await seedWith({'n1': secureNet()});
       final backend = FakeBackend(
-        collected: () => {'n1': {'running': true}},
+        collected: () => {
+          'n1': {'running': true},
+        },
       );
       await running.refreshInstances(backend);
 
@@ -744,11 +762,8 @@ void main() {
         backend: backend,
         showMessage: messages.add,
         clock: () => fixedNow,
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
+        resolve: (options) =>
+            resolveShareTarget(ShareKind.network, 'n1', options: options),
       );
       addTearDown(controller.dispose);
 
@@ -784,75 +799,74 @@ void main() {
       expect(controller.frame.value, isNotNull);
     });
 
-    test('re-showing existing credential does not mutate managedCredentials', () async {
-      final existing = ManagedCredential(
-        id: 'existing-1',
-        secret: base64.encode(List<int>.filled(32, 41)),
-        expiryUnix: nowUnix + 3600,
-      );
-      await seedWith({
-        'n1': secureNet()..managedCredentials = [existing],
-      });
-      final backend = FakeBackend();
-      final target = resolveShareTarget(ShareKind.network, 'n1');
-      final controller = QrShareSendController(
-        documents: target.documents,
-        refreshRate: 60,
-        extras: target.extras,
-        networkId: 'n1',
-        initialGuestCredential: existing,
-        backend: backend,
-        clock: () => fixedNow,
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
-      );
-      addTearDown(controller.dispose);
+    test(
+      're-showing existing credential does not mutate managedCredentials',
+      () async {
+        final existing = ManagedCredential(
+          id: 'existing-1',
+          secret: base64.encode(List<int>.filled(32, 41)),
+          expiryUnix: nowUnix + 3600,
+        );
+        await seedWith({
+          'n1': secureNet()..managedCredentials = [existing],
+        });
+        final backend = FakeBackend();
+        final target = resolveShareTarget(ShareKind.network, 'n1');
+        final controller = QrShareSendController(
+          documents: target.documents,
+          refreshRate: 60,
+          extras: target.extras,
+          networkId: 'n1',
+          initialGuestCredential: existing,
+          backend: backend,
+          clock: () => fixedNow,
+          resolve: (options) =>
+              resolveShareTarget(ShareKind.network, 'n1', options: options),
+        );
+        addTearDown(controller.dispose);
 
-      expect(controller.isReShowingExistingCredential, isTrue);
-      expect(controller.documents.value.single.secret, isNull);
-      expect(controller.documents.value.single.guest?.id, 'existing-1');
-      expect(controller.frame.value, isNotNull);
-      expect(backend.patched, isEmpty);
-      expect(saved.networks.peek()['n1']!.managedCredentials, hasLength(1));
-    });
+        expect(controller.isReShowingExistingCredential, isTrue);
+        expect(controller.documents.value.single.secret, isNull);
+        expect(controller.documents.value.single.guest?.id, 'existing-1');
+        expect(controller.frame.value, isNotNull);
+        expect(backend.patched, isEmpty);
+        expect(saved.networks.peek()['n1']!.managedCredentials, hasLength(1));
+      },
+    );
 
-    test('issueGuestCredential re-reads saved network after awaiting public key', () async {
-      await seedWith({'n1': secureNet()});
-      final target = resolveShareTarget(ShareKind.network, 'n1');
-      final controller = QrShareSendController(
-        documents: target.documents,
-        refreshRate: 60,
-        extras: target.extras,
-        networkId: 'n1',
-        initialMode: ShareMode.guest,
-        backend: FakeBackend(),
-        clock: () => fixedNow,
-        resolvePublicKey: () async {
-          final concurrent = saved.networks.peek()['n1']!.copy()
-            ..hostname = 'updated-concurrently';
-          await saved.updateNetwork('n1', concurrent);
-          return base64.encode(List<int>.filled(32, 9));
-        },
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
-      );
-      addTearDown(controller.dispose);
+    test(
+      'issueGuestCredential re-reads saved network after awaiting public key',
+      () async {
+        await seedWith({'n1': secureNet()});
+        final target = resolveShareTarget(ShareKind.network, 'n1');
+        final controller = QrShareSendController(
+          documents: target.documents,
+          refreshRate: 60,
+          extras: target.extras,
+          networkId: 'n1',
+          initialMode: ShareMode.guest,
+          backend: FakeBackend(),
+          clock: () => fixedNow,
+          resolvePublicKey: () async {
+            final concurrent = saved.networks.peek()['n1']!.copy()
+              ..hostname = 'updated-concurrently';
+            await saved.updateNetwork('n1', concurrent);
+            return base64.encode(List<int>.filled(32, 9));
+          },
+          resolve: (options) =>
+              resolveShareTarget(ShareKind.network, 'n1', options: options),
+        );
+        addTearDown(controller.dispose);
 
-      controller.setGuestCredentialId('guest-concurrent');
-      expect(await controller.issueGuestCredential(), isTrue);
-      final updated = await persisted('n1');
-      expect(updated.hostname, 'updated-concurrently');
-      expect(
-        updated.managedCredentials.map((c) => c.id),
-        ['guest-concurrent'],
-      );
-    });
+        controller.setGuestCredentialId('guest-concurrent');
+        expect(await controller.issueGuestCredential(), isTrue);
+        final updated = await persisted('n1');
+        expect(updated.hostname, 'updated-concurrently');
+        expect(updated.managedCredentials.map((c) => c.id), [
+          'guest-concurrent',
+        ]);
+      },
+    );
 
     test('issueGuestCredential aborts if the same credential ID appears during await', () async {
       await seedWith({'n1': secureNet()});
@@ -877,11 +891,8 @@ void main() {
           await saved.updateNetwork('n1', concurrent);
           return base64.encode(List<int>.filled(32, 9));
         },
-        resolve: (options) => resolveShareTarget(
-          ShareKind.network,
-          'n1',
-          options: options,
-        ),
+        resolve: (options) =>
+            resolveShareTarget(ShareKind.network, 'n1', options: options),
       );
       addTearDown(controller.dispose);
 

@@ -5,23 +5,23 @@ import 'package:yukari_core/models/models.dart';
 void main() {
   group('defaultListeners', () {
     test('picks tcp and udp 11010 on 0.0.0.0 when no networks exist', () {
-      expect(
-        defaultListeners(const []).map((u) => u.toString()),
-        ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
-      );
+      expect(defaultListeners(const []).map((u) => u.toString()), [
+        'tcp://0.0.0.0:11010',
+        'udp://0.0.0.0:11010',
+      ]);
     });
 
     test('skips to 11011 when either tcp or udp 11010 is taken', () {
       final onlyTcp = Network()..listeners = ['tcp://0.0.0.0:11010'];
       final onlyUdp = Network()..listeners = ['udp://0.0.0.0:11010'];
-      expect(
-        defaultListeners([onlyTcp]).map((u) => u.toString()),
-        ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
-      );
-      expect(
-        defaultListeners([onlyUdp]).map((u) => u.toString()),
-        ['tcp://0.0.0.0:11011', 'udp://0.0.0.0:11011'],
-      );
+      expect(defaultListeners([onlyTcp]).map((u) => u.toString()), [
+        'tcp://0.0.0.0:11011',
+        'udp://0.0.0.0:11011',
+      ]);
+      expect(defaultListeners([onlyUdp]).map((u) => u.toString()), [
+        'tcp://0.0.0.0:11011',
+        'udp://0.0.0.0:11011',
+      ]);
     });
 
     test('skips ports used by ws/wss/quic/wg and other local bindings', () {
@@ -63,10 +63,10 @@ void main() {
       );
 
       // Disabled vpnPortal alone does not block 11010.
-      expect(
-        defaultListeners([vpnDisabled]).map((u) => u.toString()),
-        ['tcp://0.0.0.0:11010', 'udp://0.0.0.0:11010'],
-      );
+      expect(defaultListeners([vpnDisabled]).map((u) => u.toString()), [
+        'tcp://0.0.0.0:11010',
+        'udp://0.0.0.0:11010',
+      ]);
     });
   });
 
@@ -99,10 +99,7 @@ void main() {
     test('distinguishes tcp family from udp family and specific hosts', () {
       final other = Network()
         ..networkName = 'beta'
-        ..listeners = [
-          'tcp://127.0.0.1:11010',
-          'tcp://[::]:11012',
-        ];
+        ..listeners = ['tcp://127.0.0.1:11010', 'tcp://[::]:11012'];
 
       // Different transport family (UDP vs TCP) on same port/host does not conflict.
       expect(

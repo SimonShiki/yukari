@@ -229,7 +229,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Port must be a number between 1 and 65535'), findsOneWidget);
+    expect(
+      find.text('Port must be a number between 1 and 65535'),
+      findsOneWidget,
+    );
     expect(result, isNull);
   });
 }

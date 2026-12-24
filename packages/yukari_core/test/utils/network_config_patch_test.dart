@@ -5,55 +5,58 @@ import 'package:yukari_core/utils/network_config_patch_codec.dart';
 
 void main() {
   group('network_config_patch_codec', () {
-    test('encodes IPv4 CIDR, IP addresses, socket addresses, and port forwards', () {
-      expect(encodeIpv4Inet('192.168.1.0/24'), {
-        'address': {'addr': 0xc0a80100},
-        'network_length': 24,
-      });
-      expect(encodeIpv4Inet('fd00::/64'), isNull);
-      expect(encodeIpAddr('10.144.0.2'), {
-        'ipv4': {'addr': 0x0a900002},
-      });
-      expect(encodeIpAddr('fd00::2'), {
-        'ipv6': {'part1': 0xfd000000, 'part2': 0, 'part3': 0, 'part4': 2},
-      });
-      expect(encodeSocketAddr('[::1]:8080'), {
-        'ipv6': {'part1': 0, 'part2': 0, 'part3': 0, 'part4': 1},
-        'port': 8080,
-      });
-      expect(
-        encodePortForwardPb(
-          PortForward(
-            protocol: 'tcp',
-            bindAddress: '127.0.0.1:8080',
-            destinationAddress: '10.144.0.2:80',
-            comment: 'web',
+    test(
+      'encodes IPv4 CIDR, IP addresses, socket addresses, and port forwards',
+      () {
+        expect(encodeIpv4Inet('192.168.1.0/24'), {
+          'address': {'addr': 0xc0a80100},
+          'network_length': 24,
+        });
+        expect(encodeIpv4Inet('fd00::/64'), isNull);
+        expect(encodeIpAddr('10.144.0.2'), {
+          'ipv4': {'addr': 0x0a900002},
+        });
+        expect(encodeIpAddr('fd00::2'), {
+          'ipv6': {'part1': 0xfd000000, 'part2': 0, 'part3': 0, 'part4': 2},
+        });
+        expect(encodeSocketAddr('[::1]:8080'), {
+          'ipv6': {'part1': 0, 'part2': 0, 'part3': 0, 'part4': 1},
+          'port': 8080,
+        });
+        expect(
+          encodePortForwardPb(
+            PortForward(
+              protocol: 'tcp',
+              bindAddress: '127.0.0.1:8080',
+              destinationAddress: '10.144.0.2:80',
+              comment: 'web',
+            ),
           ),
-        ),
-        {
-          'bind_addr': {
-            'ipv4': {'addr': 0x7f000001},
-            'port': 8080,
+          {
+            'bind_addr': {
+              'ipv4': {'addr': 0x7f000001},
+              'port': 8080,
+            },
+            'dst_addr': {
+              'ipv4': {'addr': 0x0a900002},
+              'port': 80,
+            },
+            'socket_type': 'TCP',
+            'comment': 'web',
           },
-          'dst_addr': {
-            'ipv4': {'addr': 0x0a900002},
-            'port': 80,
-          },
-          'socket_type': 'TCP',
-          'comment': 'web',
-        },
-      );
-      expect(
-        encodePortForwardPb(
-          PortForward(
-            protocol: 'icmp',
-            bindAddress: '127.0.0.1:8080',
-            destinationAddress: '10.144.0.2:80',
+        );
+        expect(
+          encodePortForwardPb(
+            PortForward(
+              protocol: 'icmp',
+              bindAddress: '127.0.0.1:8080',
+              destinationAddress: '10.144.0.2:80',
+            ),
           ),
-        ),
-        isNull,
-      );
-    });
+          isNull,
+        );
+      },
+    );
   });
 
   group('planNetworkConfigPatch', () {
@@ -67,9 +70,7 @@ void main() {
 
     test('classifies autoStart and Node.name changes as localOnly', () {
       final prev = Network()
-        ..nodes = [
-          Node(name: 'p1', url: Uri.parse('tcp://1.2.3.4:11010')),
-        ];
+        ..nodes = [Node(name: 'p1', url: Uri.parse('tcp://1.2.3.4:11010'))];
       final next = prev.copy()
         ..autoStart = true
         ..nodes[0].name = 'renamed-peer';
@@ -236,11 +237,7 @@ void main() {
         ..flags.disableRelayData = true
         ..flags.preferPeerRelay = true
         ..managedCredentials = [
-          ManagedCredential(
-            id: 'c1',
-            secret: 'secret',
-            expiryUnix: 1900000000,
-          ),
+          ManagedCredential(id: 'c1', secret: 'secret', expiryUnix: 1900000000),
         ];
 
       final plan = planNetworkConfigPatch(prev, next);
@@ -276,7 +273,11 @@ void main() {
               origin: 'mesh.local',
               ttl: 60,
               records: [
-                DnsRecord(name: 'web', type: DnsRecordType.a, value: '10.0.0.2'),
+                DnsRecord(
+                  name: 'web',
+                  type: DnsRecordType.a,
+                  value: '10.0.0.2',
+                ),
               ],
             ),
           ],
@@ -312,7 +313,10 @@ void main() {
           VpnPortalClient(name: 'a', virtualIp: '10.1.0.2'),
           VpnPortalClient(name: 'b', virtualIp: '10.1.0.3'),
         ];
-      expect(planNetworkConfigPatch(prev, clientEdit).kind, NetworkApplyKind.hotPatch);
+      expect(
+        planNetworkConfigPatch(prev, clientEdit).kind,
+        NetworkApplyKind.hotPatch,
+      );
 
       final disablePortal = prev.copy()..vpnPortal!.enabled = false;
       expect(
@@ -328,81 +332,79 @@ void main() {
       );
     });
 
-    test('hot-patches adding, updating, clearing ACL, and merging with whitelists', () {
-      final acl = AclConfig(
-        group: AclGroupInfo(
-          declares: [AclGroupIdentity(groupName: 'ops', groupSecret: 's1')],
-          members: ['ops'],
-        ),
-        chains: [
-          AclChain(
-            name: 'in1',
-            chainType: AclChainType.inbound,
-            defaultAction: AclAction.drop,
-            rules: [
-              AclRule(
-                name: 'allow_ssh',
-                priority: 100,
-                protocol: AclProtocol.tcp,
-                ports: ['22'],
-                action: AclAction.allow,
-                stateful: true,
-              ),
-            ],
+    test(
+      'hot-patches adding, updating, clearing ACL, and merging with whitelists',
+      () {
+        final acl = AclConfig(
+          group: AclGroupInfo(
+            declares: [AclGroupIdentity(groupName: 'ops', groupSecret: 's1')],
+            members: ['ops'],
           ),
-        ],
-      );
-      final prev = Network()..tcpWhitelist = ['80'];
-      final withAclAndWhitelist = prev.copy()
-        ..acl = acl
-        ..tcpWhitelist = ['80', '443']
-        ..udpWhitelist = ['53'];
-      final merged = planNetworkConfigPatch(prev, withAclAndWhitelist);
-      expect(merged.kind, NetworkApplyKind.hotPatch);
-      expect(merged.patch!['acl'], {
-        'acl': acl.toJson(),
-        'tcp_whitelist': [
-          {'action': 'ADD', 'value': '443'},
-        ],
-        'udp_whitelist': [
-          {'action': 'ADD', 'value': '53'},
-        ],
-      });
-
-      final updatedAcl = acl.copy()
-        ..chains.single.rules.single.ports = ['2222'];
-      final updated = withAclAndWhitelist.copy()..acl = updatedAcl;
-      final updatePlan = planNetworkConfigPatch(withAclAndWhitelist, updated);
-      expect(updatePlan.kind, NetworkApplyKind.hotPatch);
-      expect(updatePlan.patch!['acl'], {'acl': updatedAcl.toJson()});
-
-      final cleared = updated.copy()..acl = null;
-      final clearPlan = planNetworkConfigPatch(updated, cleared);
-      expect(clearPlan.kind, NetworkApplyKind.hotPatch);
-      expect(clearPlan.patch!['acl'], {'acl': <String, Object?>{}});
-
-      final invalidAcl = prev.copy()
-        ..acl = AclConfig(
           chains: [
             AclChain(
-              name: '',
+              name: 'in1',
               chainType: AclChainType.inbound,
+              defaultAction: AclAction.drop,
+              rules: [
+                AclRule(
+                  name: 'allow_ssh',
+                  priority: 100,
+                  protocol: AclProtocol.tcp,
+                  ports: ['22'],
+                  action: AclAction.allow,
+                  stateful: true,
+                ),
+              ],
             ),
           ],
         );
-      expect(
-        planNetworkConfigPatch(prev, invalidAcl).kind,
-        NetworkApplyKind.restartRequired,
-      );
+        final prev = Network()..tcpWhitelist = ['80'];
+        final withAclAndWhitelist = prev.copy()
+          ..acl = acl
+          ..tcpWhitelist = ['80', '443']
+          ..udpWhitelist = ['53'];
+        final merged = planNetworkConfigPatch(prev, withAclAndWhitelist);
+        expect(merged.kind, NetworkApplyKind.hotPatch);
+        expect(merged.patch!['acl'], {
+          'acl': acl.toJson(),
+          'tcp_whitelist': [
+            {'action': 'ADD', 'value': '443'},
+          ],
+          'udp_whitelist': [
+            {'action': 'ADD', 'value': '53'},
+          ],
+        });
 
-      final mixedRestart = prev.copy()
-        ..acl = acl
-        ..flags.mtu = 1400;
-      expect(
-        planNetworkConfigPatch(prev, mixedRestart).kind,
-        NetworkApplyKind.restartRequired,
-      );
-    });
+        final updatedAcl = acl.copy()
+          ..chains.single.rules.single.ports = ['2222'];
+        final updated = withAclAndWhitelist.copy()..acl = updatedAcl;
+        final updatePlan = planNetworkConfigPatch(withAclAndWhitelist, updated);
+        expect(updatePlan.kind, NetworkApplyKind.hotPatch);
+        expect(updatePlan.patch!['acl'], {'acl': updatedAcl.toJson()});
+
+        final cleared = updated.copy()..acl = null;
+        final clearPlan = planNetworkConfigPatch(updated, cleared);
+        expect(clearPlan.kind, NetworkApplyKind.hotPatch);
+        expect(clearPlan.patch!['acl'], {'acl': <String, Object?>{}});
+
+        final invalidAcl = prev.copy()
+          ..acl = AclConfig(
+            chains: [AclChain(name: '', chainType: AclChainType.inbound)],
+          );
+        expect(
+          planNetworkConfigPatch(prev, invalidAcl).kind,
+          NetworkApplyKind.restartRequired,
+        );
+
+        final mixedRestart = prev.copy()
+          ..acl = acl
+          ..flags.mtu = 1400;
+        expect(
+          planNetworkConfigPatch(prev, mixedRestart).kind,
+          NetworkApplyKind.restartRequired,
+        );
+      },
+    );
 
     test('fails closed to restartRequired for ipv4, ipv6, dhcp, listeners, flags, and extensions', () {
       final base = Network()
@@ -419,7 +421,8 @@ void main() {
         'networkName': (n) => n.networkName = 'beta',
         'networkSecret': (n) => n.networkSecret = 'secret',
         'listeners': (n) => n.listeners = ['tcp://0.0.0.0:11010'],
-        'socks5Proxy': (n) => n.socks5Proxy = Uri.parse('socks5://127.0.0.1:1080'),
+        'socks5Proxy': (n) =>
+            n.socks5Proxy = Uri.parse('socks5://127.0.0.1:1080'),
         'secureMode': (n) => n.secureMode = SecureMode(enabled: true),
         'stunServers': (n) => n.stunServers = ['stun.example.com'],
         'credentialFile': (n) => n.credentialFile = '/tmp/creds',
@@ -428,7 +431,8 @@ void main() {
         'latencyFirst': (n) => n.flags.latencyFirst = true,
         'acceptDns': (n) => n.flags.acceptDns = true,
         'additionalFlags': (n) => n.additionalFlags['custom'] = true,
-        'additionalConfiguration': (n) => n.additionalConfiguration['extra'] = 1,
+        'additionalConfiguration': (n) =>
+            n.additionalConfiguration['extra'] = 1,
       };
 
       for (final entry in restartCases.entries) {

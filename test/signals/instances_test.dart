@@ -151,10 +151,7 @@ void main() {
 
   test('bindInstanceChanges debounces bursts into a single refresh', () async {
     final backend = CountingBackend(collected: () => {'n1': _info});
-    bindInstanceChanges(
-      backend,
-      debounce: const Duration(milliseconds: 25),
-    );
+    bindInstanceChanges(backend, debounce: const Duration(milliseconds: 25));
     addTearDown(unbindInstanceChanges);
 
     backend.notifyChange();

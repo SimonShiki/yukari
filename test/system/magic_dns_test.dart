@@ -37,42 +37,39 @@ void main() {
         },
       );
 
-      final probe = await androidSystem(command).probe(
-        zone: 'et.net.',
-        interfaceName: 'mytun',
-        address: address,
-      );
+      final probe = await androidSystem(command)
+          .probe(zone: 'et.net.', interfaceName: 'mytun', address: address);
 
       expect(probe.interface, 'mytun');
       expect(command.runs.first.$2, ['link', 'show', 'mytun']);
     });
 
-    test('resolves interface from virtual IPv4 and ignores route lookup', () async {
-      final command = FakeSystemCommand(
-        runHandler: androidHost(configured: () => true, jump: () => true),
-      );
+    test(
+      'resolves interface from virtual IPv4 and ignores route lookup',
+      () async {
+        final command = FakeSystemCommand(
+          runHandler: androidHost(configured: () => true, jump: () => true),
+        );
 
-      final probe = await androidSystem(command).probe(
-        zone: 'et.net.',
-        interfaceName: '',
-        address: address,
-      );
+        final probe = await androidSystem(command)
+            .probe(zone: 'et.net.', interfaceName: '', address: address);
 
-      expect(probe.state, MagicDnsState.configured);
-      expect(probe.interface, 'et_12_xoih');
-      expect(command.runs.first.$2, [
-        '-4',
-        '-o',
-        'addr',
-        'show',
-        'to',
-        '10.126.126.2',
-      ]);
-      expect(
-        command.runs.any((run) => run.$1 == 'ip' && run.$2.contains('route')),
-        isFalse,
-      );
-    });
+        expect(probe.state, MagicDnsState.configured);
+        expect(probe.interface, 'et_12_xoih');
+        expect(command.runs.first.$2, [
+          '-4',
+          '-o',
+          'addr',
+          'show',
+          'to',
+          '10.126.126.2',
+        ]);
+        expect(
+          command.runs.any((run) => run.$1 == 'ip' && run.$2.contains('route')),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('helpers', () {

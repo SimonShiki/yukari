@@ -205,7 +205,9 @@ void main() {
     expect(idleBackend.collects, 1, reason: 'no timer ticks while idle');
 
     // Starting an instance turns the traffic sampling timer on.
-    infos = {'n1': instanceInfo(peers: [instancePeer(rx: 100)])};
+    infos = {
+      'n1': instanceInfo(peers: [instancePeer(rx: 100)]),
+    };
     await idleHome.refresh();
     expect(idleHome.runningCount.value, 1);
     expect(idleBackend.collects, 2);

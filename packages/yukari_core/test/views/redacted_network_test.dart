@@ -62,7 +62,9 @@ void main() {
     expect(encoded, isNot(contains('SENTINEL_ACL_GROUP_SECRET')));
 
     final acl = json['acl'] as Map<String, Object?>;
-    final group = (acl['acl_v1'] as Map<String, Object?>)['group'] as Map<String, Object?>;
+    final group =
+        (acl['acl_v1'] as Map<String, Object?>)['group']
+            as Map<String, Object?>;
     final declares = group['declares'] as List<Object?>;
     expect(declares, [
       {'group_name': 'ops'},

@@ -42,11 +42,7 @@ void useRealDetailRouter() {
 FakeBackend detailBackend({bool running = true}) => FakeBackend(
   collected: () => running
       ? {
-          'n1': {
-            'running': true,
-            'peers': <Object?>[],
-            'events': <Object?>[],
-          },
+          'n1': {'running': true, 'peers': <Object?>[], 'events': <Object?>[]},
         }
       : {},
 );

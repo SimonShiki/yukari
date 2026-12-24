@@ -14,39 +14,39 @@ void main() {
   });
 
   group('auditNetworkPortConflicts', () {
-    test('detects self-conflicts and cross-network conflicts across sources', () {
-      final a = Network()
-        ..networkName = 'alpha'
-        ..listeners = [
-          'tcp://0.0.0.0:11010',
-          'ws://127.0.0.1:11010',
-        ]
-        ..flags = (NetworkFlags()..quicListenPort = 11012);
-      final b = Network()
-        ..networkName = 'beta'
-        ..vpnPortal = VpnPortal(enabled: true, wireguardListen: '0.0.0.0:11012');
+    test(
+      'detects self-conflicts and cross-network conflicts across sources',
+      () {
+        final a = Network()
+          ..networkName = 'alpha'
+          ..listeners = ['tcp://0.0.0.0:11010', 'ws://127.0.0.1:11010']
+          ..flags = (NetworkFlags()..quicListenPort = 11012);
+        final b = Network()
+          ..networkName = 'beta'
+          ..vpnPortal = VpnPortal(
+            enabled: true,
+            wireguardListen: '0.0.0.0:11012',
+          );
 
-      final conflicts = auditNetworkPortConflicts(
-        a,
-        networkId: 'id-a',
-        otherNetworks: {'id-a': a, 'id-b': b},
-      );
+        final conflicts = auditNetworkPortConflicts(
+          a,
+          networkId: 'id-a',
+          otherNetworks: {'id-a': a, 'id-b': b},
+        );
 
-      expect(conflicts, hasLength(2));
-      expect(conflicts.where((c) => c.isSelfConflict), hasLength(1));
-      expect(
-        conflicts.where((c) => c.conflictWithNetworkId == 'id-b'),
-        hasLength(1),
-      );
-    });
+        expect(conflicts, hasLength(2));
+        expect(conflicts.where((c) => c.isSelfConflict), hasLength(1));
+        expect(
+          conflicts.where((c) => c.conflictWithNetworkId == 'id-b'),
+          hasLength(1),
+        );
+      },
+    );
 
     test('ignores ephemeral port 0 listeners for conflict detection', () {
       final a = Network()
         ..networkName = 'alpha'
-        ..listeners = [
-          'tcp://0.0.0.0:0',
-          'tcp://0.0.0.0:0',
-        ];
+        ..listeners = ['tcp://0.0.0.0:0', 'tcp://0.0.0.0:0'];
       final b = Network()
         ..networkName = 'beta'
         ..listeners = ['tcp://0.0.0.0:0'];
@@ -61,19 +61,22 @@ void main() {
       );
     });
 
-    test('auditAllPortConflicts deduplicates symmetric cross-network pairs', () {
-      final a = Network()
-        ..networkName = 'alpha'
-        ..listeners = ['tcp://0.0.0.0:11010'];
-      final b = Network()
-        ..networkName = 'beta'
-        ..socks5Proxy = Uri.parse('socks5://127.0.0.1:11010');
+    test(
+      'auditAllPortConflicts deduplicates symmetric cross-network pairs',
+      () {
+        final a = Network()
+          ..networkName = 'alpha'
+          ..listeners = ['tcp://0.0.0.0:11010'];
+        final b = Network()
+          ..networkName = 'beta'
+          ..socks5Proxy = Uri.parse('socks5://127.0.0.1:11010');
 
-      final conflicts = auditAllPortConflicts({'a': a, 'b': b});
-      expect(conflicts, hasLength(1));
-      expect(conflicts.single.networkId, 'a');
-      expect(conflicts.single.conflictWithNetworkId, 'b');
-    });
+        final conflicts = auditAllPortConflicts({'a': a, 'b': b});
+        expect(conflicts, hasLength(1));
+        expect(conflicts.single.networkId, 'a');
+        expect(conflicts.single.conflictWithNetworkId, 'b');
+      },
+    );
 
     test('detects localhost/IPv4-mapped conflicts, trailing dot DNS, and redacts source URIs', () {
       final a = Network()
@@ -89,14 +92,8 @@ void main() {
 
       final conflicts = auditAllPortConflicts({'a': a, 'b': b});
       expect(conflicts, hasLength(2));
-      expect(
-        conflicts.every((c) => !c.source.contains('pass')),
-        isTrue,
-      );
-      expect(
-        conflicts.any((c) => c.source.contains('***')),
-        isTrue,
-      );
+      expect(conflicts.every((c) => !c.source.contains('pass')), isTrue);
+      expect(conflicts.any((c) => c.source.contains('***')), isTrue);
     });
   });
 }
