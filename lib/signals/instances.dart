@@ -18,7 +18,7 @@ const instanceChangesDebounce = Duration(milliseconds: 150);
 final Signal<Map<String, Instance>> _instances = signal({});
 final Signal<bool> _loaded = signal(false);
 final Signal<int> _revision = signal(0);
-Map<String, Network>? _collectedNetworks;
+final Map<String, Map<String, Network>> _collectedNetworks = {};
 
 /// The running instances, keyed by network id, as of the last collection.
 ReadonlySignal<Map<String, Instance>> get instances => _instances;
@@ -154,6 +154,9 @@ Future<void> _drainLogsSafely(String id, NetworkBackend backend) async {
 /// Forgets [ids], such as after they are deleted or stopped.
 void forgetInstances(Iterable<String> ids) {
   final forgotten = ids.toSet();
+  for (final id in forgotten) {
+    _collectedNetworks.remove(id);
+  }
   if (!forgotten.any(_instances.peek().containsKey)) return;
   _instances.value = Map.unmodifiable({
     for (final MapEntry(:key, :value) in _instances.peek().entries)
@@ -168,7 +171,7 @@ void initInstances() {
   _inFlight = null;
   _refreshingBackend = null;
   _inFlightById.clear();
-  _collectedNetworks = null;
+  _collectedNetworks.clear();
   batch(() {
     if (_instances.peek().isNotEmpty) _instances.value = const {};
     _loaded.value = false;
@@ -181,13 +184,13 @@ void _publishInstances(
   Map<String, Network> networks,
 ) {
   final current = _instances.peek();
-  final sameNetworks = identical(networks, _collectedNetworks);
-  _collectedNetworks = networks;
   final next = <String, Instance>{};
   var allReused = current.length == collected.length;
   final currentKeys = current.keys.iterator;
   for (final MapEntry(:key, :value) in collected.entries) {
     final previous = current[key];
+    final sameNetworks = identical(networks, _collectedNetworks[key]);
+    _collectedNetworks[key] = networks;
     final reused =
         sameNetworks && previous != null && _sameInstance(previous, value);
     next[key] = reused ? previous : value;
@@ -196,6 +199,7 @@ void _publishInstances(
           reused && currentKeys.moveNext() && currentKeys.current == key;
     }
   }
+  _collectedNetworks.removeWhere((key, _) => !collected.containsKey(key));
   if (allReused) return;
   _instances.value = Map.unmodifiable(next);
 }
@@ -208,6 +212,7 @@ void _publishSingleInstance(
   final current = _instances.peek();
   final previous = current[id];
   if (value == null) {
+    _collectedNetworks.remove(id);
     if (previous == null) return;
     _instances.value = Map.unmodifiable({
       for (final entry in current.entries)
@@ -215,7 +220,11 @@ void _publishSingleInstance(
     });
     return;
   }
-  if (previous != null && _sameInstance(previous, value)) return;
+  final sameNetworks = identical(networks, _collectedNetworks[id]);
+  _collectedNetworks[id] = networks;
+  if (sameNetworks && previous != null && _sameInstance(previous, value)) {
+    return;
+  }
   if (current.containsKey(id)) {
     _instances.value = Map.unmodifiable({
       for (final entry in current.entries)
