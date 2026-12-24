@@ -1,6 +1,6 @@
 part of 'network_page_controller.dart';
 
-/// The list's refresh cycle, its foreground timer and the row data it derives.
+/// The list's event-driven refresh cycle and the row data it derives.
 extension NetworkPageRefresh on NetworkPageController {
   /// Starts the effect that keeps the selection pointing at a saved network.
   void start() {
@@ -20,21 +20,32 @@ extension NetworkPageRefresh on NetworkPageController {
     );
   }
 
-  /// Refreshes while the list is visible in the foreground, and keeps the
-  /// periodic refresh running for exactly as long as something runs.
+  /// Refreshes when entering the foreground and whenever the backend returns
+  /// to [BackendStatus.ready], leaving no periodic timer behind.
   void setActive(bool active) {
     if (active == _active || _disposed) return;
     _active = active;
-    if (!active) {
-      _timer?.cancel();
-      _timer = null;
-      return;
-    }
+    _statusEffect?.call();
+    _statusEffect = null;
+    if (!active) return;
+    var sawInitialStatus = false;
+    BackendStatus? previousStatus;
+    _statusEffect = effect(() {
+      final currentStatus = activeBackend.status.value;
+      final recovered =
+          sawInitialStatus &&
+          previousStatus != BackendStatus.ready &&
+          currentStatus == BackendStatus.ready;
+      sawInitialStatus = true;
+      previousStatus = currentStatus;
+      if (recovered) {
+        untracked(() => unawaited(refresh()));
+      }
+    });
     unawaited(refresh());
   }
 
-  /// Collects every running instance into the shared store, and records the
-  /// events it reports.
+  /// Collects every running instance into the shared store and drains events.
   Future<void> refresh() async {
     if (_disposed || refreshing.peek()) return;
     refreshing.value = true;
@@ -52,26 +63,10 @@ extension NetworkPageRefresh on NetworkPageController {
         refreshError.value = l10n.value.controllerRefresh('$error');
       }
     } finally {
-      // A disposed controller must not touch its signals or start a timer.
       if (!_disposed) {
         refreshing.value = false;
-        _syncTimer();
       }
     }
-  }
-
-  /// The periodic refresh only exists while the list is active and something
-  /// runs, or the last refresh failed and must be retried; an idle page that
-  /// reached its backend leaves no timer behind.
-  void _syncTimer() {
-    final ticking =
-        _active && (instances.peek().isNotEmpty || refreshError.peek() != null);
-    if (!ticking) {
-      _timer?.cancel();
-      _timer = null;
-      return;
-    }
-    _timer ??= Timer.periodic(refreshInterval, (_) => unawaited(refresh()));
   }
 
   /// Drops the markers of start/stop requests that the backend settled.

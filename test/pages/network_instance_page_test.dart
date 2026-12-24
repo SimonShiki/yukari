@@ -190,7 +190,7 @@ void main() {
         '"tunnel":{"remote_addr":{"url":"tcp://a-rather-long-hostname-for-'
         'wrapping.example.com:11010"},"tunnel_type":"tcp"}}}}';
     await tester.runAsync(seedNetworks);
-    recordInstanceEvents('n1', [long, peer]);
+    seedInstanceLogs('n1', [LogEntry.parse(long), LogEntry.parse(peer)]);
     addTearDown(() => clearInstanceLogs('n1'));
     await pumpInstance(tester, initialTab: InstanceTab.logs);
 
@@ -247,7 +247,12 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(seedNetworks);
-    recordInstanceEvents('n1', [version, peer, tun, listener]);
+    seedInstanceLogs('n1', [
+      LogEntry.parse(version),
+      LogEntry.parse(peer),
+      LogEntry.parse(tun),
+      LogEntry.parse(listener),
+    ]);
     addTearDown(() => clearInstanceLogs('n1'));
     await pumpInstance(tester, initialTab: InstanceTab.logs);
 
@@ -260,7 +265,12 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(seedNetworks);
-    recordInstanceEvents('n1', [version, peer, tun, listener]);
+    seedInstanceLogs('n1', [
+      LogEntry.parse(version),
+      LogEntry.parse(peer),
+      LogEntry.parse(tun),
+      LogEntry.parse(listener),
+    ]);
     addTearDown(() => clearInstanceLogs('n1'));
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -287,7 +297,7 @@ void main() {
 
   testWidgets('an entry expands into its details', (tester) async {
     await tester.runAsync(seedNetworks);
-    recordInstanceEvents('n1', [peer]);
+    seedInstanceLogs('n1', [LogEntry.parse(peer)]);
     addTearDown(() => clearInstanceLogs('n1'));
     await pumpInstance(tester, initialTab: InstanceTab.logs);
 
@@ -316,7 +326,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(seedNetworks);
-    recordInstanceEvents('n1', [peer]);
+    seedInstanceLogs('n1', [LogEntry.parse(peer)]);
     addTearDown(() => clearInstanceLogs('n1'));
     final tab = signal(InstanceTab.logs);
     addTearDown(tab.dispose);
@@ -476,9 +486,10 @@ void main() {
         '"tunnel":{"remote_addr":{"url":"tcp://a-rather-long-hostname-for-wrapping'
         '.example.com:11010"},"tunnel_type":"tcp"}}}}';
     await tester.runAsync(seedNetworks);
-    final versions = List.generate(30, (i) => version);
+    final versions = List.generate(30, (i) => LogEntry.parse(version));
+    final initialLogs = [LogEntry.parse(peer), LogEntry.parse(long), ...versions];
     // Newest first: the peer joins after the thirty connections.
-    recordInstanceEvents('n1', [peer, long, ...versions]);
+    seedInstanceLogs('n1', initialLogs);
     addTearDown(() => clearInstanceLogs('n1'));
     await pumpInstance(tester, initialTab: InstanceTab.logs);
 
@@ -493,11 +504,9 @@ void main() {
     final viewed = find.text(connection).first;
     final before = tester.getRect(viewed);
 
-    recordInstanceEvents('n1', [
-      '{"time":"2024-01-01T00:00:09Z","event":{"PeerAdded":"9"}}',
-      peer,
-      long,
-      ...versions,
+    seedInstanceLogs('n1', [
+      LogEntry.parse('{"time":"2024-01-01T00:00:09Z","event":{"PeerAdded":"9"}}'),
+      ...initialLogs,
     ]);
     await tester.pumpAndSettle();
 
@@ -1127,7 +1136,7 @@ void main() {
     'toggling one log entry rebuilds only that tile and not LogEntryList or siblings',
     (tester) async {
       await tester.runAsync(seedNetworks);
-      recordInstanceEvents('n1', [version, peer]);
+      seedInstanceLogs('n1', [LogEntry.parse(version), LogEntry.parse(peer)]);
       addTearDown(() => clearInstanceLogs('n1'));
       final controller = await pumpInstance(tester, initialTab: InstanceTab.logs);
 

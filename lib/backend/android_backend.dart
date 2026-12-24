@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:isolate';
 
 import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart' as native;
@@ -133,6 +132,24 @@ class AndroidBackend extends FfiBackend {
   Future<Map<String, Map<String, Object?>>> readNetworkInfos() =>
       super.collectInfos();
 
+  @override
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
+    while (_revoking != null) {
+      try {
+        await _revoking;
+      } catch (_) {}
+    }
+    final info = await readInstanceInfo(id);
+    if (_tunMembers.isNotEmpty) {
+      unawaited(_runVpnOp(_reconcileQuietly));
+    }
+    return info;
+  }
+
+  /// Collects raw single-instance info from FFI. Overridable for tests.
+  Future<Map<String, Object?>?> readInstanceInfo(String id) =>
+      super.collectInstanceInfo(id);
+
   /// Stops TUN instances and clears VPN state after Android revokes the VPN.
   Future<void> handleVpnRevoked() {
     late final Future<void> op;
@@ -178,12 +195,15 @@ class AndroidBackend extends FfiBackend {
   /// Queries EasyTier's live mobile TUN configuration for [ids].
   /// Overridable for tests.
   Future<MobileTunConfig> getMobileTunConfig(List<String> ids) =>
-      Isolate.run(() => native.getMobileTunConfig(ids));
+      runOnWorkerWith(native.getMobileTunConfig, ids);
 
   /// Attaches [fd] (or detaches when [fd] <= 0) for [ids].
   /// Overridable for tests.
   Future<MobileTunConfig> attachMobileTunFd(
     int fd, [
     List<String> ids = const [],
-  ]) => Isolate.run(() => native.attachMobileTunFd(fd, ids));
+  ]) => runOnWorkerWith(_attachMobileTunFd, (fd, ids));
 }
+
+MobileTunConfig _attachMobileTunFd((int, List<String>) args) =>
+    native.attachMobileTunFd(args.$1, args.$2);

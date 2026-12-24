@@ -9,6 +9,7 @@ import 'package:yukari/signals/instance_logs.dart';
 import 'package:yukari/signals/instances.dart';
 import 'package:yukari/signals/networks.dart' as saved;
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/models/log_entry.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/network_config_patch.dart';
 
@@ -127,8 +128,8 @@ void main() {
     await backend.start('n1', saved.networks.peek()['n1']!);
     await backend.start('n2', saved.networks.peek()['n2']!);
     await refreshInstances(backend);
-    recordInstanceEvents('n1', [
-      '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
+    seedInstanceLogs('n1', [
+      LogEntry.parse('{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}'),
     ]);
     addTearDown(() => clearInstanceLogs('n1'));
 
@@ -353,8 +354,8 @@ void main() {
     final backend = FakeBackend()..access = TunAccess.denied;
     await backend.start('n1', saved.networks.peek()['n1']!);
     await refreshInstances(backend);
-    recordInstanceEvents('n1', [
-      '{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}',
+    seedInstanceLogs('n1', [
+      LogEntry.parse('{"time":"2024-01-01T00:00:00Z","event":"TunDeviceReady"}'),
     ]);
     addTearDown(() => clearInstanceLogs('n1'));
 

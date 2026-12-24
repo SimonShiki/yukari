@@ -4,11 +4,15 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../models/instance_event.dart';
+import '../models/instance_summary.dart';
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
 import 'mobile_tun_config.dart';
 
 export 'mobile_tun_config.dart';
+
+part 'easytier_ffi_events.dart';
 
 final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
 final _jsonUtf8Encoder = JsonUtf8Encoder();

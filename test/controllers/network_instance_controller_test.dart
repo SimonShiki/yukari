@@ -77,7 +77,12 @@ void main() {
     await seedNetworks();
     final controller = NetworkInstanceController(id: 'n1');
     addTearDown(controller.dispose);
-    recordInstanceEvents('n1', [version, peer, tun, listenerPrefix]);
+    seedInstanceLogs('n1', [
+      LogEntry.parse(version),
+      LogEntry.parse(peer),
+      LogEntry.parse(tun),
+      LogEntry.parse(listenerPrefix),
+    ]);
     addTearDown(() => clearInstanceLogs('n1'));
 
     expect(controller.count(LogFilter.all).value, 4);
@@ -152,10 +157,11 @@ void main() {
   });
 
   testWidgets(
-    'setActive refreshes now, then on the interval only while active',
+    'setActive samples single instance on the interval only while active and running',
     (tester) async {
       await tester.runAsync(seedNetworks);
-      final backend = CountingBackend(collected: () => {'n1': _info});
+      var runningMap = <String, Map<String, Object?>>{'n1': _info};
+      final backend = CountingBackend(collected: () => runningMap);
       final controller = NetworkInstanceController(
         id: 'n1',
         backend: backend,
@@ -165,18 +171,29 @@ void main() {
 
       controller.setActive(true);
       await tester.pump();
-      expect(backend.collects, 1);
+      expect(backend.collectInstanceCalls, 1);
+      expect(backend.collects, 0);
       expect(controller.loaded.value, isTrue);
 
       await tester.pump(const Duration(seconds: 2));
-      expect(backend.collects, 2);
+      expect(backend.collectInstanceCalls, 2);
 
       await tester.pump(const Duration(seconds: 2));
-      expect(backend.collects, 3);
+      expect(backend.collectInstanceCalls, 3);
+
+      // Stopping the instance halts the periodic timer immediately.
+      runningMap = const {};
+      await tester.pump(const Duration(seconds: 2));
+      expect(backend.collectInstanceCalls, 4);
+      expect(controller.isRunning.value, isFalse);
+
+      await tester.pump(const Duration(seconds: 6));
+      expect(backend.collectInstanceCalls, 4);
 
       controller.setActive(false);
       await tester.pump(const Duration(seconds: 4));
-      expect(backend.collects, 3);
+      expect(backend.collectInstanceCalls, 4);
+      expect(backend.collects, 0);
     },
   );
 
@@ -505,9 +522,9 @@ class _GatedBackend extends FakeBackend {
   final gate = Completer<void>();
 
   @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async {
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
     await gate.future;
-    return super.collectInfos();
+    return super.collectInstanceInfo(id);
   }
 }
 
@@ -561,8 +578,8 @@ class _FlakyBackend extends FakeBackend {
   bool fail = false;
 
   @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async {
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
     if (fail) throw Exception('lost');
-    return super.collectInfos();
+    return super.collectInstanceInfo(id);
   }
 }

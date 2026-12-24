@@ -39,6 +39,19 @@ final class IpcServer {
   final bool Function(Socket peer)? admits;
   final Duration helloTimeout;
   final _peers = <Socket>{};
+  final _authenticatedPeers = <Peer>{};
+
+  /// Sends a JSON-RPC notification to every authenticated client.
+  void broadcastNotification(String method, [Object? params]) {
+    for (final peer in _authenticatedPeers.toList(growable: false)) {
+      if (peer.isClosed) continue;
+      try {
+        peer.sendNotification(method, params);
+      } catch (_) {
+        // Ignore disconnecting peers; their listen future cleans them up.
+      }
+    }
+  }
 
   Future<void> close() async {
     await _server.close();
@@ -53,28 +66,30 @@ final class IpcServer {
       return;
     }
     final reader = FrameReader(maxLength: helloFrameLength);
-    final server = Server.withoutJson(frameChannel(socket, reader));
+    final peer = Peer.withoutJson(frameChannel(socket, reader));
     final hello = Timer(helloTimeout, socket.destroy);
     var authenticated = false;
 
-    server.registerMethod('hello', (Parameters params) {
+    peer.registerMethod('hello', (Parameters params) {
       if (!_accepts(params['token'].valueOr(null))) {
         throw RpcException(accessDenied, 'Access denied');
       }
       hello.cancel();
       authenticated = true;
+      _authenticatedPeers.add(peer);
       reader.maxLength = maxFrameLength;
     });
     for (final MapEntry(key: name, value: method) in methods.entries) {
-      server.registerMethod(name, (Parameters params) {
+      peer.registerMethod(name, (Parameters params) {
         if (!authenticated) throw RpcException(accessDenied, 'Access denied');
         return method(params);
       });
     }
 
     _peers.add(socket);
-    server.listen().whenComplete(() {
+    peer.listen().whenComplete(() {
       hello.cancel();
+      _authenticatedPeers.remove(peer);
       _peers.remove(socket);
       socket.destroy();
     }).ignore();

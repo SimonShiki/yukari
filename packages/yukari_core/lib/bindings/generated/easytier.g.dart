@@ -30,17 +30,33 @@ external YukariResult yukari_call_json_rpc(
 @ffi.Native<YukariResult Function()>()
 external YukariResult yukari_collect_infos();
 
+@ffi.Native<YukariResult Function(YukariStr)>()
+external YukariResult yukari_collect_instance_info(YukariStr name);
+
+@ffi.Native<YukariResult Function(YukariStr, ffi.Uint64, ffi.Size)>()
+external YukariResult yukari_drain_instance_events(
+  YukariStr name,
+  int after_seq,
+  int limit,
+);
+
 @ffi.Native<YukariResult Function(ffi.Pointer<YukariStr>, ffi.Size)>()
 external YukariResult yukari_get_mobile_tun_config(
   ffi.Pointer<YukariStr> names,
   int len,
 );
 
+@ffi.Native<YukariResult Function()>()
+external YukariResult yukari_list_instances();
+
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_parse_config(YukariStr cfg);
 
 @ffi.Native<YukariResult Function()>()
 external YukariResult yukari_recover_system_dns();
+
+@ffi.Native<ffi.Void Function(YukariEventNotifyCb)>()
+external void yukari_set_event_callback(YukariEventNotifyCb cb);
 
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_start_instance(YukariStr cfg);
@@ -83,6 +99,13 @@ final class YukariBuf extends ffi.Struct {
     ..ref.ptr = ptr
     ..ref.len = len;
 }
+
+/// Optional notification callback invoked when any instance starts, stops,
+/// or emits a runtime event. Pass null to unregister.
+typedef YukariEventNotifyCb =
+    ffi.Pointer<ffi.NativeFunction<YukariEventNotifyCbFunction>>;
+typedef YukariEventNotifyCbFunction = ffi.Void Function();
+typedef DartYukariEventNotifyCbFunction = void Function();
 
 /// Unified return value for every FFI operation.
 final class YukariResult extends ffi.Struct {

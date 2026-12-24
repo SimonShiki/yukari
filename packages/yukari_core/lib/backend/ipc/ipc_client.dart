@@ -9,26 +9,32 @@ import 'ipc_endpoint.dart';
 
 /// Connects to the service at [endpoint] and says hello, which fails with
 /// an [RpcException] when the service rejects the token.
-Future<Client> connectIpc(
+Future<Peer> connectIpc(
   IpcEndpoint endpoint, {
   Duration timeout = const Duration(seconds: 3),
+  Map<String, void Function(Parameters)>? notifications,
 }) async {
   final socket = await Socket.connect(
     endpoint.address,
     endpoint.port,
     timeout: timeout,
   );
-  final client = Client.withoutJson(
+  final peer = Peer.withoutJson(
     frameChannel(socket, FrameReader(maxLength: maxFrameLength)),
   );
-  unawaited(client.listen());
+  if (notifications != null) {
+    for (final MapEntry(:key, :value) in notifications.entries) {
+      peer.registerMethod(key, value);
+    }
+  }
+  unawaited(peer.listen());
   try {
-    await client
+    await peer
         .sendRequest('hello', {'token': endpoint.token})
         .timeout(timeout);
-    return client;
+    return peer;
   } catch (_) {
-    await client.close();
+    await peer.close();
     rethrow;
   }
 }

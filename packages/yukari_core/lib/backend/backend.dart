@@ -18,8 +18,47 @@ abstract class NetworkBackend {
   /// Checks again whether the backend can take requests.
   Future<void> retry() async {}
 
+  /// Fires when any instance starts, stops, or emits a runtime event.
+  Stream<void> get instanceChanges => const Stream<void>.empty();
+
   /// Raw EasyTier information of the running instances, keyed by network id.
   Future<Map<String, Map<String, Object?>>> collectInfos();
+
+  /// Raw EasyTier information for one running instance [id], or null when not
+  /// running.
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) async =>
+      (await collectInfos())[id];
+
+  /// Lightweight lifecycle summaries without aggregating peers or routes.
+  Future<List<InstanceSummary>> listInstances() async {
+    final infos = await collectInfos();
+    return [
+      for (final MapEntry(:key, :value) in infos.entries)
+        InstanceSummary(
+          name: key,
+          state: switch ((
+            value['running'] as bool? ?? false,
+            value['error_msg'] as String?,
+          )) {
+            (_, final String err) when err.isNotEmpty => InstanceStatus.failed,
+            (true, _) => InstanceStatus.running,
+            _ => InstanceStatus.stopped,
+          },
+          latestError: switch (value['error_msg']) {
+            final String err when err.isNotEmpty => err,
+            _ => null,
+          },
+        ),
+    ];
+  }
+
+  /// Drains buffered events newer than [afterSeq] for instance [id], or null
+  /// when unsupported or the instance is not running.
+  Future<InstanceEventBatch?> drainInstanceEvents(
+    String id, {
+    int afterSeq = 0,
+    int limit = 200,
+  }) async => null;
 
   /// Starts the saved network [id], completing once the instance is up.
   ///

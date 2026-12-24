@@ -12,6 +12,7 @@ pub(crate) struct FfiContext {
     pub(crate) runtime: Runtime,
     pub(crate) manager: Arc<NativeInstanceManager>,
     pub(crate) process_management: NativeProcessManagement,
+    pub(crate) events: crate::events::EventHub,
 }
 
 impl FfiContext {
@@ -24,10 +25,12 @@ impl FfiContext {
             runtime.handle().clone(),
         ));
         let process_management = native_process_management(manager.clone(), Arc::new(()));
+        let events = crate::events::EventHub::new(runtime.handle());
         Ok(Self {
             runtime,
             manager,
             process_management,
+            events,
         })
     }
 }

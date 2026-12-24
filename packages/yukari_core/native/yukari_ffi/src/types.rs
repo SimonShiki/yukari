@@ -1,5 +1,9 @@
 pub type YukariStatus = i32;
 
+/// Optional notification callback invoked when any instance starts, stops,
+/// or emits a runtime event. Pass null to unregister.
+pub type YukariEventNotifyCb = Option<unsafe extern "C" fn()>;
+
 pub const YUKARI_OK: YukariStatus = 0;
 pub const YUKARI_ERR_INVALID_ARG: YukariStatus = 1;
 pub const YUKARI_ERR_CONFIG: YukariStatus = 2;

@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:signals/signals.dart';
-
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/models/instance.dart';
 import 'package:yukari_core/models/network.dart';
@@ -9,17 +10,11 @@ import 'package:yukari_core/models/peer.dart';
 import 'instance_logs.dart';
 import 'networks.dart' as saved;
 
-/// Global running-instance state: the one place the home dashboard, the
-/// networks list and the instance pages read what is running.
-///
-/// The app relies on the initial empty state and never resets this store;
-/// [initInstances] is the tests' reset, so one test cannot see the instances
-/// another collected.
-///
-/// [refreshInstances] is the only writer of a collected map, so concurrent
-/// refreshes of one backend coalesce into a single call, and [forgetInstances]
-/// drops ids a delete or stop made stale. Read [instances], keyed by network
-/// id, and [instancesLoaded].
+part 'instance_equality.dart';
+
+/// Default coalescing window for backend `instanceChanges` notifications.
+const instanceChangesDebounce = Duration(milliseconds: 150);
+
 final Signal<Map<String, Instance>> _instances = signal({});
 final Signal<bool> _loaded = signal(false);
 final Signal<int> _revision = signal(0);
@@ -35,23 +30,41 @@ ReadonlySignal<bool> get instancesLoaded => _loaded;
 /// even when the instance data is unchanged.
 ReadonlySignal<int> get instancesRevision => _revision;
 
-/// The collection every caller of [_refreshingBackend] shares while it runs.
 Future<Map<String, Instance>>? _inFlight;
 NetworkBackend? _refreshingBackend;
-
-/// Bumped by [initInstances], so a collection that outlives a reset cannot
-/// write its stale answer into the fresh store.
+final Map<(String, NetworkBackend), Future<Instance?>> _inFlightById = {};
+StreamSubscription<void>? _changesSub;
+Timer? _debounceTimer;
 int _generation = 0;
 
-/// Collects every running instance once for every concurrent caller of the
-/// same [backend], records the reported events, and answers what the backend
-/// reported. Throws when the backend cannot answer, leaving the last known
-/// state in place and releasing the in-flight guard, so callers keep their own
-/// policy: the dashboard swallows it and shows the backend's status, the list
-/// reports it.
-///
-/// Callers of a different backend collect on their own, so one backend's slow
-/// answer never blocks another's.
+/// Subscribes to [backend.instanceChanges] and triggers debounced refreshes so
+/// lifecycle, peer, DHCP, TUN, and error updates propagate without polling.
+void bindInstanceChanges(
+  NetworkBackend backend, {
+  Duration debounce = instanceChangesDebounce,
+}) {
+  unbindInstanceChanges();
+  final boundGeneration = _generation;
+  _changesSub = backend.instanceChanges.listen((_) {
+    if (_debounceTimer != null || boundGeneration != _generation) return;
+    _debounceTimer = Timer(debounce, () {
+      _debounceTimer = null;
+      if (boundGeneration != _generation) return;
+      unawaited(refreshInstances(backend).catchError((_) => _instances.peek()));
+    });
+  });
+}
+
+/// Cancels any active `instanceChanges` subscription and pending debounce.
+void unbindInstanceChanges() {
+  _debounceTimer?.cancel();
+  _debounceTimer = null;
+  unawaited(_changesSub?.cancel());
+  _changesSub = null;
+}
+
+/// Collects every running instance once for concurrent callers of [backend],
+/// drains monotonic event logs, and publishes changed entries.
 Future<Map<String, Instance>> refreshInstances(NetworkBackend backend) {
   final inFlight = _inFlight;
   if (inFlight != null && identical(_refreshingBackend, backend)) {
@@ -68,18 +81,36 @@ Future<Map<String, Instance>> refreshInstances(NetworkBackend backend) {
   });
 }
 
+/// Collects one running instance [id] without polling every instance, drains
+/// its event log cursor, and updates only [id] in [instances].
+Future<Instance?> refreshInstance(String id, NetworkBackend backend) {
+  final fullInFlight = _inFlight;
+  if (fullInFlight != null && identical(_refreshingBackend, backend)) {
+    return fullInFlight.then((_) => _instances.peek()[id]);
+  }
+  final key = (id, backend);
+  final existing = _inFlightById[key];
+  if (existing != null) return existing;
+  final started = _collectOne(id, backend, _generation);
+  _inFlightById[key] = started;
+  return started.whenComplete(() {
+    if (identical(_inFlightById[key], started)) {
+      _inFlightById.remove(key);
+    }
+  });
+}
+
 Future<Map<String, Instance>> _collect(
   NetworkBackend backend,
   int generation,
 ) async {
   final networks = saved.networks.peek();
   final collected = await backend.collect(networks);
-  // A collection that outlives a reset belongs to the store's previous life;
-  // it records nothing and writes nothing.
   if (generation != _generation) return collected;
-  for (final MapEntry(:key, :value) in collected.entries) {
-    recordInstanceEvents(key, value.events);
-  }
+  await Future.wait([
+    for (final id in collected.keys) _drainLogsSafely(id, backend),
+  ]);
+  if (generation != _generation) return collected;
   batch(() {
     _publishInstances(collected, networks);
     _loaded.value = true;
@@ -88,8 +119,39 @@ Future<Map<String, Instance>> _collect(
   return collected;
 }
 
-/// Forgets [ids], such as after they are deleted or stopped, without waiting
-/// for the next collection.
+Future<Instance?> _collectOne(
+  String id,
+  NetworkBackend backend,
+  int generation,
+) async {
+  final networks = saved.networks.peek();
+  final info = await backend.collectInstanceInfo(id);
+  if (generation != _generation) return null;
+  final network = networks[id];
+  final hydrated = info != null && network != null
+      ? Instance.fromJsonAndNetwork(info, network)
+      : null;
+  if (hydrated != null) {
+    await _drainLogsSafely(id, backend);
+    if (generation != _generation) return null;
+  }
+  batch(() {
+    _publishSingleInstance(id, hydrated, networks);
+    _loaded.value = true;
+    _revision.value = _revision.peek() + 1;
+  });
+  return hydrated;
+}
+
+Future<void> _drainLogsSafely(String id, NetworkBackend backend) async {
+  try {
+    await drainInstanceLogs(id, backend);
+  } catch (_) {
+    // Log drain failures must not discard fresh instance state.
+  }
+}
+
+/// Forgets [ids], such as after they are deleted or stopped.
 void forgetInstances(Iterable<String> ids) {
   final forgotten = ids.toSet();
   if (!forgotten.any(_instances.peek().containsKey)) return;
@@ -99,12 +161,13 @@ void forgetInstances(Iterable<String> ids) {
   });
 }
 
-/// Empties the store, as each test's setup does, so one test cannot see the
-/// instances another collected.
+/// Resets the store and unbinds any event listener (used between tests).
 void initInstances() {
   _generation++;
+  unbindInstanceChanges();
   _inFlight = null;
   _refreshingBackend = null;
+  _inFlightById.clear();
   _collectedNetworks = null;
   batch(() {
     if (_instances.peek().isNotEmpty) _instances.value = const {};
@@ -118,7 +181,6 @@ void _publishInstances(
   Map<String, Network> networks,
 ) {
   final current = _instances.peek();
-  // A saved map may contain in-place edits to existing mutable networks.
   final sameNetworks = identical(networks, _collectedNetworks);
   _collectedNetworks = networks;
   final next = <String, Instance>{};
@@ -129,7 +191,6 @@ void _publishInstances(
     final reused =
         sameNetworks && previous != null && _sameInstance(previous, value);
     next[key] = reused ? previous : value;
-    // Order matters to consumers that show the first running network's data.
     if (allReused) {
       allReused =
           reused && currentKeys.moveNext() && currentKeys.current == key;
@@ -139,37 +200,40 @@ void _publishInstances(
   _instances.value = Map.unmodifiable(next);
 }
 
-bool _sameInstance(Instance a, Instance b) =>
-    identical(a, b) ||
-    (identical(a.network, b.network) &&
-        a.status == b.status &&
-        a.version == b.version &&
-        a.errorMessage == b.errorMessage &&
-        listEquals(a.events, b.events) &&
-        _samePeer(a.myself, b.myself) &&
-        a.peers.length == b.peers.length &&
-        a.peers.indexed.every(
-          (entry) => _samePeer(entry.$2, b.peers[entry.$1]),
-        ));
-
-bool _samePeer(Peer? a, Peer? b) =>
-    identical(a, b) ||
-    (a != null &&
-        b != null &&
-        a.id == b.id &&
-        a.identityType == b.identityType &&
-        a.hostname == b.hostname &&
-        a.latency == b.latency &&
-        a.rxBytes == b.rxBytes &&
-        a.txBytes == b.txBytes &&
-        a.rxPackets == b.rxPackets &&
-        a.txPackets == b.txPackets &&
-        a.secureAuthLevel == b.secureAuthLevel &&
-        listEquals(a.protocols, b.protocols) &&
-        a.natType == b.natType &&
-        a.connectionType == b.connectionType &&
-        a.virtualIpv4 == b.virtualIpv4 &&
-        a.virtualIpv6 == b.virtualIpv6 &&
-        a.fecActive == b.fecActive &&
-        a.fecRecovered == b.fecRecovered &&
-        a.remotePublicKey == b.remotePublicKey);
+void _publishSingleInstance(
+  String id,
+  Instance? value,
+  Map<String, Network> networks,
+) {
+  final current = _instances.peek();
+  final previous = current[id];
+  if (value == null) {
+    if (previous == null) return;
+    _instances.value = Map.unmodifiable({
+      for (final entry in current.entries)
+        if (entry.key != id) entry.key: entry.value,
+    });
+    return;
+  }
+  if (previous != null && _sameInstance(previous, value)) return;
+  if (current.containsKey(id)) {
+    _instances.value = Map.unmodifiable({
+      for (final entry in current.entries)
+        entry.key: entry.key == id ? value : entry.value,
+    });
+    return;
+  }
+  final ordered = <String, Instance>{};
+  for (final key in networks.keys) {
+    if (key == id) {
+      ordered[id] = value;
+    } else if (current[key] case final existing?) {
+      ordered[key] = existing;
+    }
+  }
+  for (final entry in current.entries) {
+    ordered.putIfAbsent(entry.key, () => entry.value);
+  }
+  ordered.putIfAbsent(id, () => value);
+  _instances.value = Map.unmodifiable(ordered);
+}

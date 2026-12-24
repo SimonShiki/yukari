@@ -244,6 +244,7 @@ class NetworkInstanceController with SignalScope {
   bool _refreshing = false;
   bool _disposed = false;
   bool _active = false;
+  EffectCleanup? _timerEffect;
   Timer? _timer;
 
   NetworkBackend get _backend => _injected ?? backends.backend.value;
@@ -258,28 +259,42 @@ class NetworkInstanceController with SignalScope {
     if (_tab != null && _tab.value != tab) _tab.value = tab;
   }
 
-  /// Runs the periodic refresh only while the page is in the foreground.
+  /// Runs lightweight single-instance sampling only while visible and running.
   void setActive(bool active) {
-    if (active == _active) return;
+    if (active == _active || _disposed) return;
     _active = active;
+    _timerEffect?.call();
+    _timerEffect = null;
     _timer?.cancel();
     _timer = null;
     if (!active) return;
     _tickClockIfNeeded();
     unawaited(refresh());
-    _timer = Timer.periodic(refreshInterval, (_) {
+    _timerEffect = effect(() {
+      final shouldTick = _active && isRunning.value;
+      untracked(() => _syncTimer(shouldTick));
+    });
+  }
+
+  void _syncTimer(bool shouldTick) {
+    if (!shouldTick) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(refreshInterval, (_) {
       _tickClockIfNeeded();
       unawaited(refresh());
     });
   }
 
-  /// Collects every running instance into the shared store, swallowing
-  /// failures: the last known state stays on screen and the next tick retries.
+  /// Collects only this network's instance info and drains its event log
+  /// cursor, swallowing failures so the last known state stays on screen.
   Future<void> refresh() async {
     if (_disposed || _refreshing) return;
     _refreshing = true;
     try {
-      if (network.value != null) await running.refreshInstances(_backend);
+      if (network.value != null) await running.refreshInstance(id, _backend);
     } catch (_) {
       // Keep what is on screen; the next tick retries.
     } finally {
@@ -290,6 +305,8 @@ class NetworkInstanceController with SignalScope {
   void dispose() {
     _disposed = true;
     _active = false;
+    _timerEffect?.call();
+    _timerEffect = null;
     _timer?.cancel();
     _timer = null;
     _credentialDerivationGen++;
