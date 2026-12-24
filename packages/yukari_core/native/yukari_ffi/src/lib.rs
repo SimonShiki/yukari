@@ -4,6 +4,7 @@ mod instance_api;
 mod json_rpc;
 mod mobile_tun;
 mod state;
+mod stun;
 mod types;
 
 #[cfg(test)]
@@ -93,6 +94,19 @@ pub unsafe extern "C" fn yukari_call_json_rpc(
 ) -> YukariResult {
     crate::error::guard_result(|| unsafe {
         json_rpc::call_json_rpc(service_name, method_name, domain_name, payload_json)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_probe_nat(
+    udp_servers: *const YukariStr,
+    udp_len: usize,
+    tcp_servers: *const YukariStr,
+    tcp_len: usize,
+    timeout_ms: u32,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe {
+        stun::probe_nat(udp_servers, udp_len, tcp_servers, tcp_len, timeout_ms)
     })
 }
 

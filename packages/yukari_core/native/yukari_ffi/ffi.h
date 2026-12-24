@@ -88,6 +88,12 @@ struct YukariResult yukari_call_json_rpc(struct YukariStr service_name,
                                          struct YukariStr domain_name,
                                          struct YukariStr payload_json);
 
+struct YukariResult yukari_probe_nat(const struct YukariStr *udp_servers,
+                                     size_t udp_len,
+                                     const struct YukariStr *tcp_servers,
+                                     size_t tcp_len,
+                                     uint32_t timeout_ms);
+
 void yukari_buf_free(struct YukariBuf buf);
 
 #ifdef __cplusplus

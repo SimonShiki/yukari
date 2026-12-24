@@ -16,7 +16,7 @@ import 'package:yukari/widgets/link_list/link_list.dart';
 import 'package:yukari/pages/home/widgets/dashboard_card.dart';
 import 'package:yukari/pages/home/widgets/dashboard_skeleton.dart';
 import 'package:yukari/signals/networks.dart' as saved;
-import 'package:yukari_core/diagnostics/stun_probe.dart';
+import 'package:yukari_core/models/nat_probe.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -64,7 +64,7 @@ void main() {
     probe:
         probe ??
         () async => const NatProbe(
-          publicAddress: '203.0.113.7',
+          publicAddresses: ['203.0.113.7'],
           natType: NatType.portRestricted,
         ),
     probeServiceVersion: probeServiceVersion ?? () async => null,
@@ -165,9 +165,7 @@ void main() {
     semantics.dispose();
 
     gate.complete();
-    answer.complete(
-      const NatProbe(publicAddress: null, natType: NatType.unknown),
-    );
+    answer.complete(const NatProbe());
     await settle(tester);
 
     expect(find.byType(DashboardSkeleton), findsNothing);
@@ -199,7 +197,7 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(Drawer), findsNothing);
     expect(find.text('Settings'), findsNothing);
-    expect(find.byTooltip('Detect again'), findsNothing);
+    expect(find.byTooltip('Detect again'), findsOneWidget);
     expect(cardHeights(tester).toSet(), hasLength(1));
     home.dispose();
   });
@@ -419,20 +417,38 @@ void main() {
     home.dispose();
   });
 
-  testWidgets('hides re-detection while an EasyTier NAT type is shown', (
-    tester,
-  ) async {
-    final home = controller(
-      backend: _HomeBackend(infos: {'n1': instanceInfo(natType: 'Symmetric')}),
-    );
-    await tester.runAsync(seedNetworks);
-    await pumpHome(tester, controller: home);
-    await settle(tester);
+  testWidgets(
+    'keeps manual re-detection available when a running instance reports NAT',
+    (tester) async {
+      var probeCalls = 0;
+      final home = controller(
+        backend: _HomeBackend(
+          infos: {'n1': instanceInfo(natType: 'Symmetric')},
+        ),
+        probe: () async {
+          probeCalls++;
+          return const NatProbe(
+            publicAddresses: ['203.0.113.7'],
+            natType: NatType.fullCone,
+          );
+        },
+      );
+      await tester.runAsync(seedNetworks);
+      await pumpHome(tester, controller: home);
+      await settle(tester);
 
-    expect(find.text('Symmetric'), findsOneWidget);
-    expect(find.byTooltip('Detect again'), findsNothing);
-    home.dispose();
-  });
+      expect(find.text('Symmetric'), findsOneWidget);
+      expect(find.byTooltip('Detect again'), findsOneWidget);
+      final beforeTap = probeCalls;
+
+      await tester.tap(find.byTooltip('Detect again'));
+      await settle(tester);
+
+      expect(probeCalls, beforeTap + 1);
+      expect(find.text('Full cone'), findsOneWidget);
+      home.dispose();
+    },
+  );
 
   testWidgets('disables re-detection while a probe is in flight', (
     tester,
@@ -442,7 +458,7 @@ void main() {
       backend: _HomeBackend(),
       probe: () async {
         await gate.future;
-        return const NatProbe(publicAddress: null, natType: NatType.symmetric);
+        return const NatProbe(natType: NatType.symmetric);
       },
     );
     await tester.runAsync(seedNetworks);

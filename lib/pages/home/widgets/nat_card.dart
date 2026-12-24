@@ -25,17 +25,13 @@ class NatCard extends StatelessWidget {
       icon: Icons.router_rounded,
       title: l10n.homeNatType,
       trailing: SignalBuilder(
-        builder: (context) {
-          // A type EasyTier reported needs no re-detection.
-          if (controller.natReportedByEasytier.value) {
-            return const SizedBox.shrink();
-          }
-          return DashboardAction(
-            icon: Icons.refresh_rounded,
-            tooltip: l10n.homeDetectAgain,
-            onPressed: controller.probing.value ? null : controller.detectNat,
-          );
-        },
+        builder: (context) => DashboardAction(
+          icon: Icons.refresh_rounded,
+          tooltip: l10n.homeDetectAgain,
+          onPressed: controller.probing.value
+              ? null
+              : () => controller.detectNat(force: true),
+        ),
       ),
       child: SignalBuilder(
         builder: (context) {

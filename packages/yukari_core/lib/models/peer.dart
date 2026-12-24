@@ -149,6 +149,13 @@ final class Peer {
     (stunInfo as Map<String, Object?>?)?['udp_nat_type'],
   );
 
+  /// The TCP NAT type a `StunInfo` message reports.
+  static NatType tcpNatTypeOf(Object? stunInfo) => _enum(
+    NatType.values,
+    _natTypeNames,
+    (stunInfo as Map<String, Object?>?)?['tcp_nat_type'],
+  );
+
   /// Formats an `Ipv4Inet` message, whose address is a big-endian integer.
   static String? ipv4FromInet(Object? inet) {
     if (inet is String && inet.isNotEmpty) {

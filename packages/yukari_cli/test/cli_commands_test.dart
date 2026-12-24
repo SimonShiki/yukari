@@ -5,7 +5,6 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yukari_cli/src/cli/runner.dart';
 import 'package:yukari_cli/src/errors.dart';
-import 'package:yukari_core/diagnostics/stun_probe.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/storage/network_store.dart';
 
@@ -125,7 +124,7 @@ network_name = "candidate"
       Future<NatProbe> fakeProbe() async {
         probeCalls++;
         return const NatProbe(
-          publicAddress: '198.51.100.2',
+          publicAddresses: ['198.51.100.2'],
           natType: NatType.fullCone,
         );
       }

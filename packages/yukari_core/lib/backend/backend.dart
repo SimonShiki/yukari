@@ -67,6 +67,13 @@ abstract class NetworkBackend {
   /// Recovers any leftover system DNS changes after an unclean shutdown.
   Future<void> recoverSystemDns() async {}
 
+  /// Probes NAT type and public addresses through EasyTier's STUN detector.
+  Future<NatProbe> probeNat({
+    List<String> udpServers = const [],
+    List<String> tcpServers = const [],
+    Duration timeout = const Duration(seconds: 10),
+  }) async => const NatProbe();
+
   /// Whether [elevate] can grant missing privileges on this platform.
   bool get canElevate => false;
 

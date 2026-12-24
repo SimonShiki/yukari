@@ -23,9 +23,10 @@ final class MobileTunMemberError {
 
   @override
   bool operator ==(Object other) =>
-      other is MobileTunMemberError &&
-      other.instanceName == instanceName &&
-      other.error == error;
+      identical(this, other) ||
+      (other is MobileTunMemberError &&
+          other.instanceName == instanceName &&
+          other.error == error);
 
   @override
   int get hashCode => Object.hash(instanceName, error);
@@ -77,12 +78,13 @@ final class MobileTunConfig {
 
   @override
   bool operator ==(Object other) =>
-      other is MobileTunConfig &&
-      dns == other.dns &&
-      deepEquals(instanceNames, other.instanceNames) &&
-      deepEquals(addresses, other.addresses) &&
-      deepEquals(routes, other.routes) &&
-      deepEquals(rejected, other.rejected);
+      identical(this, other) ||
+      (other is MobileTunConfig &&
+          dns == other.dns &&
+          deepEquals(instanceNames, other.instanceNames) &&
+          deepEquals(addresses, other.addresses) &&
+          deepEquals(routes, other.routes) &&
+          deepEquals(rejected, other.rejected));
 
   @override
   int get hashCode => Object.hash(

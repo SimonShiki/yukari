@@ -33,3 +33,11 @@ InstanceEventBatch? decodeEventBatch(Object? raw) {
   final map = decodeOptionalJsonObject(raw, 'drainInstanceEvents');
   return map == null ? null : InstanceEventBatch.fromJson(map);
 }
+
+NatProbe decodeNatProbe(Object? raw) {
+  final map = decodeOptionalJsonObject(raw, 'probeNat');
+  if (map == null) {
+    throw const FormatException('probeNat did not return a JSON object');
+  }
+  return NatProbe.fromJson(map);
+}

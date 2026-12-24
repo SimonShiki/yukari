@@ -235,6 +235,26 @@ void main() {
       expect(config.mtu, 1420);
       expect(config.networkNames, isEmpty);
     });
+
+    test(
+      'operator == includes networkNames while sameTunnelConfigAs ignores them',
+      () {
+        const a = AndroidVpnConfig(
+          networkNames: ['alpha'],
+          addresses: ['10.1.0.1/24'],
+          mtu: 1420,
+          routes: ['10.1.0.0/24'],
+        );
+        const b = AndroidVpnConfig(
+          networkNames: ['beta'],
+          addresses: ['10.1.0.1/24'],
+          mtu: 1420,
+          routes: ['10.1.0.0/24'],
+        );
+        expect(a == b, isFalse);
+        expect(a.sameTunnelConfigAs(b), isTrue);
+      },
+    );
   });
 
   group('AndroidBackend', () {

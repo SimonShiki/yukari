@@ -91,27 +91,24 @@ class AclStatsController with SignalScope {
   late final Signal<String?> errorMessage = own(null);
   late final Signal<bool> connTrackExpanded = own(false);
 
-  late final ReadonlySignal<List<AclRuleStat>> ruleStats = derive(() {
-    final next = stats.value?.rules ?? const <AclRuleStat>[];
-    if (sameAclRuleStats(_lastRuleStats, next)) return _lastRuleStats;
-    return _lastRuleStats = next;
-  });
+  late final ReadonlySignal<List<AclRuleStat>> ruleStats = derive(
+    () => stats.value?.rules ?? const <AclRuleStat>[],
+    equals: sameAclRuleStats,
+  );
   late final ReadonlySignal<AclStatsMatch> matchedStats = derive(
     () => matchAclRuleStats(chains.value, ruleStats.value),
   );
-  late final ReadonlySignal<List<AclRuleStat>> unmatchedRules = derive(() {
-    final next = matchedStats.value.unmatched;
-    if (sameAclRuleStats(_lastUnmatchedRules, next)) return _lastUnmatchedRules;
-    return _lastUnmatchedRules = next;
-  });
+  late final ReadonlySignal<List<AclRuleStat>> unmatchedRules = derive(
+    () => matchedStats.value.unmatched,
+    equals: sameAclRuleStats,
+  );
   late final ReadonlySignal<bool> hasAnyRuleStats = derive(
     () => hasConfiguredChains.value || unmatchedRules.value.isNotEmpty,
   );
-  late final ReadonlySignal<List<AclConnTrackEntry>> connTrack = derive(() {
-    final next = stats.value?.connTrack ?? const <AclConnTrackEntry>[];
-    if (sameAclConnTrackEntries(_lastConnTrack, next)) return _lastConnTrack;
-    return _lastConnTrack = next;
-  });
+  late final ReadonlySignal<List<AclConnTrackEntry>> connTrack = derive(
+    () => stats.value?.connTrack ?? const <AclConnTrackEntry>[],
+    equals: sameAclConnTrackEntries,
+  );
   late final ReadonlySignal<int> totalRuleHits = derive(
     () => ruleStats.value.fold<int>(0, (sum, entry) => sum + entry.packetCount),
   );
@@ -143,9 +140,6 @@ class AclStatsController with SignalScope {
       );
 
   final _slotHits = <(int, int), Computed<AclRuleHitCount?>>{};
-  List<AclRuleStat> _lastRuleStats = const [];
-  List<AclRuleStat> _lastUnmatchedRules = const [];
-  List<AclConnTrackEntry> _lastConnTrack = const [];
 
   Timer? _timer;
   bool _active = false;
@@ -236,9 +230,6 @@ class AclStatsController with SignalScope {
     _timer?.cancel();
     _timer = null;
     _slotHits.clear();
-    _lastRuleStats = const [];
-    _lastUnmatchedRules = const [];
-    _lastConnTrack = const [];
     disposeSignals();
   }
 }

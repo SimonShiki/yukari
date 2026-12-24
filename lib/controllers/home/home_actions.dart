@@ -47,9 +47,14 @@ extension HomeActions on HomeController {
 
   /// Re-collects the running instances into the shared store, falling back to
   /// the last known state when the backend cannot answer.
-  Future<void> refresh() async {
-    if (_refreshing || _disposed) return;
-    _refreshing = true;
+  Future<void> refresh() {
+    if (_refreshFuture != null || _disposed) return Future<void>.value();
+    final future = _runRefresh();
+    _refreshFuture = future;
+    return future;
+  }
+
+  Future<void> _runRefresh() async {
     try {
       Map<String, Instance>? collected;
       try {
@@ -60,31 +65,52 @@ extension HomeActions on HomeController {
       if (_disposed) return;
       // A failed collection measured nothing, so the last sample stands.
       final fresh = collected;
-      if (fresh != null) batch(() => _measure(fresh));
+      if (fresh != null) {
+        batch(() {
+          _measure(fresh);
+          final current = _probeResult.value;
+          if (current == null || current.natType == NatType.unknown) {
+            if (_cachedStunInfo() case final cached?) {
+              _probeResult.value = cached;
+            }
+          }
+        });
+      }
     } finally {
       // Whatever happened, the next refresh must not be swallowed: release
       // the guard first, then tell the page the dashboard has data. A
       // disposed signal cannot be written, so a disposed controller only
       // resets the guard and stops refreshing anyway.
-      _refreshing = false;
+      _refreshFuture = null;
       if (!_disposed) refreshed.value = true;
     }
   }
 
-  /// Detects the NAT type through STUN, if one is not already in flight.
-  Future<void> detectNat() async {
+  /// Detects the NAT type through EasyTier's STUN detector, reusing a running
+  /// instance's non-unknown `stun_info` as an instant cache hit unless [force]
+  /// is true.
+  Future<void> detectNat({bool force = false}) async {
     if (probing.value || _disposed) return;
     probing.value = true;
     try {
-      final probe = await _probe();
+      if (!force) {
+        if (_refreshFuture case final pending?) {
+          await pending;
+          if (_disposed) return;
+        }
+        if (_cachedStunInfo() case final cached?) {
+          _probeResult.value = cached;
+          return;
+        }
+      }
+      final probe = await (_probe != null
+          ? _probe()
+          : _activeBackend.value.probeNat());
       if (_disposed) return;
       _probeResult.value = probe;
     } catch (_) {
       if (_disposed) return;
-      _probeResult.value = const NatProbe(
-        publicAddress: null,
-        natType: NatType.unknown,
-      );
+      _probeResult.value = const NatProbe();
     } finally {
       if (!_disposed) probing.value = false;
     }

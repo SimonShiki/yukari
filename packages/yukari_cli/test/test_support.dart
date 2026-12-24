@@ -6,7 +6,6 @@ import 'package:yukari_cli/src/environment.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/backend/service_version.dart';
-import 'package:yukari_core/diagnostics/stun_probe.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/storage/network_store.dart';
 
@@ -93,7 +92,7 @@ YukariEnvironment testEnvironment({
   probeNat:
       probeNat ??
       () async => const NatProbe(
-        publicAddress: '203.0.113.10',
+        publicAddresses: ['203.0.113.10'],
         natType: NatType.fullCone,
       ),
   logError: logError ?? (_) {},

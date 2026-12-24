@@ -17,8 +17,6 @@ import '../../signals/networks.dart';
 
 import 'package:yukari_core/system/magic_dns.dart';
 
-import 'package:yukari_core/diagnostics/stun_probe.dart';
-
 import '../../utils/traffic_sample.dart';
 
 import '../signal_scope.dart';
@@ -35,17 +33,16 @@ part 'home_address.dart';
 class HomeController with SignalScope {
   HomeController({
     NetworkBackend? backend,
-    Future<NatProbe> Function()? probe,
+    this._probe,
     Future<int?> Function()? probeServiceVersion,
     this.refreshInterval = const Duration(seconds: 2),
   }) : _injected = backend,
-       _probe = probe ?? probeNat,
        _probeServiceVersion = probeServiceVersion ?? _runningServiceVersion;
 
   final Duration refreshInterval;
 
   final NetworkBackend? _injected;
-  final Future<NatProbe> Function() _probe;
+  final Future<NatProbe> Function()? _probe;
   final Future<int?> Function() _probeServiceVersion;
 
   EffectCleanup? _effect;
@@ -53,7 +50,7 @@ class HomeController with SignalScope {
   Timer? _timer;
   bool _started = false;
   bool _active = false;
-  bool _refreshing = false;
+  Future<void>? _refreshFuture;
   bool _disposed = false;
 
   /// The last traffic sample, see [measureTraffic].
@@ -143,19 +140,17 @@ class HomeController with SignalScope {
   // -- NAT card -------------------------------------------------------------
 
   late final Signal<bool> probing = own(false);
-  late final Computed<NatType?> _reportedNatType = derive(() {
+  late final Computed<NatType?> natType = derive(
+    () => _probeResult.value?.natType,
+  );
+
+  NatProbe? _cachedStunInfo() {
     for (final instance in _running.value) {
-      final nat = instance.myself?.natType;
-      if (nat != null && nat != NatType.unknown) return nat;
+      final stun = instance.stunInfo;
+      if (stun != null && stun.natType != NatType.unknown) return stun;
     }
     return null;
-  });
-  late final Computed<NatType?> natType = derive(
-    () => _reportedNatType.value ?? _probeResult.value?.natType,
-  );
-  late final Computed<bool> natReportedByEasytier = derive(
-    () => _reportedNatType.value != null,
-  );
+  }
 
   // -- Traffic card ---------------------------------------------------------
 

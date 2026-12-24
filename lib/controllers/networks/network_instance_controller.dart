@@ -190,11 +190,15 @@ class NetworkInstanceController with SignalScope {
   });
 
   /// Managed credentials not currently matched to any online peer.
+  ///
+  /// Uses element-wise identity via [listEquals]: unchanged polls keep the
+  /// same [ManagedCredential] instances from [network], while credential edits
+  /// replace [network] with fresh instances.
   late final ReadonlySignal<List<ManagedCredential>> unmatchedCredentials =
       derive(() {
         final creds = network.value?.managedCredentials;
         if (creds == null || creds.isEmpty) {
-          return _lastUnmatchedCredentials = const [];
+          return const <ManagedCredential>[];
         }
         final byKey = _credentialsByPublicKey.value;
         final matchedIds = <String>{};
@@ -205,15 +209,11 @@ class NetworkInstanceController with SignalScope {
             }
           }
         }
-        final next = List<ManagedCredential>.unmodifiable([
+        return List<ManagedCredential>.unmodifiable([
           for (final cred in creds)
             if (!matchedIds.contains(cred.id)) cred,
         ]);
-        if (_sameCredentialList(_lastUnmatchedCredentials, next)) {
-          return _lastUnmatchedCredentials;
-        }
-        return _lastUnmatchedCredentials = next;
-      });
+      }, equals: listEquals);
 
   /// Whether there is at least one peer card to display.
   late final ReadonlySignal<bool> hasPeers = derive(
@@ -239,7 +239,6 @@ class NetworkInstanceController with SignalScope {
   final _counts = <LogFilter, Computed<int>>{};
   final _expandedEntries = <String, Signal<bool>>{};
   final _publicKeyCache = <String, String?>{};
-  List<ManagedCredential> _lastUnmatchedCredentials = const [];
   List<Map<String, dynamic>>? _lastCredentialsSnapshot;
   int _credentialDerivationGen = 0;
   bool _refreshing = false;
@@ -313,7 +312,6 @@ class NetworkInstanceController with SignalScope {
     _credentialDerivationGen++;
     _publicKeyCache.clear();
     _lastCredentialsSnapshot = null;
-    _lastUnmatchedCredentials = const [];
     _expandedEntries.clear();
     _counts.clear();
     // [loaded] lives in the shared store, which outlives this controller.

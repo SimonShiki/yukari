@@ -77,10 +77,11 @@ final class AppProxyConfig {
 
   @override
   bool operator ==(Object other) =>
-      other is AppProxyConfig &&
-      other.mode == mode &&
-      deepEquals(other.allowPackages, allowPackages) &&
-      deepEquals(other.denyPackages, denyPackages);
+      identical(this, other) ||
+      (other is AppProxyConfig &&
+          other.mode == mode &&
+          deepEquals(other.allowPackages, allowPackages) &&
+          deepEquals(other.denyPackages, denyPackages));
 
   @override
   int get hashCode => Object.hash(

@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/controllers/home/home_controller.dart';
 import 'package:yukari/controllers/networks/network_page_controller.dart';
 import 'package:yukari_core/models/instance.dart';
-import 'package:yukari_core/models/peer.dart';
 import 'package:yukari/signals/instances.dart';
-import 'package:yukari_core/diagnostics/stun_probe.dart';
+import 'package:yukari_core/models/nat_probe.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -107,8 +106,7 @@ void main() {
     final backend = FakeBackend(collected: () => running);
     final home = HomeController(
       backend: backend,
-      probe: () async =>
-          const NatProbe(publicAddress: null, natType: NatType.unknown),
+      probe: () async => const NatProbe(),
       probeServiceVersion: () async => null,
     );
     addTearDown(home.dispose);

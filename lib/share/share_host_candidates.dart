@@ -1,6 +1,8 @@
 import 'dart:io';
 
-import 'package:yukari_core/diagnostics/stun_probe.dart';
+import 'package:yukari_core/models/models.dart';
+
+import '../signals/backend.dart' as active;
 
 import 'share_document.dart';
 
@@ -42,10 +44,12 @@ Future<List<HostCandidate>> detectLocalHostCandidates() async {
 
 /// Probes STUN servers for the device's public IPv4 address, or null on failure.
 Future<HostCandidate?> detectPublicHostCandidate({
-  Future<NatProbe> Function() probe = probeNat,
+  Future<NatProbe> Function()? probe,
 }) async {
   try {
-    final result = await probe();
+    final result = await (probe != null
+        ? probe()
+        : active.backend.value.probeNat());
     final host = result.publicAddress?.trim();
     if (host == null || host.isEmpty || !shareableHost(host)) return null;
     return (host: host, kind: HostCandidateKind.publicIpv4);

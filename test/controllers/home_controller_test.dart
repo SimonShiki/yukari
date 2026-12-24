@@ -11,7 +11,7 @@ import 'package:yukari_core/models/instance.dart';
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/peer.dart';
 import 'package:yukari/signals/networks.dart' as saved;
-import 'package:yukari_core/diagnostics/stun_probe.dart';
+import 'package:yukari_core/models/nat_probe.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -30,7 +30,7 @@ void main() {
       probe:
           probe ??
           () async => const NatProbe(
-            publicAddress: '203.0.113.7',
+            publicAddresses: ['203.0.113.7'],
             natType: NatType.portRestricted,
           ),
       probeServiceVersion: service ?? () async => 1,
@@ -67,23 +67,35 @@ void main() {
     expect(home.addressTooltip.value, '10.144.0.2  alpha-host.et.net  alpha');
   });
 
-  test('an EasyTier NAT type wins over the STUN probe', () async {
-    final home = controller(
-      backend: FakeBackend(
-        collected: () => {'n1': instanceInfo(natType: 'Symmetric')},
-      ),
-      probe: () async => const NatProbe(
-        publicAddress: '203.0.113.7',
-        natType: NatType.fullCone,
-      ),
-    );
+  test(
+    'reuses running instance stun_info as cache hit and allows forced re-probe',
+    () async {
+      var probeCalls = 0;
+      final home = controller(
+        backend: FakeBackend(
+          collected: () => {'n1': instanceInfo(natType: 'Symmetric')},
+        ),
+        probe: () async {
+          probeCalls++;
+          return const NatProbe(
+            publicAddresses: ['203.0.113.7'],
+            natType: NatType.fullCone,
+          );
+        },
+      );
 
-    await home.refresh();
-    await home.detectNat();
+      await home.refresh();
+      await home.detectNat();
 
-    expect(home.natType.value, NatType.symmetric);
-    expect(home.natReportedByEasytier.value, isTrue);
-  });
+      expect(home.natType.value, NatType.symmetric);
+      expect(probeCalls, 0);
+
+      await home.detectNat(force: true);
+
+      expect(probeCalls, 1);
+      expect(home.natType.value, NatType.fullCone);
+    },
+  );
 
   test('the STUN probe answers when no instance reports a NAT type', () async {
     final home = controller(backend: FakeBackend(collected: () => const {}));
@@ -92,7 +104,6 @@ void main() {
     await home.detectNat();
 
     expect(home.natType.value, NatType.portRestricted);
-    expect(home.natReportedByEasytier.value, isFalse);
     expect(home.addressKind.value, AddressKind.public);
     expect(home.address.value, '203.0.113.7');
   });
@@ -119,7 +130,7 @@ void main() {
       probe: () async {
         calls++;
         await gate.future;
-        return const NatProbe(publicAddress: null, natType: NatType.unknown);
+        return const NatProbe();
       },
       service: () async => null,
     );
@@ -312,7 +323,10 @@ void main() {
     expect(home.probing.value, isTrue);
     home.dispose();
     gate.complete(
-      const NatProbe(publicAddress: '203.0.113.7', natType: NatType.fullCone),
+      const NatProbe(
+        publicAddresses: ['203.0.113.7'],
+        natType: NatType.fullCone,
+      ),
     );
 
     await expectLater(detection, completes);

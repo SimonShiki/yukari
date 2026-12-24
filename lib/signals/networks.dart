@@ -62,13 +62,12 @@ Future<void> reload() => _mutations.enqueue(() async {
 });
 
 bool _mapsMatch(Map<String, Network> a, Map<String, Network> b) {
+  if (identical(a, b)) return true;
   if (a.length != b.length) return false;
-  final aKeys = a.keys.toList(growable: false);
-  final bKeys = b.keys.toList(growable: false);
-  for (var i = 0; i < aKeys.length; i++) {
-    final key = aKeys[i];
-    if (key != bKeys[i]) return false;
-    if (!a[key]!.sameConfigAs(b[key]!)) return false;
+  final aKeys = a.keys.iterator;
+  for (final MapEntry(:key, :value) in b.entries) {
+    if (!aKeys.moveNext() || aKeys.current != key) return false;
+    if (!a[key]!.sameConfigAs(value)) return false;
   }
   return true;
 }

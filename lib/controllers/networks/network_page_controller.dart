@@ -94,19 +94,7 @@ class NetworkPageController with SignalScope {
     addCleanup(
       effect(() {
         final current = running.instances.value;
-        final next = _summarizeInstances(current);
-        if (!_sameInstanceSummaries(_instanceSummaries.peek(), next)) {
-          _instanceSummaries.value = next;
-        }
         untracked(() => _dropResolved(current));
-      }),
-    );
-    addCleanup(
-      effect(() {
-        final next = saved.networks.value.keys.toList(growable: false);
-        if (!listEquals(_selectableIds.peek(), next)) {
-          _selectableIds.value = next;
-        }
       }),
     );
   }
@@ -161,9 +149,11 @@ class NetworkPageController with SignalScope {
 
   /// Per-network status projection deduplicated from [instances] so peer
   /// traffic/latency/event polls do not rebuild the network cards list.
-  late final Signal<Map<String, _InstanceSummary>> _instanceSummaries = own(
-    const {},
-  );
+  late final ReadonlySignal<Map<String, _InstanceSummary>> _instanceSummaries =
+      derive(
+        () => _summarizeInstances(running.instances.value),
+        equals: _sameInstanceSummaries,
+      );
 
   /// Start/stop requests that have not settled yet, keyed by network id.
   late final Signal<Map<String, NetworkTransition>> transitions = own(const {});
@@ -210,8 +200,10 @@ class NetworkPageController with SignalScope {
   });
 
   /// The ids the list can select, in display order.
-  late final Signal<List<String>> _selectableIds = own(const []);
-  ReadonlySignal<List<String>> get selectableIds => _selectableIds;
+  late final ReadonlySignal<List<String>> selectableIds = derive(
+    () => saved.networks.value.keys.toList(growable: false),
+    equals: listEquals,
+  );
 
   /// The gallery-style selection the list runs, entered from the app bar.
   late final MultiSelection selection = MultiSelection(

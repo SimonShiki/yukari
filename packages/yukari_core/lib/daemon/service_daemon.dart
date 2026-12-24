@@ -140,6 +140,7 @@ final class ServiceDaemon {
     'patch': (params) => _patch(params['id'].asString),
     'stop': (params) => _stop(_ids(params)),
     'getAclStats': (params) => _getAclStats(params['id'].asString),
+    'probeNat': _probeNat,
     'reloadAppProxy': (_) => _reloadAppProxy(),
   };
 
@@ -181,6 +182,29 @@ final class ServiceDaemon {
 
   Future<Map<String, Object?>?> _getAclStats(String id) async =>
       (await backend.getAclStats(id))?.toJson();
+
+  Future<Map<String, Object?>> _probeNat(Parameters params) async {
+    final udpServers = _optionalStringList(params, 'udpServers');
+    final tcpServers = _optionalStringList(params, 'tcpServers');
+    final rawTimeout = params['timeoutMs'].valueOr(10000);
+    if (rawTimeout is! int || rawTimeout <= 0) {
+      throw RpcException.invalidParams('timeoutMs must be a positive integer');
+    }
+    final probe = await backend.probeNat(
+      udpServers: udpServers,
+      tcpServers: tcpServers,
+      timeout: Duration(milliseconds: rawTimeout),
+    );
+    return probe.toJson();
+  }
+
+  List<String> _optionalStringList(Parameters params, String key) {
+    final raw = params[key].valueOr(const <Object?>[]);
+    if (raw is! List<Object?> || raw.any((item) => item is! String)) {
+      throw RpcException.invalidParams('$key must be a list of strings');
+    }
+    return raw.cast<String>();
+  }
 
   Future<void> _reloadAppProxy() async {
     final config = await appProxyStore.load();

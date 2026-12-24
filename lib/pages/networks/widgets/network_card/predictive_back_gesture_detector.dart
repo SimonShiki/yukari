@@ -36,9 +36,10 @@ class PredictiveBackGesture {
 
   @override
   bool operator ==(Object other) =>
-      other is PredictiveBackGesture &&
-      other.phase == phase &&
-      other.released == released;
+      identical(this, other) ||
+      (other is PredictiveBackGesture &&
+          other.phase == phase &&
+          other.released == released);
 
   @override
   int get hashCode => Object.hash(phase, released);

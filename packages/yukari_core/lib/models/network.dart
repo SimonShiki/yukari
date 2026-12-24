@@ -84,14 +84,16 @@ final class Network {
 
   /// Whether this network has the same configuration as [other], ignoring
   /// timestamps (`createdAt` and `updatedAt`).
-  bool sameConfigAs(Network other) => deepEquals(
-    toJson()
-      ..remove('createdAt')
-      ..remove('updatedAt'),
-    other.toJson()
-      ..remove('createdAt')
-      ..remove('updatedAt'),
-  );
+  bool sameConfigAs(Network other) =>
+      identical(this, other) ||
+      deepEquals(
+        toJson()
+          ..remove('createdAt')
+          ..remove('updatedAt'),
+        other.toJson()
+          ..remove('createdAt')
+          ..remove('updatedAt'),
+      );
 
   String? hostname;
   String networkName;

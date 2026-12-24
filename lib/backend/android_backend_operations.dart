@@ -71,7 +71,10 @@ extension _AndroidBackendOperations on AndroidBackend {
       _tunMembers,
       appProxy: effectiveProxy,
     );
-    if (_vpnState?.config == desired && !_dirty) return;
+    if (_vpnState case final active?
+        when active.config.sameTunnelConfigAs(desired) && !_dirty) {
+      return;
+    }
 
     await _applyVpn(
       desired,
@@ -109,9 +112,11 @@ extension _AndroidBackendOperations on AndroidBackend {
         fd: fd,
         attachedIds: [...actual.instanceNames],
       );
-      _dirty =
-          buildAndroidVpnConfig(actual, _tunMembers, appProxy: appProxy) !=
-          desired;
+      _dirty = !buildAndroidVpnConfig(
+        actual,
+        _tunMembers,
+        appProxy: appProxy,
+      ).sameTunnelConfigAs(desired);
     } catch (_) {
       _dirty = true;
       if (establishedFd == null) {

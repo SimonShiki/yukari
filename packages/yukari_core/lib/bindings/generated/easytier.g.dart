@@ -49,6 +49,23 @@ external YukariResult yukari_get_mobile_tun_config(
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_parse_config(YukariStr cfg);
 
+@ffi.Native<
+  YukariResult Function(
+    ffi.Pointer<YukariStr>,
+    ffi.Size,
+    ffi.Pointer<YukariStr>,
+    ffi.Size,
+    ffi.Uint32,
+  )
+>()
+external YukariResult yukari_probe_nat(
+  ffi.Pointer<YukariStr> udp_servers,
+  int udp_len,
+  ffi.Pointer<YukariStr> tcp_servers,
+  int tcp_len,
+  int timeout_ms,
+);
+
 @ffi.Native<YukariResult Function()>()
 external YukariResult yukari_recover_system_dns();
 

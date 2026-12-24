@@ -141,6 +141,26 @@ class ServiceBackend extends NetworkBackend {
     }
   }
 
+  @override
+  Future<NatProbe> probeNat({
+    List<String> udpServers = const [],
+    List<String> tcpServers = const [],
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final rpcTimeout = timeout + const Duration(seconds: 2);
+    try {
+      final raw = await _request('probeNat', {
+        if (udpServers.isNotEmpty) 'udpServers': udpServers,
+        if (tcpServers.isNotEmpty) 'tcpServers': tcpServers,
+        'timeoutMs': timeout.inMilliseconds,
+      }, rpcTimeout > requestTimeout ? rpcTimeout : requestTimeout);
+      return decodeNatProbe(raw);
+    } on RpcException catch (error) {
+      if (error.code == -32601) return const NatProbe();
+      rethrow;
+    }
+  }
+
   /// The service runs privileged, so every network may create its TUN.
   @override
   Future<TunAccess> tunAccess(Network network) async => TunAccess.granted;
@@ -160,8 +180,13 @@ class ServiceBackend extends NetworkBackend {
     }
   }
 
-  Future<Object?> _request(String method, [Object? params]) async =>
-      (await _connect()).sendRequest(method, params).timeout(requestTimeout);
+  Future<Object?> _request(
+    String method, [
+    Object? params,
+    Duration? timeout,
+  ]) async => (await _connect())
+      .sendRequest(method, params)
+      .timeout(timeout ?? requestTimeout);
 
   Future<Peer> _connect() {
     if (_disposed) return Future.error(StateError('Backend disposed'));

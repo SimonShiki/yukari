@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../models/instance_event.dart';
+import '../models/nat_probe.dart';
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
 import 'mobile_tun_config.dart';
@@ -266,4 +267,36 @@ Map<String, Object?>? getAclStats(String instanceName) {
     throw const FormatException('GetAclStats did not return a JSON object');
   }
   return response;
+}
+
+/// Probes NAT type and public addresses using EasyTier's standalone STUN detector.
+NatProbe probeNat({
+  List<String> udpServers = const [],
+  List<String> tcpServers = const [],
+  Duration timeout = const Duration(seconds: 10),
+}) {
+  final timeoutMs = timeout.inMilliseconds;
+  if (timeoutMs <= 0) {
+    throw ArgumentError.value(timeout, 'timeout', 'must be positive');
+  }
+  return _withStringSlices(udpServers, (udpSlices, udpLen) {
+    return _withStringSlices(tcpServers, (tcpSlices, tcpLen) {
+      final result = native.yukari_probe_nat(
+        udpSlices,
+        udpLen,
+        tcpSlices,
+        tcpLen,
+        timeoutMs,
+      );
+      return consumeNativeResult(result, 'yukari_probe_nat', (bytes) {
+        final decoded = _utf8JsonDecoder.convert(bytes);
+        if (decoded is! Map<String, Object?>) {
+          throw const FormatException(
+            'yukari_probe_nat did not return a JSON object',
+          );
+        }
+        return NatProbe.fromJson(decoded);
+      });
+    });
+  });
 }

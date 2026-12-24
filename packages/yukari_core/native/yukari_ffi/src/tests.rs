@@ -490,3 +490,62 @@ fn drain_instance_events_notifies_callback_and_cleans_up_on_stop() {
     assert_eq!(status, YUKARI_ERR_NOT_FOUND);
     assert!(!ffi_context().unwrap().events.has_instance(instance_id));
 }
+
+#[test]
+fn probe_nat_validates_arguments() {
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(std::ptr::null(), 0, std::ptr::null(), 0, 0)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("timeout_ms"));
+
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(std::ptr::null(), 1, std::ptr::null(), 0, 1000)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("udp_servers is null"));
+
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(std::ptr::null(), 0, std::ptr::null(), 1, 1000)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("tcp_servers is null"));
+
+    let invalid_utf8 = [YukariStr {
+        ptr: [0xff, 0xfe].as_ptr(),
+        len: 2,
+    }];
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(invalid_utf8.as_ptr(), 1, std::ptr::null(), 0, 1000)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("not valid UTF-8"));
+
+    let blank = [str_arg("   ")];
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(blank.as_ptr(), 1, std::ptr::null(), 0, 1000)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    assert!(msg.contains("must not be empty"));
+}
+
+#[test]
+fn probe_nat_times_out_when_server_is_silent() {
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let addr = silent.local_addr().unwrap().to_string();
+    let udp = [str_arg(&addr)];
+
+    let started = Instant::now();
+    let (status, msg) = take_result_bytes(unsafe {
+        yukari_probe_nat(udp.as_ptr(), udp.len(), std::ptr::null(), 0, 100)
+    })
+    .unwrap_err();
+    assert_eq!(status, YUKARI_ERR_RUNTIME);
+    assert!(msg.contains("timed out"));
+    assert!(started.elapsed() < Duration::from_secs(2));
+}

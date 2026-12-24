@@ -1,3 +1,4 @@
+import 'nat_probe.dart';
 import 'network.dart';
 import 'peer.dart';
 
@@ -10,6 +11,7 @@ final class Instance {
     required this.events,
     required this.myself,
     required this.peers,
+    this.stunInfo,
     this.version,
     this.errorMessage,
   });
@@ -20,6 +22,9 @@ final class Instance {
   final List<String> events;
   final Peer? myself;
   final List<Peer> peers;
+
+  /// The STUN NAT info reported by this instance's local node, when present.
+  final NatProbe? stunInfo;
 
   /// The EasyTier version running the instance, when reported by the backend.
   final String? version;
@@ -36,6 +41,10 @@ final class Instance {
     Network network,
   ) {
     final myNodeInfo = json['my_node_info'] as Map<String, Object?>?;
+    final rawStunInfo = myNodeInfo?['stun_info'];
+    final stunInfo = rawStunInfo is Map<String, Object?>
+        ? NatProbe.fromJson(rawStunInfo)
+        : null;
     final myPeer = myNodeInfo != null
         ? Peer(
             id: '${myNodeInfo['peer_id']}',
@@ -48,7 +57,7 @@ final class Instance {
             txPackets: 0,
             secureAuthLevel: SecureAuthLevel.networkSecretConfirmed,
             protocols: const [],
-            natType: Peer.natTypeOf(myNodeInfo['stun_info']),
+            natType: stunInfo?.natType ?? Peer.natTypeOf(rawStunInfo),
             connectionType: PeerConnectionType.local,
             virtualIpv4: Peer.ipv4FromInet(myNodeInfo['virtual_ipv4']),
             virtualIpv6: Peer.ipv6FromInet(myNodeInfo['virtual_ipv6']),
@@ -70,6 +79,7 @@ final class Instance {
           : InstanceStatus.stopped,
       events: (json['events'] as List<Object?>?)?.cast<String>() ?? [],
       myself: myPeer,
+      stunInfo: stunInfo,
       version: myNodeInfo?['version'] as String?,
       errorMessage: errorMessage,
       peers: [

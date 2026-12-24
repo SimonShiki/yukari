@@ -24,18 +24,27 @@ final class AndroidVpnConfig {
   final AppProxyMode appProxyMode;
   final List<String> appProxyPackages;
 
+  /// Whether [other] requires the same Android TUN interface configuration,
+  /// ignoring display-only [networkNames].
+  bool sameTunnelConfigAs(AndroidVpnConfig other) =>
+      identical(this, other) ||
+      (mtu == other.mtu &&
+          dns == other.dns &&
+          appProxyMode == other.appProxyMode &&
+          listEquals(addresses, other.addresses) &&
+          listEquals(routes, other.routes) &&
+          listEquals(appProxyPackages, other.appProxyPackages));
+
   @override
   bool operator ==(Object other) =>
-      other is AndroidVpnConfig &&
-      mtu == other.mtu &&
-      dns == other.dns &&
-      appProxyMode == other.appProxyMode &&
-      listEquals(addresses, other.addresses) &&
-      listEquals(routes, other.routes) &&
-      listEquals(appProxyPackages, other.appProxyPackages);
+      identical(this, other) ||
+      (other is AndroidVpnConfig &&
+          listEquals(networkNames, other.networkNames) &&
+          sameTunnelConfigAs(other));
 
   @override
   int get hashCode => Object.hash(
+    Object.hashAll(networkNames),
     mtu,
     dns,
     appProxyMode,

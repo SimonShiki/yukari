@@ -172,13 +172,9 @@ class NetworkEditorController {
   )..peek();
 
   /// Whether edits to a running network are staged and waiting to be applied.
-  late final ReadonlySignal<bool> hasPendingChanges = computed(() {
-    if (!isRunning.value) return false;
-    final draft = working.value;
-    final current = stored.networks.value[id];
-    if (draft == null || current == null) return false;
-    return !draft.sameConfigAs(current);
-  })..peek();
+  late final ReadonlySignal<bool> hasPendingChanges = computed(
+    () => pendingApplyKind.value != NetworkApplyKind.none,
+  )..peek();
 
   /// How the currently staged edits can be applied to the running instance.
   late final ReadonlySignal<NetworkApplyKind> pendingApplyKind = computed(() {

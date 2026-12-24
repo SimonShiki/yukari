@@ -132,6 +132,22 @@ class FfiBackend extends NetworkBackend {
   Future<void> recoverSystemDns() => Isolate.run(native.recoverSystemDns);
 
   @override
+  Future<NatProbe> probeNat({
+    List<String> udpServers = const [],
+    List<String> tcpServers = const [],
+    Duration timeout = const Duration(seconds: 10),
+  }) {
+    if (_disposed) return Future.error(StateError('Backend disposed'));
+    return Isolate.run(
+      () => native.probeNat(
+        udpServers: udpServers,
+        tcpServers: tcpServers,
+        timeout: timeout,
+      ),
+    );
+  }
+
+  @override
   Future<TunAccess> tunAccess(Network network) async =>
       network.flags.noTun || canCreateTun()
       ? TunAccess.granted
