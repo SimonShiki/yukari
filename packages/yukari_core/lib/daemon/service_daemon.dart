@@ -135,9 +135,6 @@ final class ServiceDaemon {
     'collect': (_) => backend.collectInfos(),
     'collectInstanceInfo': (params) =>
         backend.collectInstanceInfo(params['id'].asString),
-    'listInstances': (_) async => [
-      for (final item in await backend.listInstances()) item.toJson(),
-    ],
     'drainInstanceEvents': _drainInstanceEvents,
     'start': (params) => _start(params['id'].asString),
     'patch': (params) => _patch(params['id'].asString),

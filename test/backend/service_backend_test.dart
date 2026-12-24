@@ -668,7 +668,7 @@ void main() {
     await expectLater(malformed.getAclStats('n1'), throwsFormatException);
   });
 
-  test('forwards collectInstanceInfo, listInstances, drainInstanceEvents, and instanceChanges', () async {
+  test('forwards collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
     await serve();
     await client.start('n1', Network());
     final event = runtime.pushEvent('n1', {'PeerAdded': 7});
@@ -677,9 +677,6 @@ void main() {
     expect(info, isNotNull);
     expect(info!['running'], isTrue);
     expect(await client.collectInstanceInfo('missing'), isNull);
-
-    final summaries = await client.listInstances();
-    expect(summaries.map((s) => s.name), unorderedEquals(['n1', 'n2']));
 
     final drained = await client.drainInstanceEvents('n1', afterSeq: 0, limit: 10);
     expect(drained, isNotNull);
@@ -716,9 +713,6 @@ void main() {
       () => throw RpcException.methodNotFound('drainInstanceEvents'),
     );
     expect(await legacyDrain.drainInstanceEvents('n1'), isNull);
-
-    final badList = await connectMethod('listInstances', () => 'not-a-list');
-    await expectLater(badList.listInstances(), throwsFormatException);
 
     final badInfo = await connectMethod('collectInstanceInfo', () => 42);
     await expectLater(badInfo.collectInstanceInfo('n1'), throwsFormatException);

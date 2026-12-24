@@ -69,8 +69,6 @@ struct YukariResult yukari_collect_infos(void);
 
 struct YukariResult yukari_collect_instance_info(struct YukariStr name);
 
-struct YukariResult yukari_list_instances(void);
-
 struct YukariResult yukari_drain_instance_events(struct YukariStr name,
                                                  uint64_t after_seq,
                                                  size_t limit);

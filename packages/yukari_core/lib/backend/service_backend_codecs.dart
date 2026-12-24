@@ -31,21 +31,6 @@ Map<String, Object?>? decodeOptionalJsonObject(Object? raw, String operation) {
   return raw;
 }
 
-List<InstanceSummary> decodeInstanceSummaries(Object? raw) {
-  if (raw is! List<Object?>) {
-    throw const FormatException('listInstances did not return a JSON array');
-  }
-  return [
-    for (final item in raw)
-      switch (item) {
-        final Map<String, Object?> map => InstanceSummary.fromJson(map),
-        _ => throw const FormatException(
-          'listInstances entry is not a JSON object',
-        ),
-      },
-  ];
-}
-
 InstanceEventBatch? decodeEventBatch(Object? raw) {
   final map = decodeOptionalJsonObject(raw, 'drainInstanceEvents');
   return map == null ? null : InstanceEventBatch.fromJson(map);

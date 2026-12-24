@@ -49,11 +49,6 @@ pub unsafe extern "C" fn yukari_collect_instance_info(name: YukariStr) -> Yukari
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn yukari_list_instances() -> YukariResult {
-    crate::error::guard_result(instance_api::list_instances)
-}
-
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn yukari_drain_instance_events(
     name: YukariStr,
     after_seq: u64,

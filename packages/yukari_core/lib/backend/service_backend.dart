@@ -87,16 +87,6 @@ class ServiceBackend extends NetworkBackend {
   }
 
   @override
-  Future<List<InstanceSummary>> listInstances() async {
-    try {
-      return decodeInstanceSummaries(await _request('listInstances'));
-    } on RpcException catch (error) {
-      if (error.code == -32601) return super.listInstances();
-      rethrow;
-    }
-  }
-
-  @override
   Future<InstanceEventBatch?> drainInstanceEvents(
     String id, {
     int afterSeq = 0,

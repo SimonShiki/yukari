@@ -25,30 +25,6 @@ Map<String, Object?>? collectInstanceInfo(String name) => using((arena) {
   }
 });
 
-/// Lightweight lifecycle summaries for all instances without peer/route
-/// aggregation.
-List<InstanceSummary> listInstances() {
-  final result = native.yukari_list_instances();
-  return consumeNativeResult(result, 'yukari_list_instances', (bytes) {
-    if (bytes.isEmpty) return const <InstanceSummary>[];
-    final decoded = _utf8JsonDecoder.convert(bytes);
-    if (decoded is! List<Object?>) {
-      throw const FormatException(
-        'yukari_list_instances did not return a JSON array',
-      );
-    }
-    return [
-      for (final item in decoded)
-        switch (item) {
-          final Map<String, Object?> map => InstanceSummary.fromJson(map),
-          _ => throw const FormatException(
-            'yukari_list_instances entry is not a JSON object',
-          ),
-        },
-    ];
-  });
-}
-
 /// Drains buffered native events newer than [afterSeq] for instance [name],
 /// returning null when the instance does not exist.
 InstanceEventBatch? drainInstanceEvents(

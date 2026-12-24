@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import '../models/instance_event.dart';
-import '../models/instance_summary.dart';
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
 import 'mobile_tun_config.dart';

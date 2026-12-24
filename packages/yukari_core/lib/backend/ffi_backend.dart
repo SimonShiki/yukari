@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:signals/signals.dart';
 
@@ -11,20 +12,17 @@ import '../utils/easytier_config_serializer.dart';
 import '../utils/network_config_patch.dart';
 import 'backend.dart';
 import 'ffi_event_notifier.dart';
-import 'ffi_worker.dart';
 import 'privilege.dart';
 
 /// Runs instances inside this process through the EasyTier FFI library.
 ///
 /// The app uses it directly, and the background service serves it to the
-/// app over IPC. Blocking FFI calls run sequentially on a persistent
-/// [FfiWorker] isolate.
+/// app over IPC. FFI calls run on helper isolates.
 class FfiBackend extends NetworkBackend {
   FfiBackend({FfiEventNotifier? eventNotifier})
     : _eventNotifier = eventNotifier ?? FfiEventNotifier.shared;
 
   final FfiEventNotifier _eventNotifier;
-  FfiWorker? _worker;
   StreamController<void>? _changes;
   StreamSubscription<void>? _notifierSub;
   bool _disposed = false;
@@ -45,33 +43,22 @@ class FfiBackend extends NetworkBackend {
     return controller.stream;
   }
 
-  /// Runs a sendable zero-arg FFI [task] on this backend's persistent worker.
-  Future<R> runOnWorker<R>(R Function() task) =>
-      (_worker ??= FfiWorker()).run<R>(task);
-
-  /// Runs a top-level or static FFI function [fn] with [arg] on this backend's
-  /// persistent worker without capturing `this`.
-  Future<R> runOnWorkerWith<R, A>(R Function(A) fn, A arg) =>
-      (_worker ??= FfiWorker()).runWith<R, A>(fn, arg);
-
   @override
   Future<Map<String, Map<String, Object?>>> collectInfos() =>
-      runOnWorker(native.collectNetworkInfos);
+      Isolate.run(native.collectNetworkInfos);
 
   @override
   Future<Map<String, Object?>?> collectInstanceInfo(String id) =>
-      runOnWorkerWith(native.collectInstanceInfo, id);
-
-  @override
-  Future<List<InstanceSummary>> listInstances() =>
-      runOnWorker(native.listInstances);
+      Isolate.run(() => native.collectInstanceInfo(id));
 
   @override
   Future<InstanceEventBatch?> drainInstanceEvents(
     String id, {
     int afterSeq = 0,
     int limit = 200,
-  }) => runOnWorkerWith(_drainEvents, (id, afterSeq, limit));
+  }) => Isolate.run(
+    () => native.drainInstanceEvents(id, afterSeq: afterSeq, limit: limit),
+  );
 
   /// EasyTier starts the instance in the background and returns, or throws
   /// when it rejects the configuration or the id is already running.
@@ -98,10 +85,10 @@ class FfiBackend extends NetworkBackend {
     }
   }
 
-  /// Applies [patch] to the running instance [id] on the worker isolate.
+  /// Applies [patch] to the running instance [id] in a helper isolate.
   /// Overridable, so backends can be exercised without the EasyTier library.
   Future<void> patchInstanceConfig(String id, Map<String, Object?> patch) =>
-      runOnWorkerWith(_patchInstance, (id, patch));
+      Isolate.run(() => native.patchNetworkConfig(id, patch));
 
   @override
   Future<AclStats?> getAclStats(String id) async {
@@ -117,32 +104,32 @@ class FfiBackend extends NetworkBackend {
     }
   }
 
-  /// Queries raw ACL statistics for running instance [id] on the worker
-  /// isolate. Overridable for tests without the EasyTier library.
+  /// Queries raw ACL statistics for running instance [id] in a helper isolate.
+  /// Overridable, so backends can be exercised without the EasyTier library.
   Future<Map<String, Object?>?> fetchInstanceAclStats(String id) =>
-      runOnWorkerWith(native.getAclStats, id);
+      Isolate.run(() => native.getAclStats(id));
 
   @override
   Future<void> stop(List<String> ids) => deleteInstances(ids);
 
-  /// Runs [config] through EasyTier on the worker isolate. Overridable for
-  /// tests without the EasyTier library.
+  /// Runs [config] through EasyTier in a helper isolate. Overridable, so an
+  /// in-process backend can be exercised without the EasyTier library.
   Future<void> runInstance(String config) =>
-      runOnWorkerWith(native.runNetworkInstance, config);
+      Isolate.run(() => native.runNetworkInstance(config));
 
-  /// Stops the instances with [ids]. Overridable for tests without the
-  /// EasyTier library.
+  /// Stops the instances with [ids]. Overridable, so an in-process backend
+  /// can be exercised without the EasyTier library.
   Future<void> deleteInstances(List<String> ids) => ids.isEmpty
       ? Future.value()
-      : runOnWorkerWith(native.deleteNetworkInstances, ids);
+      : Isolate.run(() => native.deleteNetworkInstances(ids));
 
-  /// Stops all running owned instances. Overridable for tests without the
-  /// EasyTier library.
+  /// Stops all running owned instances. Overridable, so an in-process
+  /// backend can be exercised without the EasyTier library.
   Future<void> stopAllInstances() =>
-      runOnWorker(native.stopAllNetworkInstances);
+      Isolate.run(native.stopAllNetworkInstances);
 
   @override
-  Future<void> recoverSystemDns() => runOnWorker(native.recoverSystemDns);
+  Future<void> recoverSystemDns() => Isolate.run(native.recoverSystemDns);
 
   @override
   Future<TunAccess> tunAccess(Network network) async =>
@@ -167,8 +154,6 @@ class FfiBackend extends NetworkBackend {
       _notifierSub = null;
       await _changes?.close();
       _changes = null;
-      await _worker?.dispose();
-      _worker = null;
       // A stop that throws must not leak the status signal.
       status.dispose();
     }
@@ -190,12 +175,6 @@ class FfiBackend extends NetworkBackend {
     if (sub != null) unawaited(sub.cancel());
   }
 }
-
-void _patchInstance((String, Map<String, Object?>) args) =>
-    native.patchNetworkConfig(args.$1, args.$2);
-
-InstanceEventBatch? _drainEvents((String, int, int) args) =>
-    native.drainInstanceEvents(args.$1, afterSeq: args.$2, limit: args.$3);
 
 /// The instance's TOML; keying `instance_name` by [id] lets collect and stop
 /// address the running instance directly even if the network is renamed.

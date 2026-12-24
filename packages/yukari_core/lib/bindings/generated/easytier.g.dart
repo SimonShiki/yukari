@@ -46,9 +46,6 @@ external YukariResult yukari_get_mobile_tun_config(
   int len,
 );
 
-@ffi.Native<YukariResult Function()>()
-external YukariResult yukari_list_instances();
-
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_parse_config(YukariStr cfg);
 

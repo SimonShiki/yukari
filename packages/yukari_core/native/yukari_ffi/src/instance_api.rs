@@ -1,30 +1,12 @@
 use std::collections::BTreeMap;
 
 use easytier::common::config::{ConfigFileControl, TomlConfigLoader};
-use easytier_core::instance::CoreInstanceState;
 
 use crate::{
     error::FfiError,
     state::{ffi_context, is_ambiguous_instance_error, resolve_instance_id_by_name},
     types::{YukariStr, parse_str_array},
 };
-
-#[derive(serde::Serialize)]
-struct InstanceSummaryPayload {
-    name: String,
-    state: &'static str,
-    latest_error: Option<String>,
-}
-
-fn state_label(state: CoreInstanceState) -> &'static str {
-    match state {
-        CoreInstanceState::Created => "created",
-        CoreInstanceState::Starting => "starting",
-        CoreInstanceState::Running => "running",
-        CoreInstanceState::Stopping => "stopping",
-        CoreInstanceState::Stopped => "stopped",
-    }
-}
 
 pub(crate) unsafe fn parse_config(cfg: YukariStr) -> Result<Vec<u8>, FfiError> {
     let cfg_str = unsafe { cfg.as_str("cfg")? };
@@ -138,24 +120,6 @@ pub(crate) unsafe fn collect_instance_info(name: YukariStr) -> Result<Vec<u8>, F
 
     serde_json::to_vec(&info)
         .map_err(|e| FfiError::runtime(format!("failed to serialize instance info: {e}")))
-}
-
-pub(crate) fn list_instances() -> Result<Vec<u8>, FfiError> {
-    let context = ffi_context()?;
-    let mut items: Vec<InstanceSummaryPayload> = context
-        .manager
-        .instances()
-        .into_iter()
-        .map(|instance| InstanceSummaryPayload {
-            name: instance.instance_name().to_owned(),
-            state: state_label(instance.state()),
-            latest_error: instance.latest_error().filter(|msg| !msg.is_empty()),
-        })
-        .collect();
-    items.sort_by(|a, b| a.name.cmp(&b.name));
-
-    serde_json::to_vec(&items)
-        .map_err(|e| FfiError::runtime(format!("failed to serialize instance list: {e}")))
 }
 
 pub(crate) fn recover_system_dns() -> Result<Vec<u8>, FfiError> {

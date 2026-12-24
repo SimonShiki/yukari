@@ -374,7 +374,7 @@ void main() {
       expect(await ffiBackend.getAclStats('does-not-exist-$stamp'), isNull);
     });
 
-    test('listInstances, collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
+    test('collectInstanceInfo, drainInstanceEvents, and instanceChanges', () async {
       final name = 'ffi-events-test-${DateTime.now().microsecondsSinceEpoch}';
       addTearDown(stopAllNetworkInstances);
 
@@ -396,9 +396,6 @@ void main() {
         'no_tun = true\n',
       );
       await notified.future.timeout(const Duration(seconds: 5));
-
-      final summaries = listInstances();
-      expect(summaries.any((item) => item.name == name), isTrue);
 
       final info = collectInstanceInfo(name);
       expect(info, isNotNull);

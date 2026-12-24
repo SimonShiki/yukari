@@ -6,7 +6,6 @@ export 'bookmark.dart';
 export 'network_flags.dart';
 export 'instance.dart';
 export 'instance_event.dart';
-export 'instance_summary.dart';
 export 'network.dart';
 export 'network_components.dart';
 export 'node.dart';

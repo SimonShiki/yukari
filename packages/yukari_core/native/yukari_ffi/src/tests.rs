@@ -318,9 +318,9 @@ fn recover_system_dns_is_safe_noop_without_recovery_state() {
 }
 
 #[test]
-fn list_instances_and_collect_instance_info_lifecycle() {
-    let name_a = format!("yukari-ffi-list-a-{}", Uuid::new_v4());
-    let name_b = format!("yukari-ffi-list-b-{}", Uuid::new_v4());
+fn collect_instance_info_lifecycle() {
+    let name_a = format!("yukari-ffi-info-a-{}", Uuid::new_v4());
+    let name_b = format!("yukari-ffi-info-b-{}", Uuid::new_v4());
     let cfg_a = format!("instance_name = \"{name_a}\"\nflags.no_tun = true\n");
     let cfg_b = format!("instance_name = \"{name_b}\"\nflags.no_tun = true\n");
 
@@ -338,17 +338,6 @@ fn list_instances_and_collect_instance_info_lifecycle() {
 
     assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_a)) }).is_ok());
     assert!(take_result_bytes(unsafe { yukari_start_instance(str_arg(&cfg_b)) }).is_ok());
-
-    let list_bytes = take_result_bytes(yukari_list_instances()).unwrap();
-    let list: Value = serde_json::from_slice(&list_bytes).unwrap();
-    let items = list.as_array().unwrap();
-    let entry_a = items
-        .iter()
-        .find(|item| item["name"] == name_a.as_str())
-        .unwrap();
-    assert!(entry_a.get("state").and_then(Value::as_str).is_some());
-    assert!(entry_a.get("latest_error").is_some());
-    assert!(items.iter().any(|item| item["name"] == name_b.as_str()));
 
     let info_bytes =
         take_result_bytes(unsafe { yukari_collect_instance_info(str_arg(&name_a)) }).unwrap();
@@ -431,12 +420,13 @@ fn drain_instance_events_notifies_callback_and_cleans_up_on_stop() {
     let instance_id = find_instance_id_by_name(&name).unwrap();
 
     let deadline = Instant::now() + Duration::from_secs(5);
+    let context = ffi_context().unwrap();
     while Instant::now() < deadline {
-        let list_bytes = take_result_bytes(yukari_list_instances()).unwrap();
-        let list: Value = serde_json::from_slice(&list_bytes).unwrap();
-        if list.as_array().unwrap().iter().any(|item| {
-            item["name"] == name.as_str() && item["state"] == "running"
-        }) {
+        if context
+            .manager
+            .instance(instance_id)
+            .is_some_and(|inst| inst.is_ready())
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(20));

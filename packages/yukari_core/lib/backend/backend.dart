@@ -29,29 +29,6 @@ abstract class NetworkBackend {
   Future<Map<String, Object?>?> collectInstanceInfo(String id) async =>
       (await collectInfos())[id];
 
-  /// Lightweight lifecycle summaries without aggregating peers or routes.
-  Future<List<InstanceSummary>> listInstances() async {
-    final infos = await collectInfos();
-    return [
-      for (final MapEntry(:key, :value) in infos.entries)
-        InstanceSummary(
-          name: key,
-          state: switch ((
-            value['running'] as bool? ?? false,
-            value['error_msg'] as String?,
-          )) {
-            (_, final String err) when err.isNotEmpty => InstanceStatus.failed,
-            (true, _) => InstanceStatus.running,
-            _ => InstanceStatus.stopped,
-          },
-          latestError: switch (value['error_msg']) {
-            final String err when err.isNotEmpty => err,
-            _ => null,
-          },
-        ),
-    ];
-  }
-
   /// Drains buffered events newer than [afterSeq] for instance [id], or null
   /// when unsupported or the instance is not running.
   Future<InstanceEventBatch?> drainInstanceEvents(

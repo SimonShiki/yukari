@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart' as native;
@@ -195,15 +196,12 @@ class AndroidBackend extends FfiBackend {
   /// Queries EasyTier's live mobile TUN configuration for [ids].
   /// Overridable for tests.
   Future<MobileTunConfig> getMobileTunConfig(List<String> ids) =>
-      runOnWorkerWith(native.getMobileTunConfig, ids);
+      Isolate.run(() => native.getMobileTunConfig(ids));
 
   /// Attaches [fd] (or detaches when [fd] <= 0) for [ids].
   /// Overridable for tests.
   Future<MobileTunConfig> attachMobileTunFd(
     int fd, [
     List<String> ids = const [],
-  ]) => runOnWorkerWith(_attachMobileTunFd, (fd, ids));
+  ]) => Isolate.run(() => native.attachMobileTunFd(fd, ids));
 }
-
-MobileTunConfig _attachMobileTunFd((int, List<String>) args) =>
-    native.attachMobileTunFd(args.$1, args.$2);

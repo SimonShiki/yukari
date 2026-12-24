@@ -92,29 +92,6 @@ class FakeBackend extends NetworkBackend {
       _snapshot()[id];
 
   @override
-  Future<List<InstanceSummary>> listInstances() async {
-    final infos = _snapshot();
-    return [
-      for (final MapEntry(:key, :value) in infos.entries)
-        InstanceSummary(
-          name: key,
-          state: switch ((
-            value['running'] as bool? ?? false,
-            value['error_msg'] as String?,
-          )) {
-            (_, final String err) when err.isNotEmpty => InstanceStatus.failed,
-            (true, _) => InstanceStatus.running,
-            _ => InstanceStatus.stopped,
-          },
-          latestError: switch (value['error_msg']) {
-            final String err when err.isNotEmpty => err,
-            _ => null,
-          },
-        ),
-    ];
-  }
-
-  @override
   Future<InstanceEventBatch?> drainInstanceEvents(
     String id, {
     int afterSeq = 0,
@@ -198,9 +175,6 @@ class CountingBackend extends FakeBackend {
   /// How often [collectInstanceInfo] was called.
   int collectInstanceCalls = 0;
 
-  /// How often [listInstances] was called.
-  int listInstanceCalls = 0;
-
   /// How often [drainInstanceEvents] was called.
   int drainEventCalls = 0;
 
@@ -216,13 +190,6 @@ class CountingBackend extends FakeBackend {
     collectInstanceCalls++;
     if (failCollect) throw Exception('boom');
     return super.collectInstanceInfo(id);
-  }
-
-  @override
-  Future<List<InstanceSummary>> listInstances() async {
-    listInstanceCalls++;
-    if (failCollect) throw Exception('boom');
-    return super.listInstances();
   }
 
   @override
