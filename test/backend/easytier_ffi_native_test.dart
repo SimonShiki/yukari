@@ -155,6 +155,29 @@ void main() {
           ),
         ),
       );
+      for (final invalid in [
+        '[flags]\nenable_udp_fec = true\nmtu = 32\n',
+        '[network_identity]\nnetwork_name = "mesh"\n\n'
+            '[secure_mode]\nenabled = true\n\n'
+            '[[managed_credentials]]\ncredential_id = "c1"\n'
+            'credential_secret = "secret"\nexpiry_unix = 2000000000\n',
+        '[dns]\ndomain = "mesh.test."\n\n[[dns.zone]]\n'
+            'origin = "example.test."\n\n[[dns.zone.records]]\n'
+            'name = "a"\ntype = "A"\nvalue = "not-an-ip"\n',
+        'tcp_whitelist = ["9000-8000"]\n',
+      ]) {
+        expect(
+          () => parseConfig(invalid),
+          throwsA(
+            isA<EasyTierFfiException>().having(
+              (e) => e.code,
+              'code',
+              native.YUKARI_ERR_CONFIG,
+            ),
+          ),
+          reason: 'Expected YUKARI_ERR_CONFIG for:\n$invalid',
+        );
+      }
     });
 
     test(

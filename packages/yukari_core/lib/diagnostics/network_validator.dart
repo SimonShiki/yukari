@@ -58,9 +58,11 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     add('ipv6', 'Invalid IPv6 CIDR: ${network.ipv6}');
   }
   if (network.dhcpIpv6Cidr case final cidr? when cidr.isNotEmpty) {
-    final prefix = ipv6NetworkPrefix(cidr);
-    if (prefix == null || prefix > 126) {
-      add('dhcpIpv6Cidr', 'Invalid DHCPv6 CIDR (must be /0../126): $cidr');
+    if (!isValidDhcpIpv6Cidr(cidr)) {
+      add(
+        'dhcpIpv6Cidr',
+        'Invalid DHCPv6 CIDR (must be fc00::/7 or 2000::/3, /0../126): $cidr',
+      );
     }
   }
   if (!isValidCidr(

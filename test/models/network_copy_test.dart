@@ -2,31 +2,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari_core/models/models.dart';
 
 void main() {
-  for (final field in ['additionalFlags', 'additionalConfiguration']) {
-    test('copy isolates edits to $field in both directions', () {
-      final original = Network()
-        ..additionalFlags = _configuration()
-        ..additionalConfiguration = _configuration();
-      final copy = original.copy();
-      expect(copy.toJson(), original.toJson());
-      final originalMap = original.toJson()[field] as Map<String, Object?>;
-      final copiedMap = copy.toJson()[field] as Map<String, Object?>;
+  test('copy isolates edits to additionalConfiguration in both directions', () {
+    final original = Network()..additionalConfiguration = _configuration();
+    final copy = original.copy();
+    expect(copy.toJson(), original.toJson());
+    final originalMap =
+        original.toJson()['additionalConfiguration'] as Map<String, Object?>;
+    final copiedMap =
+        copy.toJson()['additionalConfiguration'] as Map<String, Object?>;
 
-      copiedMap['added'] = 'copy';
-      (copiedMap['list'] as List<Object?>).add('copy');
-      ((copiedMap['list'] as List<Object?>)[1] as List<Object?>).add(3);
-      _nestedMap(copiedMap)['action'] = 'copy';
-      (_nestedMap(copiedMap)['groups'] as List<Object?>).add('copy');
+    copiedMap['added'] = 'copy';
+    (copiedMap['list'] as List<Object?>).add('copy');
+    ((copiedMap['list'] as List<Object?>)[1] as List<Object?>).add(3);
+    _nestedMap(copiedMap)['action'] = 'copy';
+    (_nestedMap(copiedMap)['groups'] as List<Object?>).add('copy');
 
-      expect(originalMap, _configuration());
-      originalMap['added'] = 'original';
-      _nestedMap(originalMap)['action'] = 'original';
-      (_nestedMap(originalMap)['groups'] as List<Object?>).add('original');
-      expect(copiedMap['added'], 'copy');
-      expect(_nestedMap(copiedMap)['action'], 'copy');
-      expect(_nestedMap(copiedMap)['groups'], ['admin', 'copy']);
-    });
-  }
+    expect(originalMap, _configuration());
+    originalMap['added'] = 'original';
+    _nestedMap(originalMap)['action'] = 'original';
+    (_nestedMap(originalMap)['groups'] as List<Object?>).add('original');
+    expect(copiedMap['added'], 'copy');
+    expect(_nestedMap(copiedMap)['action'], 'copy');
+    expect(_nestedMap(copiedMap)['groups'], ['admin', 'copy']);
+  });
 
   test('copy isolates edits to typed acl in both directions', () {
     final original = Network()
@@ -78,7 +76,6 @@ void main() {
     final copy = original.copy();
 
     expect(copy.acl, isNull);
-    expect(copy.additionalFlags, isEmpty);
     expect(copy.additionalConfiguration['timestamp'], timestamp);
     expect(copy.createdAt, timestamp);
     expect(copy.updatedAt, timestamp);

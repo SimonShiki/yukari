@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:toml/toml.dart';
 
 import '../models/models.dart';
@@ -26,7 +28,7 @@ Network parseEasyTierConfig(String tomlContent) {
   }
 
   network.netNamespace = _optString(config['netns'], 'netns');
-  network.ipv4 = _optString(config['ipv4'], 'ipv4');
+  network.ipv4 = _normalizeIpv4(_optString(config['ipv4'], 'ipv4'));
   network.ipv6 = _optString(config['ipv6'], 'ipv6');
   network.ipv6PublicAddressProvider =
       _optBool(
@@ -167,7 +169,9 @@ Network parseEasyTierConfig(String tomlContent) {
   if (_optMap(config['flags'], 'flags') case final rawFlags?) {
     final flags = TomlTrackingMap(rawFlags);
     network.flags = _parseFlags(flags);
-    network.additionalFlags = flags.unread;
+    if (flags.unread.isNotEmpty) {
+      throw FormatException('Unknown flags: ${flags.unread.keys.join(', ')}');
+    }
   }
 
   if (network.dns?.domain case final String domain when domain.isNotEmpty) {
@@ -177,6 +181,15 @@ Network parseEasyTierConfig(String tomlContent) {
   network.additionalConfiguration = config.unread;
 
   return network;
+}
+
+String? _normalizeIpv4(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.contains('/')) return raw;
+  return InternetAddress.tryParse(trimmed)?.type == InternetAddressType.IPv4
+      ? '$trimmed/24'
+      : raw;
 }
 
 Map<dynamic, dynamic> _reqMap(Object? value, String field) =>
@@ -192,8 +205,6 @@ String? _optString(Object? value, String field) => optString(value, field);
 String _reqString(Object? value, String field) => reqString(value, field);
 
 bool? _optBool(Object? value, String field) => optBool(value, field);
-
-int? _optInt(Object? value, String field) => optInt(value, field);
 
 int _reqInt(Object? value, String field) => reqInt(value, field);
 
@@ -434,7 +445,7 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
     enableEncryption:
         _optBool(data['enable_encryption'], 'flags.enable_encryption') ?? true,
     enableIpv6: _optBool(data['enable_ipv6'], 'flags.enable_ipv6') ?? true,
-    mtu: _optInt(data['mtu'], 'flags.mtu') ?? 1380,
+    mtu: parseOptionalInt(data['mtu'], 'flags.mtu') ?? 1380,
     latencyFirst:
         _optBool(data['latency_first'], 'flags.latency_first') ?? false,
     enableExitNode:
@@ -513,7 +524,11 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
       'flags.foreign_relay_bps_limit',
     ),
     multiThreadCount:
-        _optInt(data['multi_thread_count'], 'flags.multi_thread_count') ?? 2,
+        parseOptionalInt(
+          data['multi_thread_count'],
+          'flags.multi_thread_count',
+        ) ??
+        2,
     encryptionAlgorithm: parseEncryptionAlgorithm(data['encryption_algorithm']),
     disableSymmetricHolePunching:
         _optBool(
@@ -524,7 +539,10 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
     dnsZone:
         _optString(data['tld_dns_zone'], 'flags.tld_dns_zone') ??
         defaultDnsDomain,
-    quicListenPort: _optInt(data['quic_listen_port'], 'flags.quic_listen_port'),
+    quicListenPort: parseOptionalInt(
+      data['quic_listen_port'],
+      'flags.quic_listen_port',
+    ),
     needP2p: _optBool(data['need_p2p'], 'flags.need_p2p') ?? false,
     instanceReceiveBpsLimit: parseOptionalInt(
       data['instance_recv_bps_limit'],
@@ -542,7 +560,7 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
           'flags.enable_udp_broadcast_relay',
         ) ??
         false,
-    socketMark: _optInt(data['socket_mark'], 'flags.socket_mark'),
+    socketMark: parseOptionalInt(data['socket_mark'], 'flags.socket_mark'),
     enableUdpFec:
         _optBool(data['enable_udp_fec'], 'flags.enable_udp_fec') ?? false,
     enableUdpFecKcp:

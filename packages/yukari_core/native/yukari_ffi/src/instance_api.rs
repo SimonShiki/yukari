@@ -1,6 +1,13 @@
 use std::collections::BTreeMap;
 
 use easytier::common::config::{ConfigFileControl, TomlConfigLoader};
+use easytier_core::{
+    config::{
+        peers::AclRuleConfig,
+        toml::{ConfigLoader as _, TomlConfig},
+    },
+    instance::CoreInstanceConfig,
+};
 
 use crate::{
     error::FfiError,
@@ -10,8 +17,18 @@ use crate::{
 
 pub(crate) unsafe fn parse_config(cfg: YukariStr) -> Result<Vec<u8>, FfiError> {
     let cfg_str = unsafe { cfg.as_str("cfg")? };
-    TomlConfigLoader::new_from_str(cfg_str)
+    let parsed = TomlConfig::new_from_str(cfg_str)
         .map_err(|e| FfiError::config(format!("failed to parse config: {e:?}")))?;
+    CoreInstanceConfig::from_toml(&parsed)
+        .map_err(|e| FfiError::config(format!("invalid config: {e:#}")))?;
+    AclRuleConfig {
+        acl: parsed.get_acl(),
+        tcp_whitelist: parsed.get_tcp_whitelist(),
+        udp_whitelist: parsed.get_udp_whitelist(),
+        whitelist_priority: None,
+    }
+    .build()
+    .map_err(|e| FfiError::config(format!("invalid ACL config: {e:#}")))?;
     Ok(Vec::new())
 }
 

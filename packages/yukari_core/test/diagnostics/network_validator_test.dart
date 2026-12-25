@@ -90,8 +90,7 @@ void main() {
           allowedProxyCidrs: ['', 'bad-cidr'],
         ),
       ]
-      ..additionalConfiguration = {'ipv4': '10.0.0.1/24'}
-      ..additionalFlags = {'socket_mark': 1};
+      ..additionalConfiguration = {'ipv4': '10.0.0.1/24'};
 
     final issues = validateNetworkFields(base);
     final fields = issues.map((e) => e.field).toSet();
@@ -203,6 +202,33 @@ void main() {
         'acl.chains.rules.rateLimit',
         'acl.chains.rules.burstLimit',
       ]),
+    );
+  });
+
+  test('validates DHCPv6 CIDR prefix ranges matching EasyTier', () {
+    expect(
+      validateNetworkFields(
+        Network()
+          ..dhcpv6 = true
+          ..dhcpIpv6Cidr = 'fe80::/64',
+      ).map((e) => e.field),
+      contains('dhcpIpv6Cidr'),
+    );
+    expect(
+      validateNetworkFields(
+        Network()
+          ..dhcpv6 = true
+          ..dhcpIpv6Cidr = '2001:db8::/64',
+      ),
+      isEmpty,
+    );
+    expect(
+      validateNetworkFields(
+        Network()
+          ..dhcpv6 = true
+          ..dhcpIpv6Cidr = 'fd6b:8c2d:91e4::/64',
+      ),
+      isEmpty,
     );
   });
 }

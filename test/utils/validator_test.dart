@@ -124,6 +124,8 @@ void main() {
 
     expect(validateDhcpIpv6Cidr(''), isNull);
     expect(validateDhcpIpv6Cidr('fd6b:8c2d:91e4::/64'), isNull);
+    expect(validateDhcpIpv6Cidr('2001:db8::/64'), isNull);
+    expect(validateDhcpIpv6Cidr('fe80::/64'), isNotNull);
     expect(validateDhcpIpv6Cidr('fd6b:8c2d:91e4::1/64'), isNotNull);
     expect(validateDhcpIpv6Cidr('fd6b:8c2d:91e4::/127'), isNotNull);
     expect(

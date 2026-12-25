@@ -104,6 +104,17 @@ int? ipv6NetworkPrefix(String value) {
   return null;
 }
 
+/// Matches EasyTier's `DhcpConfig::<Ipv6Cidr>::from_cidr`: a host-bit-free
+/// unicast subnet within `fc00::/7` or `2000::/3` with prefix length <= 126.
+bool isValidDhcpIpv6Cidr(String value) {
+  final prefix = ipv6NetworkPrefix(value);
+  if (prefix == null || prefix > 126) return false;
+  final raw = InternetAddress.tryParse(value.split('/').first)?.rawAddress;
+  if (raw == null || raw.length != 16) return false;
+  return (prefix >= 7 && (raw[0] & 0xFE) == 0xFC) ||
+      (prefix >= 3 && (raw[0] & 0xE0) == 0x20);
+}
+
 bool isValidDnsZoneText(String value) {
   final text = value.trim();
   final name = normalizeDnsName(text);

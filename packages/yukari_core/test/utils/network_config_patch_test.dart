@@ -430,7 +430,6 @@ void main() {
         'mtu': (n) => n.flags.mtu = 1400,
         'latencyFirst': (n) => n.flags.latencyFirst = true,
         'acceptDns': (n) => n.flags.acceptDns = true,
-        'additionalFlags': (n) => n.additionalFlags['custom'] = true,
         'additionalConfiguration': (n) =>
             n.additionalConfiguration['extra'] = 1,
       };

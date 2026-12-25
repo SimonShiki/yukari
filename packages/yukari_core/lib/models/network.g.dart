@@ -75,7 +75,6 @@ Network _$NetworkFromJson(Map<String, dynamic> json) => Network(
   flags: json['flags'] == null
       ? null
       : NetworkFlags.fromJson(json['flags'] as Map<String, dynamic>),
-  additionalFlags: json['additionalFlags'] as Map<String, dynamic>?,
   additionalConfiguration:
       json['additionalConfiguration'] as Map<String, dynamic>?,
   autoStart: json['autoStart'] as bool? ?? false,
@@ -123,7 +122,6 @@ Map<String, dynamic> _$NetworkToJson(Network instance) => <String, dynamic>{
       .map((e) => e.toJson())
       .toList(),
   'flags': instance.flags.toJson(),
-  'additionalFlags': instance.additionalFlags,
   'additionalConfiguration': instance.additionalConfiguration,
   'autoStart': instance.autoStart,
   'createdAt': instance.createdAt.toIso8601String(),

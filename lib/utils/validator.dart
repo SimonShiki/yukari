@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:yukari_core/diagnostics/acl_validator.dart';
+import 'package:yukari_core/diagnostics/network_validator.dart';
 import 'package:yukari_core/diagnostics/validation_rules.dart' as core_rules;
 import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
@@ -57,12 +57,16 @@ String? validateIpv6Network(String value) =>
     ? null
     : l10n.value.validationIpv6Network(value);
 
-/// A DHCPv6 subnet must be an IPv6 network address with prefix `/0` to `/126`.
+/// A DHCPv6 subnet must be a unicast IPv6 network within `fc00::/7` or
+/// `2000::/3`, with prefix length at most `/126`.
 String? validateDhcpIpv6Cidr(String value) {
   if (value.isEmpty) return null;
-  final prefix = core_rules.ipv6NetworkPrefix(value);
-  if (prefix == null) return l10n.value.validationIpv6Network(value);
-  return prefix <= 126 ? null : l10n.value.validationDhcpIpv6Cidr;
+  if (core_rules.ipv6NetworkPrefix(value) == null) {
+    return l10n.value.validationIpv6Network(value);
+  }
+  return core_rules.isValidDhcpIpv6Cidr(value)
+      ? null
+      : l10n.value.validationDhcpIpv6Cidr;
 }
 
 String? validateIntRange(String value, String label, int min, int max) =>
@@ -245,52 +249,7 @@ String? validateDnsZones(Iterable<DnsZone> zones) {
   return null;
 }
 
-/// First invalid value among those the network editor validates field by
-/// field, or null. Used for networks that arrive whole, such as imports.
-String? validateNetwork(Network network) {
-  String? each(Iterable<String> values, String? Function(String) validate) =>
-      values.map(validate).nonNulls.firstOrNull;
-  final flags = network.flags;
-  return validateHostname(network.hostname ?? '') ??
-      validateCidr(network.ipv4 ?? '', InternetAddressType.IPv4) ??
-      validateDhcpIpv4Cidr(network.dhcpIpv4Cidr ?? '') ??
-      validateCidr(network.ipv6 ?? '', InternetAddressType.IPv6) ??
-      validateDhcpIpv6Cidr(network.dhcpIpv6Cidr ?? '') ??
-      validateSocks5Proxy(network.socks5Proxy?.toString() ?? '') ??
-      validateIntRange('${flags.mtu}', 'MTU', 576, 65535) ??
-      validateIntRange(
-        '${flags.multiThreadCount}',
-        l10n.value.advancedThreadCountName,
-        1,
-        256,
-      ) ??
-      validateDnsZone(network.effectiveDnsDomain) ??
-      validateDnsZones(network.dns?.zones ?? const []) ??
-      each(
-        network.proxyNetworks.map(formatProxyNetwork),
-        validateProxyNetwork,
-      ) ??
-      each(network.routes, validateIpv4Network) ??
-      each(network.exitNodes, validateIp) ??
-      each(network.portForwards.map(formatPortForward), validatePortForward) ??
-      each([
-        ...network.tcpWhitelist,
-        ...network.udpWhitelist,
-      ], validatePortRange) ??
-      each([
-        ...network.stunServers,
-        ...network.tcpStunServers,
-        ...network.stunServersV6,
-      ], validateStunServer) ??
-      validateCidr(
-        network.ipv6PublicAddressPrefix ?? '',
-        InternetAddressType.IPv6,
-      ) ??
-      (network.vpnPortal == null
-          ? null
-          : validateSocketAddress(network.vpnPortal!.wireguardListen)) ??
-      (network.acl == null
-          ? null
-          : validateAclConfig(network.acl!).firstOrNull?.message) ??
-      validatePrivateKey(network.secureMode?.localPrivateKey ?? '');
-}
+/// First invalid value reported by EasyTier's config validator, or null.
+/// Used for networks that arrive whole, such as imports.
+String? validateNetwork(Network network) =>
+    validateNetworkFields(network).firstOrNull?.message;

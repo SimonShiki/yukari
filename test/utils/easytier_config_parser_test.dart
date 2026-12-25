@@ -1,6 +1,7 @@
 import 'package:toml/toml.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari_core/bindings/easytier_ffi_native.dart' as ffi;
+import 'package:yukari_core/diagnostics/network_validator.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/easytier_config_parser.dart';
 import 'package:yukari_core/utils/easytier_config_serializer.dart';
@@ -132,13 +133,10 @@ wireguard_listen = "0.0.0.0:22022"
     expect(legacy.vpnPortal!.enabled, isTrue);
   });
 
-  test('preserves unknown top-level and flag values through an export', () {
+  test('preserves unknown top-level values and rejects unknown flags', () {
     const content = '''
 vendor_setting = { mode = "fast", values = [1, 2.5, true] }
 vendor_list = ["a", "b"]
-
-[flags]
-future_flag = { enabled = true, names = ["one", "two"] }
 ''';
     final network = parseEasyTierConfig(content);
 
@@ -149,12 +147,6 @@ future_flag = { enabled = true, names = ["one", "two"] }
       },
       'vendor_list': ['a', 'b'],
     });
-    expect(network.additionalFlags, {
-      'future_flag': {
-        'enabled': true,
-        'names': ['one', 'two'],
-      },
-    });
 
     final exported = TomlDocument.parse(network.toEasyTierToml()).toMap();
     expect(
@@ -162,13 +154,34 @@ future_flag = { enabled = true, names = ["one", "two"] }
       network.additionalConfiguration['vendor_setting'],
     );
     expect(exported['vendor_list'], ['a', 'b']);
+
     expect(
-      (exported['flags'] as Map)['future_flag'],
-      network.additionalFlags['future_flag'],
+      () => parseEasyTierConfig('[flags]\nfuture_flag = true\n'),
+      throwsFormatException,
     );
+  });
+
+  test('accepts stringified integer flags and bare IPv4 matching EasyTier', () {
+    final parsed = parseEasyTierConfig('''
+ipv4 = "10.144.144.2"
+
+[flags]
+mtu = "1400"
+multi_thread_count = "4"
+quic_listen_port = "11012"
+socket_mark = "42"
+''');
+    expect(parsed.ipv4, '10.144.144.2/24');
+    expect(parsed.flags.mtu, 1400);
+    expect(parsed.flags.multiThreadCount, 4);
+    expect(parsed.flags.quicListenPort, 11012);
+    expect(parsed.flags.socketMark, 42);
+    expect(validateNetworkFields(parsed), isEmpty);
+    expect(() => ffi.parseConfig(parsed.toEasyTierToml()), returnsNormally);
+
     expect(
-      parseEasyTierConfig(network.toEasyTierToml()).additionalFlags,
-      network.additionalFlags,
+      () => parseEasyTierConfig('[flags]\nquic_listen_port = "bad"\n'),
+      throwsFormatException,
     );
   });
 

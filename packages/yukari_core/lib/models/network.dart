@@ -47,7 +47,6 @@ final class Network {
     this.credentialFile,
     List<ManagedCredential>? managedCredentials,
     NetworkFlags? flags,
-    Map<String, Object?>? additionalFlags,
     Map<String, Object?>? additionalConfiguration,
     this.autoStart = false,
     DateTime? createdAt,
@@ -66,7 +65,6 @@ final class Network {
        stunServersV6 = stunServersV6 ?? [],
        managedCredentials = managedCredentials ?? [],
        flags = flags ?? NetworkFlags(),
-       additionalFlags = additionalFlags ?? {},
        additionalConfiguration = additionalConfiguration ?? {},
        createdAt = createdAt ?? DateTime.now().toUtc(),
        updatedAt = updatedAt ?? DateTime.now().toUtc();
@@ -79,7 +77,6 @@ final class Network {
   /// A deep, independent copy of this network.
   Network copy() => Network.fromJson(toJson())
     ..acl = acl?.copy()
-    ..additionalFlags = _copyMap(additionalFlags)
     ..additionalConfiguration = _copyMap(additionalConfiguration);
 
   /// Whether this network has the same configuration as [other], ignoring
@@ -133,7 +130,6 @@ final class Network {
   String? credentialFile;
   List<ManagedCredential> managedCredentials;
   NetworkFlags flags;
-  Map<String, Object?> additionalFlags;
   Map<String, Object?> additionalConfiguration;
 
   /// Whether the background service runs this network when the system boots.

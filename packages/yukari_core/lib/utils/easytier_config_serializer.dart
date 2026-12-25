@@ -37,55 +37,6 @@ const _reservedTopLevelKeys = <String>{
   'credential_file',
 };
 
-const _reservedFlagKeys = <String>{
-  'default_protocol',
-  'dev_name',
-  'enable_encryption',
-  'enable_ipv6',
-  'mtu',
-  'latency_first',
-  'enable_exit_node',
-  'proxy_forward_by_system',
-  'no_tun',
-  'use_smoltcp',
-  'relay_network_whitelist',
-  'disable_p2p',
-  'p2p_only',
-  'lazy_p2p',
-  'relay_all_peer_rpc',
-  'disable_tcp_hole_punching',
-  'disable_udp_hole_punching',
-  'multi_thread',
-  'data_compress_algo',
-  'bind_device',
-  'enable_kcp_proxy',
-  'disable_kcp_input',
-  'disable_relay_kcp',
-  'enable_relay_foreign_network_kcp',
-  'accept_dns',
-  'private_mode',
-  'enable_quic_proxy',
-  'disable_quic_input',
-  'disable_relay_quic',
-  'enable_relay_foreign_network_quic',
-  'multi_thread_count',
-  'encryption_algorithm',
-  'disable_sym_hole_punching',
-  'tld_dns_zone',
-  'need_p2p',
-  'disable_upnp',
-  'disable_relay_data',
-  'prefer_peer_relay',
-  'enable_udp_broadcast_relay',
-  'enable_udp_fec',
-  'enable_udp_fec_kcp',
-  'enable_udp_fec_quic',
-  'foreign_relay_bps_limit',
-  'quic_listen_port',
-  'instance_recv_bps_limit',
-  'socket_mark',
-};
-
 String _serialize(Network network, {bool includeSecrets = true}) {
   final dns = _dns(network);
   final omitTldDnsZone = dns != null && dns.containsKey('domain');
@@ -138,11 +89,7 @@ String _serialize(Network network, {bool includeSecrets = true}) {
           if (forward.comment?.isNotEmpty ?? false) 'comment': forward.comment,
         },
     ],
-    'flags': _flags(
-      network.flags,
-      network.additionalFlags,
-      omitTldDnsZone: omitTldDnsZone,
-    ),
+    'flags': _flags(network.flags, omitTldDnsZone: omitTldDnsZone),
     'dns': ?dns,
     'tcp_whitelist': network.tcpWhitelist,
     'udp_whitelist': network.udpWhitelist,
@@ -236,8 +183,7 @@ Map<String, Object?>? _dns(Network network) {
 }
 
 Map<String, Object?> _flags(
-  NetworkFlags flags,
-  Map<String, Object?> additional, {
+  NetworkFlags flags, {
   required bool omitTldDnsZone,
 }) {
   final values = <String, Object?>{
@@ -290,13 +236,6 @@ Map<String, Object?> _flags(
       'instance_recv_bps_limit': flags.instanceReceiveBpsLimit.toString(),
     if (flags.socketMark != null) 'socket_mark': flags.socketMark,
   };
-  for (final entry in additional.entries) {
-    if (_reservedFlagKeys.contains(entry.key) ||
-        values.containsKey(entry.key)) {
-      throw StateError('additionalFlags contains reserved key ${entry.key}');
-    }
-    values[entry.key] = entry.value;
-  }
   return values;
 }
 

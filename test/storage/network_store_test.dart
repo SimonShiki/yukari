@@ -58,10 +58,8 @@ void main() {
     network.nodes.add(
       Node(name: 'second', url: Uri.parse('udp://example.com:11010')),
     );
-    network.additionalFlags['custom'] = true;
     network.additionalConfiguration['extra'] = 1;
     expect(network.nodes, hasLength(2));
-    expect(network.additionalFlags['custom'], isTrue);
     expect(network.additionalConfiguration['extra'], 1);
   });
 
@@ -81,7 +79,6 @@ void main() {
         Node(name: 'peer', url: Uri.parse('tcp://example.com:11010')),
       );
       network.listeners.add('tcp://0.0.0.0:11010');
-      network.additionalFlags['k'] = 'v';
       network.additionalConfiguration['k'] = 'v';
       expect(network.nodes, hasLength(1));
       expect(network.listeners, hasLength(1));

@@ -90,6 +90,26 @@ fn parse_config_validates_toml_utf8_and_null_pointers() {
 }
 
 #[test]
+fn parse_config_runs_easytier_semantic_validators() {
+    for (case, config) in [
+        ("udp fec mtu", "[flags]\nenable_udp_fec = true\nmtu = 32\n"),
+        (
+            "managed credentials without secret",
+            "[network_identity]\nnetwork_name = \"mesh\"\n\n[secure_mode]\nenabled = true\n\n[[managed_credentials]]\ncredential_id = \"c1\"\ncredential_secret = \"secret\"\nexpiry_unix = 2000000000\n",
+        ),
+        (
+            "invalid dns rdata",
+            "[dns]\ndomain = \"mesh.test.\"\n\n[[dns.zone]]\norigin = \"example.test.\"\n\n[[dns.zone.records]]\nname = \"a\"\ntype = \"A\"\nvalue = \"not-an-ip\"\n",
+        ),
+        ("invalid tcp whitelist", "tcp_whitelist = [\"9000-8000\"]\n"),
+    ] {
+        let (status, _) =
+            take_result_bytes(unsafe { yukari_parse_config(str_arg(config)) }).unwrap_err();
+        assert_eq!(status, YUKARI_ERR_CONFIG, "expected rejection for {case}");
+    }
+}
+
+#[test]
 fn start_collect_stop_and_stop_all_lifecycle() {
     let id_a = Uuid::new_v4();
     let id_b = Uuid::new_v4();
