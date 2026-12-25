@@ -5,6 +5,7 @@ use crate::types::{
     YUKARI_ERR_PANIC, YUKARI_ERR_RUNTIME, YukariResult, YukariStatus,
 };
 
+#[derive(Debug)]
 pub(crate) struct FfiError {
     pub(crate) status: YukariStatus,
     pub(crate) message: String,

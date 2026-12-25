@@ -67,6 +67,16 @@ abstract class NetworkBackend {
   /// Recovers any leftover system DNS changes after an unclean shutdown.
   Future<void> recoverSystemDns() async {}
 
+  /// Updates the process-wide EasyTier runtime log level when supported.
+  Future<void> setLogLevel(RuntimeLogLevel level) async {}
+
+  /// Drains buffered process-wide EasyTier runtime log records newer than
+  /// [afterSeq], returning an empty batch when unsupported.
+  Future<RuntimeLogBatch> drainRuntimeLogs({
+    int afterSeq = 0,
+    int limit = 200,
+  }) async => RuntimeLogBatch.empty;
+
   /// Probes NAT type and public addresses through EasyTier's STUN detector.
   Future<NatProbe> probeNat({
     List<String> udpServers = const [],

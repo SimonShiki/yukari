@@ -7,8 +7,11 @@ import 'package:yukari/pages/settings/settings_page.dart';
 import 'package:yukari/pages/settings/widgets/behavior_section.dart';
 import 'package:yukari/pages/settings/widgets/interface_section.dart';
 import 'package:yukari/signals/settings.dart';
+import 'package:yukari/widgets/context_menu/m3e_menu_panel.dart';
 import 'package:yukari/widgets/form_section/form_segments.dart';
 import 'package:yukari/widgets/form_section/section_list.dart';
+import 'package:yukari/widgets/select_item/select_item.dart';
+import 'package:yukari_core/models/models.dart';
 
 import '../fake_autostart.dart';
 import '../fake_service_control.dart';
@@ -191,13 +194,14 @@ void main() {
     expect(find.text('Use system tray'), findsNothing);
   });
 
-  testWidgets('shows the tray row once the tray reports a real icon', (
+  testWidgets('shows log level even when the session has no tray icon', (
     tester,
   ) async {
     await launch(startOnBoot: false, trayAvailable: false);
     final created = controller(traySupport: true);
     await pump(tester, SettingsPage(controller: created));
-    expect(find.text('Behavior'), findsNothing);
+    expect(find.text('Behavior'), findsOneWidget);
+    expect(find.text('Log level'), findsOneWidget);
     expect(find.text('Use system tray'), findsNothing);
 
     settings.behavior.setTrayAvailable(true);
@@ -207,20 +211,22 @@ void main() {
     expect(find.text('Use system tray'), findsOneWidget);
   });
 
-  testWidgets('hides the section where the OS supports neither', (
-    tester,
-  ) async {
-    await launch(startOnBoot: false);
-    await pump(
-      tester,
-      SettingsPage(controller: controller(traySupport: false)),
-    );
+  testWidgets(
+    'keeps behavior visible for log level where OS supports neither',
+    (tester) async {
+      await launch(startOnBoot: false);
+      await pump(
+        tester,
+        SettingsPage(controller: controller(traySupport: false)),
+      );
 
-    expect(find.byType(InterfaceSection), findsOneWidget);
-    expect(find.text('Behavior'), findsNothing);
-    expect(find.text('Start on boot'), findsNothing);
-    expect(find.text('Use system tray'), findsNothing);
-  });
+      expect(find.byType(InterfaceSection), findsOneWidget);
+      expect(find.text('Behavior'), findsOneWidget);
+      expect(find.text('Log level'), findsOneWidget);
+      expect(find.text('Start on boot'), findsNothing);
+      expect(find.text('Use system tray'), findsNothing);
+    },
+  );
 
   testWidgets('places the behavior section after the interface section', (
     tester,
@@ -237,5 +243,84 @@ void main() {
     );
     expect(find.text('Start on boot'), findsOneWidget);
     expect(find.text('Use system tray'), findsOneWidget);
+    expect(find.text('Log level'), findsOneWidget);
+    expect(
+      find.text('Runtime logs'),
+      findsNothing,
+      reason: 'hidden while log level is silent (off)',
+    );
   });
+
+  testWidgets(
+    'picks log level, toggles runtime logs visibility, persists it, and keeps sibling switches untouched when switching non-off levels',
+    (tester) async {
+      await pump(
+        tester,
+        SectionList(children: [BehaviorSection(controller: controller())]),
+      );
+
+      final row = find.byType(SelectItem<RuntimeLogLevel>);
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Off')),
+        findsOneWidget,
+      );
+      expect(find.text('Runtime logs'), findsNothing);
+
+      await tester.tap(find.text('Log level'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(M3EMenuPanel),
+          matching: find.text('Debug'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Debug').last);
+      await tester.pumpAndSettle();
+
+      expect(settings.behavior.logLevel.value, RuntimeLogLevel.debug);
+      expect(
+        find.descendant(of: row, matching: find.text('Debug')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Runtime logs'),
+        findsOneWidget,
+        reason: 'appears once log level is no longer silent',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('behavior.logLevel'), 'debug');
+
+      final startSwitchBefore = tester.widget<SwitchSegment>(
+        find.ancestor(
+          of: find.text('Start on boot'),
+          matching: find.byType(SwitchSegment),
+        ),
+      );
+
+      settings.behavior.setLogLevel(RuntimeLogLevel.trace);
+      await tester.pump();
+      expect(
+        find.descendant(of: row, matching: find.text('Trace')),
+        findsOneWidget,
+      );
+      final startSwitchAfter = tester.widget<SwitchSegment>(
+        find.ancestor(
+          of: find.text('Start on boot'),
+          matching: find.byType(SwitchSegment),
+        ),
+      );
+      expect(
+        startSwitchAfter,
+        same(startSwitchBefore),
+        reason:
+            'switching between non-off levels only rebuilds the log level row',
+      );
+
+      settings.behavior.setLogLevel(RuntimeLogLevel.off);
+      await tester.pump();
+      expect(find.text('Runtime logs'), findsNothing);
+    },
+  );
 }

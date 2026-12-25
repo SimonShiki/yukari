@@ -11,4 +11,5 @@ export 'network_components.dart';
 export 'network_flags.dart';
 export 'node.dart';
 export 'peer.dart';
+export 'runtime_log.dart';
 export 'theme.dart';

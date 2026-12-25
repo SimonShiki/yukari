@@ -67,6 +67,24 @@ class Settings {
     _startOnBoot = _StartOnBootApplier(behavior._startOnBoot, autostart);
     behavior._startOnBoot.value = _storedBool(prefs, _startOnBootKey, false);
     behavior._useSystemTray.value = _storedBool(prefs, _useSystemTrayKey, true);
+    behavior._logLevel.value = _storedEnum(
+      prefs,
+      _logLevelKey,
+      RuntimeLogLevel.values,
+      RuntimeLogLevel.off,
+    );
+    behavior._maxRuntimeLogs.value = _storedChoice(
+      prefs,
+      _maxRuntimeLogsKey,
+      BehaviorSettings.runtimeLogLimitOptions,
+      BehaviorSettings.defaultMaxRuntimeLogs,
+    );
+    behavior._runtimeLogPollInterval.value = Duration(
+      milliseconds: _storedChoice(prefs, _runtimeLogPollMsKey, [
+        for (final d in BehaviorSettings.runtimeLogPollOptions)
+          d.inMilliseconds,
+      ], BehaviorSettings.defaultRuntimeLogPollInterval.inMilliseconds),
+    );
     // Discovered by the tray at startup, never saved.
     behavior._trayAvailable.value = false;
     workingMode._backend.value = _storedEnum(
@@ -122,6 +140,19 @@ class Settings {
     _persist(
       behavior._useSystemTray,
       (prefs, value) => prefs.setBool(_useSystemTrayKey, value),
+    );
+    _persist(
+      behavior._logLevel,
+      (prefs, value) => prefs.setString(_logLevelKey, value.name),
+    );
+    _persist(
+      behavior._maxRuntimeLogs,
+      (prefs, value) => prefs.setInt(_maxRuntimeLogsKey, value),
+    );
+    _persist(
+      behavior._runtimeLogPollInterval,
+      (prefs, value) =>
+          prefs.setInt(_runtimeLogPollMsKey, value.inMilliseconds),
     );
     _persist(
       workingMode._backend,

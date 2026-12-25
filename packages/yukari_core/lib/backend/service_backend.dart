@@ -142,6 +142,32 @@ class ServiceBackend extends NetworkBackend {
   }
 
   @override
+  Future<void> setLogLevel(RuntimeLogLevel level) async {
+    try {
+      await _request('setLogLevel', {'level': level.name});
+    } on RpcException catch (error) {
+      if (error.code != -32601) rethrow;
+    }
+  }
+
+  @override
+  Future<RuntimeLogBatch> drainRuntimeLogs({
+    int afterSeq = 0,
+    int limit = 200,
+  }) async {
+    try {
+      final raw = await _request('drainRuntimeLogs', {
+        'afterSeq': afterSeq,
+        'limit': limit,
+      });
+      return decodeRuntimeLogBatch(raw);
+    } on RpcException catch (error) {
+      if (error.code == -32601) return RuntimeLogBatch.empty;
+      rethrow;
+    }
+  }
+
+  @override
   Future<NatProbe> probeNat({
     List<String> udpServers = const [],
     List<String> tcpServers = const [],

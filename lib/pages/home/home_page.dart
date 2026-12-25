@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../controllers/home/home_controller.dart';
 import '../../l10n/l10n.dart';
@@ -65,14 +66,23 @@ class _HomePageState extends State<HomePage>
                     children: [
                       BackendHeader(controller: _controller),
                       _StatGrid(controller: _controller),
-                      LinkList(
-                        entries: [
-                          LinkListEntry(
-                            icon: const Icon(Icons.info_outline_rounded),
-                            label: l10n.aboutTitle,
-                            onTap: () => context.push('/about'),
-                          ),
-                        ],
+                      SignalBuilder(
+                        builder: (context) => LinkList(
+                          entries: [
+                            if (_controller.showRuntimeLogs.value)
+                              LinkListEntry(
+                                icon: const Icon(Icons.terminal_rounded),
+                                label: l10n.runtimeLogsTitle,
+                                onTap: () =>
+                                    context.push('/settings/runtime-logs'),
+                              ),
+                            LinkListEntry(
+                              icon: const Icon(Icons.info_outline_rounded),
+                              label: l10n.aboutTitle,
+                              onTap: () => context.push('/about'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

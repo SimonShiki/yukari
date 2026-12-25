@@ -40,10 +40,19 @@ external YukariResult yukari_drain_instance_events(
   int limit,
 );
 
+@ffi.Native<YukariResult Function(ffi.Uint64, ffi.Size)>()
+external YukariResult yukari_drain_runtime_logs(int after_seq, int limit);
+
 @ffi.Native<YukariResult Function(ffi.Pointer<YukariStr>, ffi.Size)>()
 external YukariResult yukari_get_mobile_tun_config(
   ffi.Pointer<YukariStr> names,
   int len,
+);
+
+@ffi.Native<YukariResult Function(YukariStr, ffi.Bool)>()
+external YukariResult yukari_init_logger(
+  YukariStr level,
+  bool emit_platform_sink,
 );
 
 @ffi.Native<YukariResult Function(YukariStr)>()
@@ -71,6 +80,9 @@ external YukariResult yukari_recover_system_dns();
 
 @ffi.Native<ffi.Void Function(YukariEventNotifyCb)>()
 external void yukari_set_event_callback(YukariEventNotifyCb cb);
+
+@ffi.Native<YukariResult Function(YukariStr)>()
+external YukariResult yukari_set_log_level(YukariStr level);
 
 @ffi.Native<YukariResult Function(YukariStr)>()
 external YukariResult yukari_start_instance(YukariStr cfg);

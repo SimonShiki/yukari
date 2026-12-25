@@ -14,6 +14,7 @@ import 'package:yukari_core/models/models.dart';
 import '../../signals/backend.dart' as active;
 import '../../signals/instances.dart' as running;
 import '../../signals/networks.dart';
+import '../../signals/runtime_logger.dart';
 
 import 'package:yukari_core/system/magic_dns.dart';
 
@@ -75,6 +76,9 @@ class HomeController with SignalScope {
   late final Computed<bool> showSettings = derive(
     () => status.value == BackendStatus.unavailable,
   );
+
+  /// Whether the Home page shows the Runtime logs link above About.
+  ReadonlySignal<bool> get showRuntimeLogs => runtimeLogsEnabled;
 
   /// The service version bundled with this build of the app.
   int get latestServiceVersion => service_meta.serviceVersion;

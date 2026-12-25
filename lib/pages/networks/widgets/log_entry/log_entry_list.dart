@@ -1,10 +1,10 @@
 import 'package:flutter/rendering.dart';
-import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/log_entry.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../../widgets/log_view/log_view_parts.dart';
 import 'log_entry_tile.dart';
 
 /// Log entries, newest first, that keep the entries in view still while
@@ -149,23 +149,10 @@ class _LogEntryListState extends State<LogEntryList> {
         Positioned(
           right: 16,
           bottom: 88,
-          child: ValueListenableBuilder(
-            valueListenable: _showBackToTop,
-            builder: (context, show, child) => AnimatedScale(
-              scale: show ? 1 : 0,
-              duration: Durations.medium2,
-              curve: show
-                  ? Easing.emphasizedDecelerate
-                  : Easing.emphasizedAccelerate,
-              child: IgnorePointer(ignoring: !show, child: child),
-            ),
-            child: M3EFab(
-              size: M3EFabSize.small,
-              color: M3EFabColor.secondary,
-              tooltip: context.l10n.logBackToTop,
-              onPressed: _backToTop,
-              icon: const Icon(Icons.arrow_upward_rounded),
-            ),
+          child: BackToTopFab(
+            visible: _showBackToTop,
+            tooltip: context.l10n.logBackToTop,
+            onPressed: _backToTop,
           ),
         ),
       ],

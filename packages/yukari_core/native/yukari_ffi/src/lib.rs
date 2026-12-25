@@ -2,6 +2,8 @@ mod error;
 mod events;
 mod instance_api;
 mod json_rpc;
+mod logger;
+mod logger_sink;
 mod mobile_tun;
 mod state;
 mod stun;
@@ -108,6 +110,24 @@ pub unsafe extern "C" fn yukari_probe_nat(
     crate::error::guard_result(|| unsafe {
         stun::probe_nat(udp_servers, udp_len, tcp_servers, tcp_len, timeout_ms)
     })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_init_logger(
+    level: YukariStr,
+    emit_platform_sink: bool,
+) -> YukariResult {
+    crate::error::guard_result(|| unsafe { logger::init_logger(level, emit_platform_sink) })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yukari_set_log_level(level: YukariStr) -> YukariResult {
+    crate::error::guard_result(|| unsafe { logger::set_log_level(level) })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn yukari_drain_runtime_logs(after_seq: u64, limit: usize) -> YukariResult {
+    crate::error::guard_result(|| logger::drain_runtime_logs(after_seq, limit))
 }
 
 #[unsafe(no_mangle)]

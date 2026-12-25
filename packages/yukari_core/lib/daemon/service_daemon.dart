@@ -142,10 +142,20 @@ final class ServiceDaemon {
     'getAclStats': (params) => _getAclStats(params['id'].asString),
     'probeNat': _probeNat,
     'reloadAppProxy': (_) => _reloadAppProxy(),
+    'setLogLevel': _setLogLevel,
+    'drainRuntimeLogs': _drainRuntimeLogs,
   };
 
-  Future<Map<String, Object?>?> _drainInstanceEvents(Parameters params) async {
-    final id = params['id'].asString;
+  Future<void> _setLogLevel(Parameters params) async {
+    final rawLevel = params['level'].asString;
+    final level = RuntimeLogLevel.tryParse(rawLevel);
+    if (level == null) {
+      throw RpcException.invalidParams('Invalid log level: $rawLevel');
+    }
+    await backend.setLogLevel(level);
+  }
+
+  (int, int) _drainParams(Parameters params) {
     final rawAfterSeq = params['afterSeq'].valueOr(0);
     final rawLimit = params['limit'].valueOr(200);
     if (rawAfterSeq is! int || rawAfterSeq < 0) {
@@ -156,10 +166,24 @@ final class ServiceDaemon {
     if (rawLimit is! int || rawLimit < 0) {
       throw RpcException.invalidParams('limit must be a non-negative integer');
     }
+    return (rawAfterSeq, rawLimit);
+  }
+
+  Future<Map<String, Object?>> _drainRuntimeLogs(Parameters params) async {
+    final (afterSeq, limit) = _drainParams(params);
+    return (await backend.drainRuntimeLogs(
+      afterSeq: afterSeq,
+      limit: limit,
+    )).toJson();
+  }
+
+  Future<Map<String, Object?>?> _drainInstanceEvents(Parameters params) async {
+    final id = params['id'].asString;
+    final (afterSeq, limit) = _drainParams(params);
     return (await backend.drainInstanceEvents(
       id,
-      afterSeq: rawAfterSeq,
-      limit: rawLimit,
+      afterSeq: afterSeq,
+      limit: limit,
     ))?.toJson();
   }
 

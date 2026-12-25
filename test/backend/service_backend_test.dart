@@ -753,6 +753,95 @@ void main() {
       );
     },
   );
+
+  test('forwards setLogLevel and drainRuntimeLogs, validates params, and handles legacy daemons', () async {
+    await serve();
+    await client.setLogLevel(RuntimeLogLevel.debug);
+    expect(runtime.logLevels, [RuntimeLogLevel.debug]);
+
+    final first = runtime.pushRuntimeLog(
+      level: RuntimeLogLevel.info,
+      target: 'CORE',
+      message: 'first',
+    );
+    final second = runtime.pushRuntimeLog(
+      level: RuntimeLogLevel.debug,
+      target: 'CORE::peer',
+      message: 'second',
+    );
+    final third = runtime.pushRuntimeLog(
+      level: RuntimeLogLevel.warn,
+      target: 'CORE::tun',
+      message: 'third',
+    );
+
+    final batch = await client.drainRuntimeLogs(afterSeq: first.seq, limit: 1);
+    expect(batch.latestSeq, third.seq);
+    expect(batch.dropped, isFalse);
+    expect(batch.entries, [second]);
+
+    runtime.dropRuntimeLogsBefore(third.seq);
+    final droppedBatch = await client.drainRuntimeLogs(afterSeq: 0, limit: 10);
+    expect(droppedBatch.dropped, isTrue);
+    expect(droppedBatch.entries, [third]);
+
+    final raw = await connectIpc(
+      IpcEndpoint(
+        InternetAddress(
+          p.join(p.dirname(store.file.path), 'service.sock'),
+          type: InternetAddressType.unix,
+        ),
+        0,
+      ),
+    );
+    addTearDown(raw.close);
+    await expectLater(
+      raw.sendRequest('setLogLevel', {'level': 'bogus'}),
+      throwsA(isA<RpcException>().having((e) => e.code, 'code', -32602)),
+    );
+    await expectLater(
+      raw.sendRequest('drainRuntimeLogs', {'afterSeq': -1, 'limit': 10}),
+      throwsA(isA<RpcException>().having((e) => e.code, 'code', -32602)),
+    );
+    await expectLater(
+      raw.sendRequest('drainRuntimeLogs', {'afterSeq': 0, 'limit': -1}),
+      throwsA(isA<RpcException>().having((e) => e.code, 'code', -32602)),
+    );
+
+    Future<ServiceBackend> connectMethod(
+      String name,
+      Object? Function() handler,
+    ) async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = IpcServer(socket, methods: {name: (_) => handler()});
+      addTearDown(server.close);
+      final endpoint = IpcEndpoint(socket.address, socket.port);
+      final custom = ServiceBackend(() async => endpoint);
+      addTearDown(custom.dispose);
+      return custom;
+    }
+
+    final legacySet = await connectMethod(
+      'setLogLevel',
+      () => throw RpcException.methodNotFound('setLogLevel'),
+    );
+    await legacySet.setLogLevel(RuntimeLogLevel.trace);
+
+    final legacyDrain = await connectMethod(
+      'drainRuntimeLogs',
+      () => throw RpcException.methodNotFound('drainRuntimeLogs'),
+    );
+    final empty = await legacyDrain.drainRuntimeLogs();
+    expect(empty.latestSeq, 0);
+    expect(empty.dropped, isFalse);
+    expect(empty.entries, isEmpty);
+
+    final malformedDrain = await connectMethod(
+      'drainRuntimeLogs',
+      () => 'not-an-object',
+    );
+    await expectLater(malformedDrain.drainRuntimeLogs(), throwsFormatException);
+  });
 }
 
 /// A network with Magic DNS on.

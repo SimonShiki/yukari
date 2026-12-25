@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import '../backend/ffi_backend.dart';
 import '../backend/system/system_service.dart';
 import '../backend/system/windows_service.dart';
+import '../bindings/easytier_ffi_native.dart' as native;
+import '../models/runtime_log.dart';
 import '../storage/network_store.dart';
 import '../system/magic_dns.dart';
 import 'service_daemon.dart';
@@ -37,6 +39,7 @@ Future<void> runService({
   String? ownerSid,
 }) async {
   Future<void> serve(Future<void> stopping, void Function(String) log) async {
+    native.initLogger(level: RuntimeLogLevel.off, emitPlatformSink: true);
     final daemon = ServiceDaemon(
       store: NetworkStore.inDirectory(dataDir, readOnly: true),
       backend: FfiBackend(),

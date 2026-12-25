@@ -33,8 +33,11 @@ easytier = { workspace = true, default-features = false, features = [
 easytier-core = { workspace = true, default-features = true }
 
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
+anyhow.workspace = true
+log.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+tracing.workspace = true
 uuid.workspace = true
 
 [build-dependencies]

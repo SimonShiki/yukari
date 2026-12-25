@@ -18,6 +18,7 @@ import '../../signals/backend.dart' as backend_signals;
 import '../../signals/instances.dart' as running;
 import '../../signals/locale.dart';
 import '../../signals/networks.dart';
+import '../../signals/runtime_logger.dart';
 import '../../signals/settings.dart';
 
 import '../signal_scope.dart';
@@ -115,6 +116,9 @@ class BackendSettingsController with SignalScope {
   late final Computed<bool> outdated = derive(
     () => (runningVersion.value ?? serviceVersion) < serviceVersion,
   );
+
+  /// Whether the Settings page shows the Runtime logs entry.
+  ReadonlySignal<bool> get showRuntimeLogs => runtimeLogsEnabled;
 
   /// Switches to [kind], stopping the running networks once confirmed.
   Future<void> select(BackendKind kind) async {

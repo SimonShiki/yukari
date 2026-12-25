@@ -54,10 +54,55 @@ class ThemeSettings {
 
 /// What the app does around launch and sign-in.
 class BehaviorSettings {
+  /// Allowed presets for the runtime log viewer buffer cap.
+  static const runtimeLogLimitOptions = [200, 500, 1000, 2000, 5000];
+  static const defaultMaxRuntimeLogs = 2000;
+
+  /// Allowed presets for the runtime log viewer polling interval.
+  static const runtimeLogPollOptions = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+  ];
+  static const defaultRuntimeLogPollInterval = Duration(seconds: 1);
+
   final Signal<bool> _startOnBoot = signal(false);
   final Signal<bool> _useSystemTray = signal(true);
   final Signal<bool> _trayAvailable = signal(false);
+  final Signal<RuntimeLogLevel> _logLevel = signal(RuntimeLogLevel.off);
+  final Signal<int> _maxRuntimeLogs = signal(defaultMaxRuntimeLogs);
+  final Signal<Duration> _runtimeLogPollInterval = signal(
+    defaultRuntimeLogPollInterval,
+  );
   Autostart _autostart = const UnsupportedAutostart();
+
+  /// The process-wide EasyTier runtime log level.
+  ReadonlySignal<RuntimeLogLevel> get logLevel => _logLevel;
+
+  /// Updates the process-wide EasyTier runtime log level.
+  void setLogLevel(RuntimeLogLevel level) => _logLevel.value = level;
+
+  /// Maximum number of runtime log entries retained by the log viewer.
+  ReadonlySignal<int> get maxRuntimeLogs => _maxRuntimeLogs;
+
+  /// Updates the maximum number of runtime log entries retained by the viewer.
+  /// Ignores values outside [runtimeLogLimitOptions] so persisted state stays valid.
+  void setMaxRuntimeLogs(int count) {
+    if (runtimeLogLimitOptions.contains(count)) _maxRuntimeLogs.value = count;
+  }
+
+  /// Polling interval used by the runtime log viewer.
+  ReadonlySignal<Duration> get runtimeLogPollInterval =>
+      _runtimeLogPollInterval;
+
+  /// Updates the polling interval used by the runtime log viewer.
+  /// Ignores values outside [runtimeLogPollOptions] so persisted state stays valid.
+  void setRuntimeLogPollInterval(Duration interval) {
+    if (runtimeLogPollOptions.contains(interval)) {
+      _runtimeLogPollInterval.value = interval;
+    }
+  }
 
   /// Whether the app starts when the user signs in.
   ///

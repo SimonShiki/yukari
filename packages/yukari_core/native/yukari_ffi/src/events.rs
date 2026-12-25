@@ -29,7 +29,7 @@ const STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 static EVENT_CALLBACK: Mutex<YukariEventNotifyCb> = Mutex::new(None);
 
-fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|err| err.into_inner())
 }
 
@@ -51,12 +51,18 @@ fn trigger_notify(pending: &AtomicBool, signal: &Notify) {
     }
 }
 
-fn now_timestamp_ms() -> i64 {
+pub(crate) fn now_unix_duration() -> Duration {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|duration| i64::try_from(duration.as_millis()).ok())
-        .unwrap_or(0)
+        .unwrap_or_default()
+}
+
+pub(crate) fn timestamp_ms_from_duration(duration: Duration) -> i64 {
+    i64::try_from(duration.as_millis()).unwrap_or(0)
+}
+
+fn now_timestamp_ms() -> i64 {
+    timestamp_ms_from_duration(now_unix_duration())
 }
 
 #[derive(Clone, serde::Serialize)]

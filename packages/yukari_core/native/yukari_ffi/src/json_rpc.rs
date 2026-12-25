@@ -21,7 +21,7 @@ pub(crate) unsafe fn call_json_rpc(
         .runtime
         .block_on(easytier_core::management::call_management_json_rpc(
             &context.manager,
-            Arc::new(easytier::rpc_service::logger::NativeLoggerControl),
+            Arc::new(crate::logger::YukariLoggerControl),
             service_name,
             method_name,
             domain_name,

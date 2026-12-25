@@ -48,6 +48,15 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
+    expect(settings.behavior.logLevel.value, RuntimeLogLevel.off);
+    expect(
+      settings.behavior.maxRuntimeLogs.value,
+      BehaviorSettings.defaultMaxRuntimeLogs,
+    );
+    expect(
+      settings.behavior.runtimeLogPollInterval.value,
+      BehaviorSettings.defaultRuntimeLogPollInterval,
+    );
     expect(
       settings.behavior.trayAvailable.value,
       isFalse,
@@ -66,6 +75,9 @@ void main() {
       'theme.mode': 'oled',
       'behavior.startOnBoot': true,
       'behavior.useSystemTray': false,
+      'behavior.logLevel': 'debug',
+      'behavior.maxRuntimeLogs': 500,
+      'behavior.runtimeLogPollMs': 2000,
       'backend': 'service',
     });
 
@@ -79,6 +91,12 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.oled);
     expect(settings.behavior.startOnBoot.value, isTrue);
     expect(settings.behavior.useSystemTray.value, isFalse);
+    expect(settings.behavior.logLevel.value, RuntimeLogLevel.debug);
+    expect(settings.behavior.maxRuntimeLogs.value, 500);
+    expect(
+      settings.behavior.runtimeLogPollInterval.value,
+      const Duration(seconds: 2),
+    );
     expect(settings.workingMode.backend.value, BackendKind.service);
     expect(autostart.applied, [
       true,
@@ -95,6 +113,9 @@ void main() {
       'theme.mode': 'dusk',
       'behavior.startOnBoot': 'yes',
       'behavior.useSystemTray': 'yes',
+      'behavior.logLevel': 'loud',
+      'behavior.maxRuntimeLogs': 99999,
+      'behavior.runtimeLogPollMs': -5,
       'backend': 'remote',
     });
 
@@ -108,6 +129,15 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
+    expect(settings.behavior.logLevel.value, RuntimeLogLevel.off);
+    expect(
+      settings.behavior.maxRuntimeLogs.value,
+      BehaviorSettings.defaultMaxRuntimeLogs,
+    );
+    expect(
+      settings.behavior.runtimeLogPollInterval.value,
+      BehaviorSettings.defaultRuntimeLogPollInterval,
+    );
     expect(settings.workingMode.backend.value, BackendKind.ffi);
   });
 
@@ -122,6 +152,9 @@ void main() {
     settings.theme.setMode(ThemePreference.dark);
     settings.behavior.setStartOnBoot(true);
     settings.behavior.setUseSystemTray(false);
+    settings.behavior.setLogLevel(RuntimeLogLevel.trace);
+    settings.behavior.setMaxRuntimeLogs(1000);
+    settings.behavior.setRuntimeLogPollInterval(const Duration(seconds: 5));
     settings.workingMode.setBackend(BackendKind.service);
     await pumpEventQueue();
 
@@ -134,6 +167,9 @@ void main() {
     expect(prefs.getString('theme.mode'), 'dark');
     expect(prefs.getBool('behavior.startOnBoot'), isTrue);
     expect(prefs.getBool('behavior.useSystemTray'), isFalse);
+    expect(prefs.getString('behavior.logLevel'), 'trace');
+    expect(prefs.getInt('behavior.maxRuntimeLogs'), 1000);
+    expect(prefs.getInt('behavior.runtimeLogPollMs'), 5000);
     expect(prefs.getString('backend'), 'service');
 
     settings.interface.setLocale(null);
@@ -156,6 +192,11 @@ void main() {
     settings.theme.setMode(ThemePreference.light);
     settings.behavior.setStartOnBoot(true);
     settings.behavior.setUseSystemTray(false);
+    settings.behavior.setLogLevel(RuntimeLogLevel.warn);
+    settings.behavior.setMaxRuntimeLogs(500);
+    settings.behavior.setRuntimeLogPollInterval(
+      const Duration(milliseconds: 500),
+    );
     settings.workingMode.setBackend(BackendKind.service);
     await pumpEventQueue();
 
@@ -170,6 +211,12 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.light);
     expect(settings.behavior.startOnBoot.value, isTrue);
     expect(settings.behavior.useSystemTray.value, isFalse);
+    expect(settings.behavior.logLevel.value, RuntimeLogLevel.warn);
+    expect(settings.behavior.maxRuntimeLogs.value, 500);
+    expect(
+      settings.behavior.runtimeLogPollInterval.value,
+      const Duration(milliseconds: 500),
+    );
     expect(settings.workingMode.backend.value, BackendKind.service);
     expect(restarted.applied, [true], reason: 'it is applied at startup again');
   });
@@ -197,6 +244,12 @@ void main() {
     expect(settings.behavior.startOnBoot, isA<ReadonlySignal<bool>>());
     expect(settings.behavior.useSystemTray, isA<ReadonlySignal<bool>>());
     expect(settings.behavior.trayAvailable, isA<ReadonlySignal<bool>>());
+    expect(settings.behavior.logLevel, isA<ReadonlySignal<RuntimeLogLevel>>());
+    expect(settings.behavior.maxRuntimeLogs, isA<ReadonlySignal<int>>());
+    expect(
+      settings.behavior.runtimeLogPollInterval,
+      isA<ReadonlySignal<Duration>>(),
+    );
     expect(settings.workingMode.backend, isA<ReadonlySignal<BackendKind>>());
   });
 
@@ -210,4 +263,24 @@ void main() {
 
     expect(seen, [ThemePreference.system, ThemePreference.dark]);
   });
+
+  test(
+    'ignores non-preset and non-positive runtime log tuning values',
+    () async {
+      await launch();
+      settings.behavior.setMaxRuntimeLogs(0);
+      settings.behavior.setMaxRuntimeLogs(333);
+      settings.behavior.setRuntimeLogPollInterval(Duration.zero);
+      settings.behavior.setRuntimeLogPollInterval(const Duration(seconds: 3));
+
+      expect(
+        settings.behavior.maxRuntimeLogs.value,
+        BehaviorSettings.defaultMaxRuntimeLogs,
+      );
+      expect(
+        settings.behavior.runtimeLogPollInterval.value,
+        BehaviorSettings.defaultRuntimeLogPollInterval,
+      );
+    },
+  );
 }

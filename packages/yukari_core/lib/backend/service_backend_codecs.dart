@@ -41,3 +41,13 @@ NatProbe decodeNatProbe(Object? raw) {
   }
   return NatProbe.fromJson(map);
 }
+
+RuntimeLogBatch decodeRuntimeLogBatch(Object? raw) {
+  final map = decodeOptionalJsonObject(raw, 'drainRuntimeLogs');
+  if (map == null) {
+    throw const FormatException(
+      'drainRuntimeLogs did not return a JSON object',
+    );
+  }
+  return RuntimeLogBatch.fromJson(map);
+}

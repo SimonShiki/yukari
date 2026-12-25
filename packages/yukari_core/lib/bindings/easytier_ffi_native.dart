@@ -7,6 +7,7 @@ import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../models/instance_event.dart';
 import '../models/nat_probe.dart';
+import '../models/runtime_log.dart';
 import 'easytier_ffi_exception.dart';
 import 'generated/easytier.g.dart' as native;
 import 'mobile_tun_config.dart';
@@ -14,6 +15,7 @@ import 'mobile_tun_config.dart';
 export 'mobile_tun_config.dart';
 
 part 'easytier_ffi_events.dart';
+part 'easytier_ffi_logger.dart';
 
 final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
 final _jsonUtf8Encoder = JsonUtf8Encoder();

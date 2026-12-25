@@ -160,12 +160,14 @@ void main() {
     test(
       'callJsonRpc returns logger config and rejects unexposed services',
       () {
+        addTearDown(() => setLogLevel(RuntimeLogLevel.off));
+        setLogLevel(RuntimeLogLevel.info);
         final response = callJsonRpc(
           serviceName: 'api.logger.LoggerRpcService',
           methodName: 'get_logger_config',
         );
         expect(response, isA<Map<String, Object?>>());
-        expect((response as Map<String, Object?>).containsKey('level'), isTrue);
+        expect((response as Map<String, Object?>)['level'], 'INFO');
 
         expect(
           () => callJsonRpc(
@@ -424,5 +426,65 @@ void main() {
         expect(drainInstanceEvents(name), isNull);
       },
     );
+
+    test('initLogger, setLogLevel, drainRuntimeLogs, and LoggerRpcService stay in sync', () async {
+      addTearDown(() {
+        stopAllNetworkInstances();
+        setLogLevel(RuntimeLogLevel.info);
+      });
+
+      initLogger(level: RuntimeLogLevel.info, emitPlatformSink: false);
+      initLogger(level: RuntimeLogLevel.warn, emitPlatformSink: false);
+
+      final warnCfg = callJsonRpc(
+        serviceName: 'api.logger.LoggerRpcService',
+        methodName: 'get_logger_config',
+      ) as Map<String, Object?>;
+      expect(warnCfg['level'], 'WARNING');
+
+      setLogLevel(RuntimeLogLevel.debug);
+      final debugCfg = callJsonRpc(
+        serviceName: 'api.logger.LoggerRpcService',
+        methodName: 'get_logger_config',
+      ) as Map<String, Object?>;
+      expect(debugCfg['level'], 'DEBUG');
+
+      final startSeq = drainRuntimeLogs(afterSeq: 0, limit: 0).latestSeq;
+      final name = 'ffi-logger-test-${DateTime.now().microsecondsSinceEpoch}';
+      runNetworkInstance('instance_name = "$name"\nflags.no_tun = true\n');
+
+      RuntimeLogBatch captured = RuntimeLogBatch.empty;
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (DateTime.now().isBefore(deadline)) {
+        captured = drainRuntimeLogs(afterSeq: startSeq, limit: 200);
+        if (captured.entries.isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(captured.entries, isNotEmpty);
+      expect(
+        captured.entries.every(
+          (e) =>
+              e.seq > startSeq &&
+              e.timestampMs > 0 &&
+              e.target.isNotEmpty &&
+              e.message.isNotEmpty,
+        ),
+        isTrue,
+      );
+
+      callJsonRpc(
+        serviceName: 'api.logger.LoggerRpcService',
+        methodName: 'set_logger_config',
+        payload: const {'level': 'TRACE'},
+      );
+      final traceCfg = callJsonRpc(
+        serviceName: 'api.logger.LoggerRpcService',
+        methodName: 'get_logger_config',
+      ) as Map<String, Object?>;
+      expect(traceCfg['level'], 'TRACE');
+
+      expect(() => drainRuntimeLogs(afterSeq: -1), throwsArgumentError);
+      expect(() => drainRuntimeLogs(limit: -1), throwsArgumentError);
+    });
   });
 }

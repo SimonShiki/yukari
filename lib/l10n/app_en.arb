@@ -1639,6 +1639,65 @@
     "description": "Switch that keeps the app running in the system tray when the window closes"
   },
   "settingsUseSystemTrayDescription": "Hide the window to the tray instead of quitting",
+  "settingsLogLevel": "Log level",
+  "@settingsLogLevel": {
+    "description": "Settings row that chooses the runtime log severity level"
+  },
+  "settingsLogLevelDescription": "Minimum severity recorded for EasyTier runtime logs",
+  "settingsLogLevelOff": "Off",
+  "settingsLogLevelError": "Error",
+  "settingsLogLevelWarn": "Warning",
+  "settingsLogLevelInfo": "Info",
+  "settingsLogLevelDebug": "Debug",
+  "settingsLogLevelTrace": "Trace",
+  "runtimeLogsTitle": "Runtime logs",
+  "@runtimeLogsTitle": {
+    "description": "Title of the EasyTier runtime log viewer page"
+  },
+  "runtimeLogsRowDescription": "View, copy, or export live EasyTier logs",
+  "runtimeLogsDisabledHint": "Runtime logging is off. Enable it to start recording.",
+  "runtimeLogsEmptyTitle": "No runtime logs",
+  "runtimeLogsEmptyMessage": "New EasyTier log lines will appear here while logging is enabled.",
+  "runtimeLogsPause": "Pause",
+  "runtimeLogsResume": "Resume",
+  "runtimeLogsCopy": "Copy logs",
+  "runtimeLogsCopied": "Runtime logs copied",
+  "runtimeLogsExport": "Export log file",
+  "runtimeLogsExported": "Runtime log exported",
+  "runtimeLogsExportFailed": "Failed to export runtime log: {error}",
+  "@runtimeLogsExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "runtimeLogsClear": "Clear view",
+  "runtimeLogsMoreActions": "More log actions",
+  "runtimeLogsSearchHint": "Search message or target",
+  "runtimeLogsSearchClear": "Clear search",
+  "runtimeLogsFilterAll": "All",
+  "runtimeLogsCopyFailed": "Failed to copy logs: {error}",
+  "@runtimeLogsCopyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "runtimeLogsNoMatches": "No matching logs",
+  "runtimeLogsNoMatchesMessage": "Try clearing the search query or choosing another level.",
+  "runtimeLogsDroppedBanner": "Some older log lines were dropped before they could be read.",
+  "runtimeLogsCopyLine": "Copy log line",
+  "runtimeLogsDetailTime": "Time",
+  "runtimeLogsDetailTarget": "Target",
+  "runtimeLogsDetailMessage": "Message",
+  "runtimeLogsSettingsTitle": "Log settings",
+  "runtimeLogsSettingsDescription": "Applies immediately to this viewer and the active backend",
+  "runtimeLogsMaxCount": "Max log count",
+  "runtimeLogsMaxCountDescription": "Maximum lines kept in this viewer",
+  "runtimeLogsPollInterval": "Refresh interval",
+  "runtimeLogsPollIntervalDescription": "How often new runtime logs are fetched",
   "trayOpen": "Open",
   "@trayOpen": {
     "description": "Tray menu item that shows the app window again"

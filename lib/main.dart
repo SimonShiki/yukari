@@ -7,6 +7,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import 'l10n/l10n.dart';
 import 'signals/locale.dart';
+import 'signals/runtime_logger.dart';
 import 'signals/settings.dart';
 import 'signals/system_color.dart';
 import 'system/android_system_ui.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
   await initSettings();
   await app_proxy.initAppProxy(AppProxyStore.inDirectory(dataDir));
   await initBackend(dataDir);
+  initRuntimeLogger();
   initUdpBroadcastRelayAuto();
   initLocale();
   // The theme's platform colors must be known before the first frame paints.

@@ -132,6 +132,23 @@ class FfiBackend extends NetworkBackend {
   Future<void> recoverSystemDns() => Isolate.run(native.recoverSystemDns);
 
   @override
+  Future<void> setLogLevel(RuntimeLogLevel level) {
+    if (_disposed) return Future.error(StateError('Backend disposed'));
+    return Isolate.run(() => native.setLogLevel(level));
+  }
+
+  @override
+  Future<RuntimeLogBatch> drainRuntimeLogs({
+    int afterSeq = 0,
+    int limit = 200,
+  }) {
+    if (_disposed) return Future.error(StateError('Backend disposed'));
+    return Isolate.run(
+      () => native.drainRuntimeLogs(afterSeq: afterSeq, limit: limit),
+    );
+  }
+
+  @override
   Future<NatProbe> probeNat({
     List<String> udpServers = const [],
     List<String> tcpServers = const [],

@@ -16,7 +16,9 @@ import 'package:yukari/widgets/link_list/link_list.dart';
 import 'package:yukari/pages/home/widgets/dashboard_card.dart';
 import 'package:yukari/pages/home/widgets/dashboard_skeleton.dart';
 import 'package:yukari/signals/networks.dart' as saved;
+import 'package:yukari/signals/settings.dart';
 import 'package:yukari_core/models/nat_probe.dart';
+import 'package:yukari_core/models/runtime_log.dart';
 
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
@@ -113,6 +115,10 @@ void main() {
             GoRoute(
               path: '/about',
               builder: (context, state) => const _Route('about route'),
+            ),
+            GoRoute(
+              path: '/settings/runtime-logs',
+              builder: (context, state) => const _Route('runtime logs route'),
             ),
           ],
         ),
@@ -571,6 +577,38 @@ void main() {
       );
       expect(find.byIcon(Icons.upgrade_rounded), findsNothing);
       appHome.dispose();
+    },
+  );
+
+  testWidgets(
+    'shows Runtime logs above About only when log level is not silent',
+    (tester) async {
+      settings.behavior.setLogLevel(RuntimeLogLevel.off);
+      addTearDown(() => settings.behavior.setLogLevel(RuntimeLogLevel.off));
+      final home = controller(backend: _HomeBackend());
+      await pumpHome(tester, controller: home);
+      await settle(tester);
+
+      expect(find.text('Runtime logs'), findsNothing);
+      expect(find.text('About'), findsOneWidget);
+
+      settings.behavior.setLogLevel(RuntimeLogLevel.info);
+      await tester.pump();
+
+      final runtimeLogs = find.text('Runtime logs');
+      final about = find.text('About');
+      expect(runtimeLogs, findsOneWidget);
+      expect(
+        tester.getTopLeft(runtimeLogs).dy,
+        lessThan(tester.getTopLeft(about).dy),
+        reason: 'Runtime logs sits above About',
+      );
+
+      await tester.tap(runtimeLogs);
+      await settle(tester);
+      expect(find.text('runtime logs route'), findsOneWidget);
+
+      home.dispose();
     },
   );
 }

@@ -3,6 +3,7 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/log_entry.dart';
 
+import '../../../../widgets/log_view/log_view_parts.dart';
 import '../../../../widgets/overflow_text/overflow_text.dart';
 
 import '../../../../l10n/l10n.dart';
@@ -25,11 +26,6 @@ class LogEntryTile extends StatelessWidget {
   final int totalCount;
   final bool expanded;
   final VoidCallback onToggle;
-
-  static const _monospace = TextStyle(
-    fontFamily: 'monospace',
-    fontFamilyFallback: ['Consolas', 'Menlo'],
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +72,7 @@ class LogEntryTile extends StatelessWidget {
           formatLogSummary(entry, context.l10n),
           maxLines: 2,
         ),
-        supportingText: Text('${_clock(entry.time)} · ${entry.kind}'),
+        supportingText: Text('${formatLogClock(entry.time)} · ${entry.kind}'),
       ),
       childCount: 1,
       childBuilder: (context, _) => _details(context),
@@ -93,14 +89,6 @@ class LogEntryTile extends StatelessWidget {
     LogEntry(category: LogCategory.connection) => Icons.sync_alt_rounded,
     _ => Icons.info_outline_rounded,
   };
-
-  static String _clock(DateTime? time) {
-    if (time == null) return '--:--:--';
-    final local = time.toLocal();
-    String two(int value) => '$value'.padLeft(2, '0');
-    return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}'
-        '.${'${local.millisecond}'.padLeft(3, '0')}';
-  }
 
   Widget _details(BuildContext context) {
     final theme = Theme.of(context);
@@ -130,7 +118,9 @@ class LogEntryTile extends StatelessWidget {
                           ),
                           Text(
                             value,
-                            style: textTheme.bodySmall?.merge(_monospace),
+                            style: textTheme.bodySmall?.merge(
+                              logMonospaceStyle,
+                            ),
                           ),
                         ],
                       ),

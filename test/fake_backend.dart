@@ -24,12 +24,16 @@ class FakeBackend extends NetworkBackend {
       >[];
   final stopped = <String>[];
   final aclStats = <String, AclStats>{};
+  final logLevels = <RuntimeLogLevel>[];
   final _changes = StreamController<void>.broadcast();
   final _events = <String, List<InstanceEvent>>{};
   final _latestSeq = <String, int>{};
+  final _runtimeLogs = <RuntimeLogEntry>[];
+  int _latestLogSeq = 0;
   Object? startError;
   Object? patchError;
   Object? recoverError;
+  Object? setLogLevelError;
   int recoverCalls = 0;
   TunAccess access = TunAccess.granted;
 
@@ -147,10 +151,61 @@ class FakeBackend extends NetworkBackend {
   @override
   Future<AclStats?> getAclStats(String id) async => aclStats[id];
 
+  /// Appends a monotonic [RuntimeLogEntry] to the simulated runtime log buffer.
+  RuntimeLogEntry pushRuntimeLog({
+    RuntimeLogLevel level = RuntimeLogLevel.info,
+    String target = 'CORE',
+    String message = 'entry',
+    int? timestampMs,
+  }) {
+    _latestLogSeq++;
+    final entry = RuntimeLogEntry(
+      seq: _latestLogSeq,
+      timestampMs:
+          timestampMs ?? DateTime.utc(2024, 1, 1).millisecondsSinceEpoch,
+      level: level,
+      target: target,
+      message: message,
+    );
+    _runtimeLogs.add(entry);
+    return entry;
+  }
+
+  /// Drops older simulated runtime log entries to emulate ring-buffer eviction.
+  void dropRuntimeLogsBefore(int seq) {
+    _runtimeLogs.removeWhere((entry) => entry.seq < seq);
+  }
+
   @override
   Future<void> recoverSystemDns() async {
     recoverCalls++;
     if (recoverError case final error?) throw error;
+  }
+
+  @override
+  Future<void> setLogLevel(RuntimeLogLevel level) async {
+    if (setLogLevelError case final error?) throw error;
+    logLevels.add(level);
+  }
+
+  @override
+  Future<RuntimeLogBatch> drainRuntimeLogs({
+    int afterSeq = 0,
+    int limit = 200,
+  }) async {
+    final dropped =
+        _runtimeLogs.isNotEmpty && _runtimeLogs.first.seq > afterSeq + 1;
+    final entries = limit <= 0
+        ? const <RuntimeLogEntry>[]
+        : _runtimeLogs
+              .where((entry) => entry.seq > afterSeq)
+              .take(math.max(0, limit))
+              .toList(growable: false);
+    return RuntimeLogBatch(
+      latestSeq: _latestLogSeq,
+      dropped: dropped,
+      entries: entries,
+    );
   }
 
   @override

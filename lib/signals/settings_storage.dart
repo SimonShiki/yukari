@@ -9,6 +9,9 @@ const _variantKey = 'theme.variant';
 const _modeKey = 'theme.mode';
 const _startOnBootKey = 'behavior.startOnBoot';
 const _useSystemTrayKey = 'behavior.useSystemTray';
+const _logLevelKey = 'behavior.logLevel';
+const _maxRuntimeLogsKey = 'behavior.maxRuntimeLogs';
+const _runtimeLogPollMsKey = 'behavior.runtimeLogPollMs';
 
 Locale? _storedLocale(SharedPreferences prefs) {
   final saved = prefs.get(_localeKey);
@@ -32,4 +35,14 @@ T _storedEnum<T extends Enum>(
 bool _storedBool(SharedPreferences prefs, String key, bool fallback) {
   final saved = prefs.get(key);
   return saved is bool ? saved : fallback;
+}
+
+int _storedChoice(
+  SharedPreferences prefs,
+  String key,
+  List<int> allowed,
+  int fallback,
+) {
+  final saved = prefs.get(key);
+  return saved is int && allowed.contains(saved) ? saved : fallback;
 }

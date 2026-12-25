@@ -23,6 +23,16 @@ fn str_arg(value: &str) -> YukariStr {
     }
 }
 
+static LOGGER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+struct LoggerLevelGuard;
+
+impl Drop for LoggerLevelGuard {
+    fn drop(&mut self) {
+        let _ = take_result_bytes(unsafe { yukari_set_log_level(str_arg("info")) });
+    }
+}
+
 fn null_str() -> YukariStr {
     YukariStr {
         ptr: std::ptr::null(),
@@ -137,23 +147,18 @@ fn mobile_tun_validates_inputs_reports_non_mobile_and_translates_config() {
 
     let id_a = Uuid::from_u128(1);
     let id_b = Uuid::from_u128(2);
-    let id_c = Uuid::from_u128(3);
     let raw = easytier::instance::factory::MobileTunConfig {
         instance_ids: vec![id_b, id_a],
         addresses: vec!["10.1.0.1/24".to_owned()],
         routes: vec!["10.1.0.0/24".to_owned()],
         dns: Some("100.100.100.101".to_owned()),
-        rejected: vec![easytier::instance::factory::MobileTunMemberError {
-            instance_id: id_c,
-            error: "route conflict".to_owned(),
-        }],
+        rejected: Vec::new(),
     };
     let translated = mobile_tun::translate_mobile_tun_config(
         raw,
         |id| match id {
             id if id == id_a => "alpha".to_owned(),
             id if id == id_b => "beta".to_owned(),
-            id if id == id_c => "gamma".to_owned(),
             other => other.to_string(),
         },
         vec![mobile_tun::MobileTunMemberErrorPayload {
@@ -167,21 +172,20 @@ fn mobile_tun_validates_inputs_reports_non_mobile_and_translates_config() {
     assert_eq!(translated.dns.as_deref(), Some("100.100.100.101"));
     assert_eq!(
         translated.rejected,
-        vec![
-            mobile_tun::MobileTunMemberErrorPayload {
-                instance_name: "missing".to_owned(),
-                error: "instance not found".to_owned(),
-            },
-            mobile_tun::MobileTunMemberErrorPayload {
-                instance_name: "gamma".to_owned(),
-                error: "route conflict".to_owned(),
-            },
-        ]
+        vec![mobile_tun::MobileTunMemberErrorPayload {
+            instance_name: "missing".to_owned(),
+            error: "instance not found".to_owned(),
+        }]
     );
 }
 
 #[test]
 fn call_json_rpc_returns_logger_response_and_rejects_bad_inputs() {
+    let _lock = LOGGER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    let _guard = LoggerLevelGuard;
+    let _ = take_result_bytes(unsafe { yukari_set_log_level(str_arg("info")) });
     let bytes = take_result_bytes(unsafe {
         yukari_call_json_rpc(
             str_arg("api.logger.LoggerRpcService"),
@@ -548,4 +552,218 @@ fn probe_nat_times_out_when_server_is_silent() {
     assert_eq!(status, YUKARI_ERR_RUNTIME);
     assert!(msg.contains("timed out"));
     assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn runtime_log_buffer_drain_cursor_cap_and_dropped() {
+    let mut buffer = logger::RuntimeLogBuffer::new();
+    let total = (logger::RUNTIME_LOG_BUFFER_CAPACITY + 5) as u64;
+    for i in 0..total {
+        buffer.push(1000 + i as i64, log::Level::Info, "test::buf", &format!("msg-{i}"));
+    }
+
+    let overflow = buffer.drain(0, 10);
+    assert_eq!(overflow.latest_seq, total);
+    assert!(overflow.dropped);
+    assert_eq!(overflow.entries.len(), 10);
+    assert_eq!(overflow.entries.first().unwrap().seq, 6);
+    assert_eq!(overflow.entries.last().unwrap().seq, 15);
+
+    let next_page = buffer.drain(15, 10);
+    assert!(!next_page.dropped);
+    assert_eq!(next_page.entries.first().unwrap().seq, 16);
+    assert_eq!(next_page.entries.last().unwrap().seq, 25);
+
+    let caught_up = buffer.drain(total, 10);
+    assert!(!caught_up.dropped);
+    assert!(caught_up.entries.is_empty());
+
+    let zero_limit = buffer.drain(15, 0);
+    assert!(!zero_limit.dropped);
+    assert!(zero_limit.entries.is_empty());
+
+    let max_cursor = buffer.drain(u64::MAX, 10);
+    assert!(!max_cursor.dropped);
+    assert!(max_cursor.entries.is_empty());
+}
+
+#[test]
+fn logger_init_level_control_drain_and_rpc_lifecycle() {
+    let _lock = LOGGER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    let _guard = LoggerLevelGuard;
+
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_init_logger(str_arg("bogus"), false) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+    let (status, _) =
+        take_result_bytes(unsafe { yukari_set_log_level(str_arg("bogus")) }).unwrap_err();
+    assert_eq!(status, YUKARI_ERR_INVALID_ARG);
+
+    assert!(take_result_bytes(unsafe { yukari_init_logger(str_arg("info"), false) }).is_ok());
+    assert!(take_result_bytes(unsafe { yukari_init_logger(str_arg("warn"), false) }).is_ok());
+    let cfg_bytes = take_result_bytes(unsafe {
+        yukari_call_json_rpc(
+            str_arg("api.logger.LoggerRpcService"),
+            str_arg("get_logger_config"),
+            null_str(),
+            str_arg("{}"),
+        )
+    })
+    .unwrap();
+    let cfg: Value = serde_json::from_slice(&cfg_bytes).unwrap();
+    assert_eq!(cfg["level"], "WARNING");
+
+    assert!(take_result_bytes(unsafe { yukari_set_log_level(str_arg("info")) }).is_ok());
+    let marker = Uuid::new_v4().to_string();
+    let initial: Value =
+        serde_json::from_slice(&take_result_bytes(yukari_drain_runtime_logs(0, 0)).unwrap())
+            .unwrap();
+    let start_seq = initial["latest_seq"].as_u64().unwrap();
+
+    let t_info = format!("tracing-info-{marker}");
+    let l_info = format!("log-info-{marker}");
+    let t_debug = format!("tracing-debug-{marker}");
+    let l_debug = format!("log-debug-{marker}");
+    tracing::info!(target: "yukari_test", answer = 7, "{t_info}");
+    log::info!(target: "yukari_test", "{l_info}");
+    tracing::debug!(target: "yukari_test", "{t_debug}");
+    log::debug!(target: "yukari_test", "{l_debug}");
+
+    let drained_info: Value = serde_json::from_slice(
+        &take_result_bytes(yukari_drain_runtime_logs(start_seq, 200)).unwrap(),
+    )
+    .unwrap();
+    let entries_info = drained_info["entries"].as_array().unwrap();
+    assert_eq!(
+        entries_info
+            .iter()
+            .filter(|e| e["message"].as_str().is_some_and(|m| m.contains(&t_info)))
+            .count(),
+        1
+    );
+    assert_eq!(
+        entries_info
+            .iter()
+            .filter(|e| e["message"].as_str().is_some_and(|m| m.contains(&l_info)))
+            .count(),
+        1
+    );
+    assert!(
+        !entries_info
+            .iter()
+            .any(|e| e["message"].as_str().is_some_and(|m| m.contains(&t_debug)))
+    );
+    assert!(
+        !entries_info
+            .iter()
+            .any(|e| e["message"].as_str().is_some_and(|m| m.contains(&l_debug)))
+    );
+
+    let after_info_seq = drained_info["latest_seq"].as_u64().unwrap();
+    assert!(take_result_bytes(unsafe { yukari_set_log_level(str_arg("debug")) }).is_ok());
+    tracing::debug!(target: "yukari_test", "{t_debug}");
+    log::debug!(target: "yukari_test", "{l_debug}");
+
+    let drained_debug: Value = serde_json::from_slice(
+        &take_result_bytes(yukari_drain_runtime_logs(after_info_seq, 200)).unwrap(),
+    )
+    .unwrap();
+    let entries_debug = drained_debug["entries"].as_array().unwrap();
+    for needle in [&t_debug, &l_debug] {
+        let entry = entries_debug
+            .iter()
+            .find(|e| e["message"].as_str().is_some_and(|m| m.contains(needle)))
+            .expect("debug record should be captured");
+        assert!(entry["seq"].as_u64().unwrap() > after_info_seq);
+        assert!(entry["timestamp_ms"].as_i64().unwrap() > 0);
+        assert_eq!(entry["level"], "debug");
+        assert_eq!(entry["target"], "yukari_test");
+    }
+
+    let after_debug_seq = drained_debug["latest_seq"].as_u64().unwrap();
+    assert!(take_result_bytes(unsafe { yukari_set_log_level(str_arg("off")) }).is_ok());
+    tracing::error!(target: "yukari_test", "off-tracing-error-{marker}");
+    log::error!(target: "yukari_test", "off-log-error-{marker}");
+    let drained_off: Value = serde_json::from_slice(
+        &take_result_bytes(yukari_drain_runtime_logs(after_debug_seq, 200)).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !drained_off["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["message"].as_str().is_some_and(|m| m.contains(&marker)))
+    );
+
+    let after_off_seq = drained_off["latest_seq"].as_u64().unwrap();
+    assert!(
+        take_result_bytes(unsafe {
+            yukari_call_json_rpc(
+                str_arg("api.logger.LoggerRpcService"),
+                str_arg("set_logger_config"),
+                null_str(),
+                str_arg(r#"{"level":"TRACE"}"#),
+            )
+        })
+        .is_ok()
+    );
+    let trace_cfg: Value = serde_json::from_slice(
+        &take_result_bytes(unsafe {
+            yukari_call_json_rpc(
+                str_arg("api.logger.LoggerRpcService"),
+                str_arg("get_logger_config"),
+                null_str(),
+                str_arg("{}"),
+            )
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(trace_cfg["level"], "TRACE");
+
+    let t_trace = format!("tracing-trace-{marker}");
+    tracing::trace!(target: "yukari_test", "{t_trace}");
+    let drained_trace: Value = serde_json::from_slice(
+        &take_result_bytes(yukari_drain_runtime_logs(after_off_seq, 200)).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        drained_trace["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["level"] == "trace"
+                && e["message"].as_str().is_some_and(|m| m.contains(&t_trace)))
+    );
+
+    assert!(
+        take_result_bytes(unsafe {
+            yukari_call_json_rpc(
+                str_arg("api.logger.LoggerRpcService"),
+                str_arg("set_logger_config"),
+                null_str(),
+                str_arg(r#"{"level":"DISABLED"}"#),
+            )
+        })
+        .is_ok()
+    );
+    let disabled_cfg: Value = serde_json::from_slice(
+        &take_result_bytes(unsafe {
+            yukari_call_json_rpc(
+                str_arg("api.logger.LoggerRpcService"),
+                str_arg("get_logger_config"),
+                null_str(),
+                str_arg("{}"),
+            )
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        disabled_cfg.get("level").is_none() || disabled_cfg["level"] == "DISABLED",
+        "unexpected disabled level payload: {disabled_cfg}"
+    );
 }

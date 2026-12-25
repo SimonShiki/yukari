@@ -94,6 +94,12 @@ struct YukariResult yukari_probe_nat(const struct YukariStr *udp_servers,
                                      size_t tcp_len,
                                      uint32_t timeout_ms);
 
+struct YukariResult yukari_init_logger(struct YukariStr level, bool emit_platform_sink);
+
+struct YukariResult yukari_set_log_level(struct YukariStr level);
+
+struct YukariResult yukari_drain_runtime_logs(uint64_t after_seq, size_t limit);
+
 void yukari_buf_free(struct YukariBuf buf);
 
 #ifdef __cplusplus

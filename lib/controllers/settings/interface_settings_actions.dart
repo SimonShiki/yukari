@@ -45,4 +45,11 @@ extension InterfaceSettingsActions on BackendSettingsController {
   /// Hides the window in the system tray when [useSystemTray] is true.
   void setUseSystemTray(bool useSystemTray) =>
       settings.behavior.setUseSystemTray(useSystemTray);
+
+  /// The process-wide EasyTier runtime log level.
+  ReadonlySignal<RuntimeLogLevel> get logLevel => settings.behavior.logLevel;
+
+  /// Updates the process-wide EasyTier runtime log level.
+  void selectLogLevel(RuntimeLogLevel level) =>
+      settings.behavior.setLogLevel(level);
 }
