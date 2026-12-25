@@ -4,3 +4,4 @@ dist
 .output
 .vinxi
 public/updates.json
+public/updates

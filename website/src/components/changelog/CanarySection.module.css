@@ -1,0 +1,127 @@
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.warningBanner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--md-sys-shape-corner-md);
+    background: color-mix(in oklab, var(--md-sys-color-error-container) 65%, var(--md-sys-color-surface));
+    color: var(--md-sys-color-on-error-container);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.warningBanner svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.warningTitle {
+    margin: 0 0 0.2rem;
+    font-weight: 600;
+}
+
+.warningBody {
+    margin: 0;
+}
+
+.emptyState {
+    padding: 2rem 1.5rem;
+    border-radius: var(--md-sys-shape-corner-lg);
+    border: 1px dashed var(--md-sys-color-outline-variant);
+    text-align: center;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.emptyTitle {
+    margin: 0 0 0.375rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface);
+}
+
+.emptyHint {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.historyDisclosure {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-lg);
+    background: var(--md-sys-color-surface-container-low);
+}
+
+.historySummary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.125rem;
+    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+}
+
+.historySummary::-webkit-details-marker {
+    display: none;
+}
+
+.chevron {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    color: var(--md-sys-color-on-surface-variant);
+    rotate: -90deg;
+}
+
+.historyDisclosure[open] > .historySummary .chevron {
+    rotate: 0deg;
+}
+
+.historyDisclosure::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+}
+
+.historyDisclosure:not([open])::details-content {
+    block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .chevron {
+        transition: rotate var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+    }
+
+    .historyDisclosure::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: var(--md-sys-motion-duration-medium);
+        transition-timing-function: var(--md-sys-motion-easing-emphasized);
+        transition-behavior: allow-discrete;
+    }
+}
+
+.historyList {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0 1rem 1rem;
+}
+
+.commitChip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.mutedText {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface-variant);
+}

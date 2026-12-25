@@ -3,3 +3,18 @@
 
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/updates.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
+
+/updates/latest.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
+
+/updates/history.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
+
+/updates/canary.json
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
+
+/updates/changelogs/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

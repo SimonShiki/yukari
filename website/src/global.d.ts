@@ -10,3 +10,8 @@ declare module 'virtual:yukari/updates' {
     import type { UpdatesManifest } from '~/updates/types';
     export const updatesManifest: UpdatesManifest;
 }
+
+declare module 'virtual:yukari/changelog' {
+    import type { SiteUpdatesData } from '~/updates/types';
+    export const changelogData: SiteUpdatesData;
+}

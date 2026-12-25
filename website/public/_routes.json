@@ -1,5 +1,5 @@
 {
     "version": 1,
     "include": ["/*"],
-    "exclude": ["/assets/*", "/images/*", "/install.sh", "/updates.json", "/zh", "/zh/*"]
+    "exclude": ["/assets/*", "/images/*", "/install.sh", "/updates.json", "/updates/*", "/zh", "/zh/*"]
 }

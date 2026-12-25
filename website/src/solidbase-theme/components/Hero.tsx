@@ -9,7 +9,6 @@ import IconTerminalLine from '~icons/ri/terminal-line';
 import {
     detectClientMainlandChina,
     detectClientPlatform,
-    GITHUB_RELEASES_URL,
     resolveDownload,
     type DetectedPlatform,
     type LinuxPackageFormat
@@ -221,12 +220,7 @@ export default function Hero(props: HeroProps) {
                         )}
                     </Show>
                     {strings().download.otherVersionsPrefix}{' '}
-                    <a
-                        href={GITHUB_RELEASES_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class={styles.downloadHintLink}
-                    >
+                    <a href={resolveAppHref(locale.applyPathPrefix('/changelog'))} class={styles.downloadHintLink}>
                         {strings().download.otherVersionsLink}
                     </a>
                 </p>

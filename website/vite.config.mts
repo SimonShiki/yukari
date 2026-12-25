@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             yukariSearchPlugin(),
-            yukariUpdatesPlugin(),
+            yukariUpdatesPlugin(siteUrl),
             solidBase.plugin({
                 title: 'Yukari',
                 description: 'A cross-platform decentralized networking app built on EasyTier',
@@ -52,6 +52,10 @@ export default defineConfig(({ mode }) => {
                         {
                             text: 'Config Editor',
                             link: '/editor'
+                        },
+                        {
+                            text: 'Changelog',
+                            link: '/changelog'
                         }
                     ],
                     sidebar: {
@@ -77,6 +81,10 @@ export default defineConfig(({ mode }) => {
                                 {
                                     text: '配置编辑器',
                                     link: '/editor'
+                                },
+                                {
+                                    text: '更新日志',
+                                    link: '/changelog'
                                 }
                             ],
                             sidebar: {
