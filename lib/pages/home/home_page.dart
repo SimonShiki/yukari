@@ -11,6 +11,7 @@ import 'widgets/backend_header.dart';
 import 'widgets/nat_card.dart';
 import 'widgets/networks_card.dart';
 import 'widgets/traffic_card.dart';
+import 'widgets/update_banner.dart';
 
 /// The dashboard, refreshed while its route and shell tab are visible.
 class HomePage extends StatefulWidget {
@@ -64,7 +65,13 @@ class _HomePageState extends State<HomePage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 12,
                     children: [
-                      BackendHeader(controller: _controller),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          UpdateBanner(controller: _controller),
+                          BackendHeader(controller: _controller),
+                        ],
+                      ),
                       _StatGrid(controller: _controller),
                       SignalBuilder(
                         builder: (context) => LinkList(

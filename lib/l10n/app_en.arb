@@ -2447,5 +2447,77 @@
   "aclStatsConnStateUnknown": "Unknown",
   "aclStatsUnavailableTitle": "ACL statistics unavailable",
   "aclStatsUnavailableMessage": "The running EasyTier backend did not return ACL runtime statistics.",
-  "aclStatsLoadFailed": "Failed to load ACL statistics"
+  "aclStatsLoadFailed": "Failed to load ACL statistics",
+  "settingsAutoCheckUpdates": "Check for updates automatically",
+  "@settingsAutoCheckUpdates": {
+    "description": "Toggle in Settings > Behavior enabling startup checks for official stable releases"
+  },
+  "settingsAutoCheckUpdatesDescription": "Check for stable releases at launch",
+  "@settingsAutoCheckUpdatesDescription": {
+    "description": "Supporting text explaining the privacy posture and behavior of the automatic update check"
+  },
+  "aboutCheckUpdates": "Check for updates",
+  "@aboutCheckUpdates": {
+    "description": "Row label in About page to manually check the website for a newer stable release"
+  },
+  "aboutCheckingUpdates": "Checking…",
+  "@aboutCheckingUpdates": {
+    "description": "Supporting text shown while a manual update check is running"
+  },
+  "updateBannerTitle": "New version {version} available. Tap to view",
+  "@updateBannerTitle": {
+    "description": "Headline of the update notification banner on Home",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDialogTitle": "Update available: {version}",
+  "@updateDialogTitle": {
+    "description": "Title of the dialog showing release notes for an available update",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateFallbackNotice": "Translation unavailable; showing English.",
+  "@updateFallbackNotice": {
+    "description": "Notice shown when localized changelog notes fell back to English"
+  },
+  "updateNoNotes": "View full release notes on the website.",
+  "@updateNoNotes": {
+    "description": "Fallback copy inside the update dialog when changelog markdown could not be fetched"
+  },
+  "updateLater": "Later",
+  "@updateLater": {
+    "description": "Button to dismiss the update prompt for the current session"
+  },
+  "updateDownloadOnWebsite": "Download on website",
+  "@updateDownloadOnWebsite": {
+    "description": "Primary action opening the official Yukari changelog page in an external browser"
+  },
+  "updateUpToDate": "You are on the latest stable version.",
+  "@updateUpToDate": {
+    "description": "Snackbar shown after a manual update check finds no newer stable release"
+  },
+  "updateCheckFailed": "Could not check for updates: {error}",
+  "@updateCheckFailed": {
+    "description": "Snackbar shown when a manual update check fails",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNonStableHint": "This is a {channel} build (checks compare stable releases only).",
+  "@updateNonStableHint": {
+    "description": "Notice shown when manually checking for updates from a canary or dev build",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  }
 }

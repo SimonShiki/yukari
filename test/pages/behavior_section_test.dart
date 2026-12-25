@@ -323,4 +323,41 @@ void main() {
       expect(find.text('Runtime logs'), findsNothing);
     },
   );
+
+  testWidgets(
+    'toggles automatic update checks from off by default, persists it, and leaves sibling switches untouched',
+    (tester) async {
+      final strings = lookupAppLocalizations(const Locale('en'));
+      await pump(
+        tester,
+        SectionList(children: [BehaviorSection(controller: controller())]),
+      );
+
+      expect(find.text(strings.settingsAutoCheckUpdates), findsOneWidget);
+      expect(switchOf(tester, strings.settingsAutoCheckUpdates).value, isFalse);
+
+      final startSwitchBefore = tester.widget<SwitchSegment>(
+        find.ancestor(
+          of: find.text(strings.settingsStartOnBoot),
+          matching: find.byType(SwitchSegment),
+        ),
+      );
+
+      await tester.tap(find.text(strings.settingsAutoCheckUpdates));
+      await tester.pump();
+
+      expect(settings.behavior.autoCheckUpdates.value, isTrue);
+      expect(switchOf(tester, strings.settingsAutoCheckUpdates).value, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('behavior.autoCheckUpdates'), isTrue);
+
+      final startSwitchAfter = tester.widget<SwitchSegment>(
+        find.ancestor(
+          of: find.text(strings.settingsStartOnBoot),
+          matching: find.byType(SwitchSegment),
+        ),
+      );
+      expect(startSwitchAfter, same(startSwitchBefore));
+    },
+  );
 }

@@ -70,6 +70,7 @@ class BehaviorSettings {
   final Signal<bool> _startOnBoot = signal(false);
   final Signal<bool> _useSystemTray = signal(true);
   final Signal<bool> _trayAvailable = signal(false);
+  final Signal<bool> _autoCheckUpdates = signal(false);
   final Signal<RuntimeLogLevel> _logLevel = signal(RuntimeLogLevel.off);
   final Signal<int> _maxRuntimeLogs = signal(defaultMaxRuntimeLogs);
   final Signal<Duration> _runtimeLogPollInterval = signal(
@@ -136,6 +137,13 @@ class BehaviorSettings {
 
   /// Records whether a tray icon exists in this session.
   void setTrayAvailable(bool available) => _trayAvailable.value = available;
+
+  /// Whether the app checks the official website for new stable releases at
+  /// launch. Off by default; never downloads or installs binaries.
+  ReadonlySignal<bool> get autoCheckUpdates => _autoCheckUpdates;
+
+  /// Enables or disables automatic startup checks for stable releases.
+  void setAutoCheckUpdates(bool enabled) => _autoCheckUpdates.value = enabled;
 }
 
 /// Where the app runs its networks.

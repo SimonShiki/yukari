@@ -67,6 +67,11 @@ class Settings {
     _startOnBoot = _StartOnBootApplier(behavior._startOnBoot, autostart);
     behavior._startOnBoot.value = _storedBool(prefs, _startOnBootKey, false);
     behavior._useSystemTray.value = _storedBool(prefs, _useSystemTrayKey, true);
+    behavior._autoCheckUpdates.value = _storedBool(
+      prefs,
+      _autoCheckUpdatesKey,
+      false,
+    );
     behavior._logLevel.value = _storedEnum(
       prefs,
       _logLevelKey,
@@ -140,6 +145,10 @@ class Settings {
     _persist(
       behavior._useSystemTray,
       (prefs, value) => prefs.setBool(_useSystemTrayKey, value),
+    );
+    _persist(
+      behavior._autoCheckUpdates,
+      (prefs, value) => prefs.setBool(_autoCheckUpdatesKey, value),
     );
     _persist(
       behavior._logLevel,

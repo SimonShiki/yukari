@@ -9,6 +9,7 @@ const _variantKey = 'theme.variant';
 const _modeKey = 'theme.mode';
 const _startOnBootKey = 'behavior.startOnBoot';
 const _useSystemTrayKey = 'behavior.useSystemTray';
+const _autoCheckUpdatesKey = 'behavior.autoCheckUpdates';
 const _logLevelKey = 'behavior.logLevel';
 const _maxRuntimeLogsKey = 'behavior.maxRuntimeLogs';
 const _runtimeLogPollMsKey = 'behavior.runtimeLogPollMs';

@@ -20,6 +20,7 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
       release-tag: ${{ steps.read.outputs.release-tag }}
+      channel: ${{ steps.read.outputs.channel }}
 
     steps:
       - name: Checkout repository
@@ -33,6 +34,11 @@ jobs:
           echo "version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)" >> "$GITHUB_OUTPUT"
           # A rolling canary tag would let an old APK install a newer module.
           echo "release-tag=${RELEASE_TAG:-canary-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=canary" >> "$GITHUB_OUTPUT"
+          fi
 
   windows:
     needs: version
@@ -51,7 +57,7 @@ jobs:
         run: flutter gen-l10n
 
       - name: Build
-        run: flutter build windows --release
+        run: flutter build windows --release --dart-define=APP_CHANNEL=${{ needs.version.outputs.channel }}
 
       - name: Bundle the C++ runtime
         # The runner and the native libraries link the DLL runtime, which a
@@ -87,6 +93,7 @@ jobs:
 
   linux:
     name: Linux (${{ matrix.arch }})
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -127,7 +134,7 @@ jobs:
         run: flutter gen-l10n
 
       - name: Build
-        run: flutter build linux --release
+        run: flutter build linux --release --dart-define=APP_CHANNEL=${{ needs.version.outputs.channel }}
 
       - name: Package
         run: tool/package_linux.sh
@@ -253,7 +260,8 @@ jobs:
           # two ABIs. Declaring them here rather than as ndk.abiFilters in
           # build.gradle.kts is what AGP's split-per-abi configuration allows.
           flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 \
-            --dart-define="SERVICE_MODULE_RELEASE_TAG=$SERVICE_MODULE_RELEASE_TAG"
+            --dart-define="SERVICE_MODULE_RELEASE_TAG=$SERVICE_MODULE_RELEASE_TAG" \
+            --dart-define="APP_CHANNEL=${{ needs.version.outputs.channel }}"
 
       - name: Name the APKs
         env:
@@ -339,6 +347,43 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_TAG: ${{ needs.version.outputs.release-tag }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          if [ "$CHANNEL" = "stable" ]; then
+            python3 tool/generate_release_notes.py \
+              --mode stable \
+              --version "$VERSION" \
+              --output "$notes"
+          else
+            base=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+              --jq '[.[] | select(.draft == false and .prerelease == true and .tag_name != "'"$RELEASE_TAG"'")][0].tag_name // empty' \
+              || true)
+            if [ -z "$base" ]; then
+              base=$(git tag --sort=-creatordate | grep -Ev '^(canary-|natives$)' | head -n 1 || true)
+            fi
+            if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              base=""
+            fi
+            python3 tool/generate_release_notes.py \
+              --mode canary \
+              --base "$base" \
+              --head "$HEAD_SHA" \
+              --repo "$GITHUB_REPOSITORY" \
+              --output "$notes"
+          fi
+
       - name: Download the artifacts
         uses: actions/download-artifact@v4
         with:
@@ -357,3 +402,23 @@ jobs:
           release_name: ${{ github.event_name == 'workflow_dispatch' && 'Yukari Canary' || '' }}
           prerelease: ${{ github.event_name == 'workflow_dispatch' }}
           make_latest: ${{ github.event_name != 'workflow_dispatch' }}
+
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.version.outputs.release-tag }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          if [ -s "$notes" ]; then
+            gh release edit "$RELEASE_TAG" --notes-file "$notes"
+          fi
+
+      - name: Trigger website rebuild
+        env:
+          CF_PAGES_DEPLOY_HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$CF_PAGES_DEPLOY_HOOK" ]; then
+            echo "::notice::CF_PAGES_DEPLOY_HOOK is not set; skipping automatic website rebuild"
+            exit 0
+          fi
+          curl -fsS -X POST "$CF_PAGES_DEPLOY_HOOK"

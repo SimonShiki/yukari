@@ -48,6 +48,7 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
+    expect(settings.behavior.autoCheckUpdates.value, isFalse);
     expect(settings.behavior.logLevel.value, RuntimeLogLevel.off);
     expect(
       settings.behavior.maxRuntimeLogs.value,
@@ -75,6 +76,7 @@ void main() {
       'theme.mode': 'oled',
       'behavior.startOnBoot': true,
       'behavior.useSystemTray': false,
+      'behavior.autoCheckUpdates': true,
       'behavior.logLevel': 'debug',
       'behavior.maxRuntimeLogs': 500,
       'behavior.runtimeLogPollMs': 2000,
@@ -91,6 +93,7 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.oled);
     expect(settings.behavior.startOnBoot.value, isTrue);
     expect(settings.behavior.useSystemTray.value, isFalse);
+    expect(settings.behavior.autoCheckUpdates.value, isTrue);
     expect(settings.behavior.logLevel.value, RuntimeLogLevel.debug);
     expect(settings.behavior.maxRuntimeLogs.value, 500);
     expect(
@@ -129,6 +132,7 @@ void main() {
     expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
+    expect(settings.behavior.autoCheckUpdates.value, isFalse);
     expect(settings.behavior.logLevel.value, RuntimeLogLevel.off);
     expect(
       settings.behavior.maxRuntimeLogs.value,
@@ -243,6 +247,7 @@ void main() {
     expect(settings.theme.mode, isA<ReadonlySignal<ThemePreference>>());
     expect(settings.behavior.startOnBoot, isA<ReadonlySignal<bool>>());
     expect(settings.behavior.useSystemTray, isA<ReadonlySignal<bool>>());
+    expect(settings.behavior.autoCheckUpdates, isA<ReadonlySignal<bool>>());
     expect(settings.behavior.trayAvailable, isA<ReadonlySignal<bool>>());
     expect(settings.behavior.logLevel, isA<ReadonlySignal<RuntimeLogLevel>>());
     expect(settings.behavior.maxRuntimeLogs, isA<ReadonlySignal<int>>());

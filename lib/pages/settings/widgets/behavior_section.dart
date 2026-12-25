@@ -56,6 +56,15 @@ class BehaviorSection extends StatelessWidget {
                 ),
               ),
             SignalBuilder(
+              builder: (context) => SwitchSegment(
+                icon: Icons.system_update_rounded,
+                title: l10n.settingsAutoCheckUpdates,
+                subtitle: l10n.settingsAutoCheckUpdatesDescription,
+                value: controller.autoCheckUpdates.value,
+                onChanged: controller.setAutoCheckUpdates,
+              ),
+            ),
+            SignalBuilder(
               builder: (context) => SelectItem<RuntimeLogLevel>(
                 icon: Icons.article_outlined,
                 label: l10n.settingsLogLevel,

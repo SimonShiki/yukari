@@ -130,6 +130,12 @@ extension HomeActions on HomeController {
   /// Marks that Settings should focus the background service section.
   void requestServiceUpgrade() => active.focusServiceSection.value = true;
 
+  /// Hides the banner for [version] during this session.
+  void dismissUpdate(String version) => updates.dismissUpdateForSession(version);
+
+  /// Opens [url] only when it points to HTTPS on the official website.
+  Future<bool> openUpdateUrl(Uri url) => launchAllowedUpdateUri(url, _launchUrl);
+
   /// Releases the effect, the timer and every signal this controller created.
   void dispose() {
     if (_disposed) return;

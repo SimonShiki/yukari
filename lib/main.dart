@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'signals/locale.dart';
 import 'signals/runtime_logger.dart';
 import 'signals/settings.dart';
 import 'signals/system_color.dart';
+import 'signals/updates.dart';
 import 'system/android_system_ui.dart';
 import 'system/tray_controller.dart';
 import 'router.dart';
@@ -54,6 +56,9 @@ Future<void> main() async {
   launchSystemTray();
 
   runApp(const Yukari());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(startAutoUpdateCheck());
+  });
 }
 
 class Yukari extends StatelessWidget {

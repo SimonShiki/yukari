@@ -46,6 +46,14 @@ extension InterfaceSettingsActions on BackendSettingsController {
   void setUseSystemTray(bool useSystemTray) =>
       settings.behavior.setUseSystemTray(useSystemTray);
 
+  /// Whether startup checks the official website for new stable releases.
+  ReadonlySignal<bool> get autoCheckUpdates =>
+      settings.behavior.autoCheckUpdates;
+
+  /// Enables or disables automatic startup checks for stable releases.
+  void setAutoCheckUpdates(bool enabled) =>
+      settings.behavior.setAutoCheckUpdates(enabled);
+
   /// The process-wide EasyTier runtime log level.
   ReadonlySignal<RuntimeLogLevel> get logLevel => settings.behavior.logLevel;
 

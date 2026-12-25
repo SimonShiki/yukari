@@ -6,8 +6,10 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../controllers/about/about_controller.dart';
 import '../../l10n/l10n.dart';
+import '../../signals/locale.dart';
 import '../../widgets/link_list/link_list.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
+import '../../widgets/update_dialog/update_dialog.dart';
 
 /// The app icon declared in pubspec for the launcher.
 const String _logoAsset = 'assets/generated/yukari-with-background-1024.png';
@@ -56,6 +58,25 @@ class _AboutPageState extends State<AboutPage> {
     applicationIcon: const _AppLogo(size: 40),
   );
 
+  Future<void> _checkForUpdates() async {
+    final update = await _controller.checkForUpdates();
+    if (update == null || !mounted) return;
+    final action = await showUpdateDialog(
+      context,
+      update: update,
+      channelNotice: _controller.isStableBuild
+          ? null
+          : context.l10n.updateNonStableHint(_controller.channel),
+      onOpenLink: (url) => unawaited(_controller.openUpdateUrl(url)),
+    );
+    switch (action) {
+      case UpdateDialogAction.download:
+        await _controller.openUpdateUrl(update.pageUrlFor(appLocale.value));
+      case UpdateDialogAction.later:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -78,26 +99,49 @@ class _AboutPageState extends State<AboutPage> {
                       ),
                     ),
                   ),
-                  LinkList(
-                    entries: [
-                      LinkListEntry(
-                        icon: const Icon(Icons.language_rounded),
-                        label: l10n.aboutWebsite,
-                        onTap: _controller.openWebsite,
-                      ),
-                      LinkListEntry(
-                        // GitHub's mark is not in the Material icon font; the
-                        // source-code icon names the link just as clearly.
-                        icon: const Icon(Icons.code_rounded),
-                        label: l10n.aboutSourceCode,
-                        onTap: _controller.openSourceCode,
-                      ),
-                      LinkListEntry(
-                        icon: const Icon(Icons.description_outlined),
-                        label: l10n.aboutLicenses,
-                        onTap: _openLicenses,
-                      ),
-                    ],
+                  SignalBuilder(
+                    builder: (context) {
+                      final checking = _controller.checkingUpdates.value;
+                      return LinkList(
+                        entries: [
+                          LinkListEntry(
+                            icon: checking
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.system_update_rounded),
+                            label: l10n.aboutCheckUpdates,
+                            supportingText: checking
+                                ? l10n.aboutCheckingUpdates
+                                : null,
+                            onTap: checking
+                                ? () {}
+                                : () => unawaited(_checkForUpdates()),
+                          ),
+                          LinkListEntry(
+                            icon: const Icon(Icons.language_rounded),
+                            label: l10n.aboutWebsite,
+                            onTap: _controller.openWebsite,
+                          ),
+                          LinkListEntry(
+                            // GitHub's mark is not in the Material icon font; the
+                            // source-code icon names the link just as clearly.
+                            icon: const Icon(Icons.code_rounded),
+                            label: l10n.aboutSourceCode,
+                            onTap: _controller.openSourceCode,
+                          ),
+                          LinkListEntry(
+                            icon: const Icon(Icons.description_outlined),
+                            label: l10n.aboutLicenses,
+                            onTap: _openLicenses,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:signals/signals.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:yukari_core/backend/backend.dart';
 
@@ -11,10 +12,13 @@ import 'package:yukari_core/backend/ipc/ipc_endpoint.dart';
 import 'package:yukari_core/backend/service_version.dart' as service_meta;
 import 'package:yukari_core/models/models.dart';
 
+import '../../models/available_update.dart';
 import '../../signals/backend.dart' as active;
 import '../../signals/instances.dart' as running;
 import '../../signals/networks.dart';
 import '../../signals/runtime_logger.dart';
+import '../../signals/updates.dart' as updates;
+import '../../updates/update_checker.dart';
 
 import 'package:yukari_core/system/magic_dns.dart';
 
@@ -36,15 +40,18 @@ class HomeController with SignalScope {
     NetworkBackend? backend,
     this._probe,
     Future<int?> Function()? probeServiceVersion,
+    Future<bool> Function(Uri url)? launchUrl,
     this.refreshInterval = const Duration(seconds: 2),
   }) : _injected = backend,
-       _probeServiceVersion = probeServiceVersion ?? _runningServiceVersion;
+       _probeServiceVersion = probeServiceVersion ?? _runningServiceVersion,
+       _launchUrl = launchUrl ?? _launchUpdateExternally;
 
   final Duration refreshInterval;
 
   final NetworkBackend? _injected;
   final Future<NatProbe> Function()? _probe;
   final Future<int?> Function() _probeServiceVersion;
+  final Future<bool> Function(Uri url) _launchUrl;
 
   EffectCleanup? _effect;
   EffectCleanup? _timerEffect;
@@ -79,6 +86,10 @@ class HomeController with SignalScope {
 
   /// Whether the Home page shows the Runtime logs link above About.
   ReadonlySignal<bool> get showRuntimeLogs => runtimeLogsEnabled;
+
+  /// The newer stable release awaiting acknowledgement on Home, if any.
+  ReadonlySignal<AvailableUpdate?> get pendingUpdate =>
+      updates.pendingUpdateBanner;
 
   /// The service version bundled with this build of the app.
   int get latestServiceVersion => service_meta.serviceVersion;
@@ -183,3 +194,6 @@ class HomeController with SignalScope {
 Future<int?> _runningServiceVersion() async => runningServiceVersion(
   await IpcEndpoint.locate(active.serviceControl.dataDir),
 );
+
+Future<bool> _launchUpdateExternally(Uri url) =>
+    launchUrl(url, mode: LaunchMode.externalApplication);

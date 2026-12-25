@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/about/about_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/pages/about/about_page.dart';
+import 'package:yukari/signals/updates.dart';
+import 'package:yukari/updates/update_checker.dart';
 import 'package:yukari/widgets/snackbar/app_snackbar.dart';
 
 /// The app icon the About page must show, as declared in pubspec.
@@ -38,6 +41,8 @@ void main() {
     WidgetTester tester, {
     Future<String?> Function()? appVersion,
     Future<bool> Function(Uri url)? launch,
+    UpdateChecker? updateChecker,
+    String channel = 'stable',
   }) async {
     final messages = <String>[];
     final launched = <Uri>[];
@@ -52,6 +57,8 @@ void main() {
         launched.add(url);
         return launch?.call(url) ?? Future.value(true);
       },
+      updateChecker: updateChecker,
+      channel: channel,
     );
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -227,6 +234,94 @@ void main() {
       version.complete('1.2.3');
 
       await expectLater(loading, completes);
+    });
+  });
+
+  group('manual update check', () {
+    final strings = lookupAppLocalizations(const Locale('en'));
+
+    setUp(resetUpdateSignalsForTest);
+
+    UpdateChecker checkerWith({
+      required String remoteVersion,
+      bool fail = false,
+    }) => UpdateChecker(
+      appVersion: () async => '1.2.3',
+      fetchText: (uri, {required maxBytes}) async {
+        if (fail) throw StateError('network down');
+        if (uri.path.endsWith('/latest.json')) {
+          return jsonEncode({
+            'schemaVersion': 1,
+            'generatedAt': '2026-12-25T10:00:00Z',
+            'stable': {
+              'version': remoteVersion,
+              'pageUrl': {
+                'en': 'https://yukari.simonshiki.top/changelog#$remoteVersion',
+                'zh': 'https://yukari.simonshiki.top/zh/changelog#$remoteVersion',
+              },
+              'changelogUrl': {
+                'en':
+                    'https://yukari.simonshiki.top/updates/changelogs/$remoteVersion.en.json',
+                'zh':
+                    'https://yukari.simonshiki.top/updates/changelogs/$remoteVersion.zh.json',
+              },
+            },
+          });
+        }
+        return jsonEncode({'schemaVersion': 1, 'markdown': '* Release note'});
+      },
+    );
+
+    testWidgets('shows up-to-date message when no newer release exists', (
+      tester,
+    ) async {
+      final about = await pumpAbout(
+        tester,
+        updateChecker: checkerWith(remoteVersion: '1.2.3'),
+      );
+
+      await tester.tap(find.text(strings.aboutCheckUpdates));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(about.messages, [strings.updateUpToDate]);
+    });
+
+    testWidgets('opens the update dialog and website on manual check', (
+      tester,
+    ) async {
+      final about = await pumpAbout(
+        tester,
+        updateChecker: checkerWith(remoteVersion: '1.4.0'),
+      );
+
+      await tester.tap(find.text(strings.aboutCheckUpdates));
+      await tester.pumpAndSettle();
+
+      expect(find.text(strings.updateDialogTitle('1.4.0')), findsOneWidget);
+      expect(find.text('Release note'), findsOneWidget);
+
+      await tester.tap(find.text(strings.updateDownloadOnWebsite));
+      await tester.pumpAndSettle();
+
+      expect(about.launched, [
+        Uri.parse('https://yukari.simonshiki.top/changelog#1.4.0'),
+      ]);
+    });
+
+    testWidgets('reports errors on manual check', (tester) async {
+      final about = await pumpAbout(
+        tester,
+        updateChecker: checkerWith(remoteVersion: '1.4.0', fail: true),
+      );
+
+      await tester.tap(find.text(strings.aboutCheckUpdates));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(about.messages, [
+        strings.updateCheckFailed('Bad state: network down'),
+      ]);
     });
   });
 }
