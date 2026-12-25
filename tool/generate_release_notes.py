@@ -77,7 +77,8 @@ def render_canary_notes(
 ) -> str:
     lines: list[str] = [
         "> Automated canary build generated from recent commits. "
-        "Not checked by the in-app updater.",
+        "> Canary build can be very unstable and may contain breaking changes,",
+        "> Be cautious before downloading.",
         "",
     ]
     grouped: dict[str, list[str]] = {key: [] for key, _ in SECTIONS}
