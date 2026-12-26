@@ -1042,7 +1042,7 @@
   "aclStatsUnavailableMessage": "当前运行的 EasyTier 后端未返回 ACL 运行态统计信息。",
   "aclStatsLoadFailed": "加载 ACL 统计失败",
   "settingsAutoCheckUpdates": "自动检查更新",
-  "settingsAutoCheckUpdatesDescription": "启动时检查正式版更新",
+  "settingsAutoCheckUpdatesDescription": "启动时检查更新",
   "aboutCheckUpdates": "检查更新",
   "aboutCheckingUpdates": "正在检查…",
   "updateBannerTitle": "发现新版本：{version}，点击查看",
@@ -1051,7 +1051,6 @@
   "updateNoNotes": "请前往官网查看完整更新日志。",
   "updateLater": "稍后",
   "updateDownloadOnWebsite": "前往官网下载",
-  "updateUpToDate": "已是最新正式版。",
-  "updateCheckFailed": "检查更新失败：{error}",
-  "updateNonStableHint": "当前为 {channel} 构建，仅与正式版对比。"
+  "updateUpToDate": "已是最新版本。",
+  "updateCheckFailed": "检查更新失败：{error}"
 }

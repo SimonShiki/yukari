@@ -64,9 +64,6 @@ class _AboutPageState extends State<AboutPage> {
     final action = await showUpdateDialog(
       context,
       update: update,
-      channelNotice: _controller.isStableBuild
-          ? null
-          : context.l10n.updateNonStableHint(_controller.channel),
       onOpenLink: (url) => unawaited(_controller.openUpdateUrl(url)),
     );
     switch (action) {

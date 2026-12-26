@@ -67,7 +67,7 @@ const EN_STRINGS: ChangelogStrings = {
     emptyStableHint: 'Check GitHub Releases for available builds.',
     canaryWarningTitle: 'Unstable development builds',
     canaryWarningBody:
-        'Canary builds are generated automatically from recent commits and are not checked by the in-app updater. When signing secrets are unavailable, canary APKs may be debug-signed. Notes below come directly from commit messages in English.',
+        'Canary builds are generated automatically from recent commits. When signing secrets are unavailable, canary APKs may be debug-signed. Notes below come directly from commit messages in English.',
     canaryLatestBadge: 'Latest Canary',
     canaryNotesHeading: 'Changes',
     canaryHistorySummary: count => `Previous canary builds (${count})`,
@@ -106,7 +106,7 @@ const ZH_STRINGS: ChangelogStrings = {
     emptyStableHint: '请前往 GitHub Releases 查看可用构建。',
     canaryWarningTitle: '不稳定的开发构建',
     canaryWarningBody:
-        'Canary 构建由最新提交生成，应用内置更新器不会自动检查此通道。在未配置签名密钥时，Canary APK 可能使用 debug 签名。以下变更日志直接来自英文提交记录。',
+        'Canary 构建由最新提交生成。在未配置签名密钥时，Canary APK 可能使用 debug 签名。以下变更日志直接来自英文提交记录。',
     canaryLatestBadge: '最新 Canary',
     canaryNotesHeading: '变更内容',
     canaryHistorySummary: count => `更早的 Canary 构建 (${count})`,

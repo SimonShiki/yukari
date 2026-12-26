@@ -2452,7 +2452,7 @@
   "@settingsAutoCheckUpdates": {
     "description": "Toggle in Settings > Behavior enabling startup checks for official stable releases"
   },
-  "settingsAutoCheckUpdatesDescription": "Check for stable releases at launch",
+  "settingsAutoCheckUpdatesDescription": "Check for updates at launch",
   "@settingsAutoCheckUpdatesDescription": {
     "description": "Supporting text explaining the privacy posture and behavior of the automatic update check"
   },
@@ -2498,7 +2498,7 @@
   "@updateDownloadOnWebsite": {
     "description": "Primary action opening the official Yukari changelog page in an external browser"
   },
-  "updateUpToDate": "You are on the latest stable version.",
+  "updateUpToDate": "You are up to date.",
   "@updateUpToDate": {
     "description": "Snackbar shown after a manual update check finds no newer stable release"
   },
@@ -2507,15 +2507,6 @@
     "description": "Snackbar shown when a manual update check fails",
     "placeholders": {
       "error": {
-        "type": "String"
-      }
-    }
-  },
-  "updateNonStableHint": "This is a {channel} build (checks compare stable releases only).",
-  "@updateNonStableHint": {
-    "description": "Notice shown when manually checking for updates from a canary or dev build",
-    "placeholders": {
-      "channel": {
         "type": "String"
       }
     }

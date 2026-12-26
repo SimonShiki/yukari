@@ -42,7 +42,6 @@ void main() {
     Future<String?> Function()? appVersion,
     Future<bool> Function(Uri url)? launch,
     UpdateChecker? updateChecker,
-    String channel = 'stable',
   }) async {
     final messages = <String>[];
     final launched = <Uri>[];
@@ -58,7 +57,6 @@ void main() {
         return launch?.call(url) ?? Future.value(true);
       },
       updateChecker: updateChecker,
-      channel: channel,
     );
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -300,6 +298,7 @@ void main() {
 
       expect(find.text(strings.updateDialogTitle('1.4.0')), findsOneWidget);
       expect(find.text('Release note'), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
 
       await tester.tap(find.text(strings.updateDownloadOnWebsite));
       await tester.pumpAndSettle();

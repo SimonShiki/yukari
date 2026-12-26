@@ -13,7 +13,6 @@ Future<UpdateDialogAction> showUpdateDialog(
   BuildContext context, {
   required AvailableUpdate update,
   required void Function(Uri url) onOpenLink,
-  String? channelNotice,
 }) async =>
     await showDialog<UpdateDialogAction>(
       context: context,
@@ -36,13 +35,6 @@ Future<UpdateDialogAction> showUpdateDialog(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 10,
                   children: [
-                    if (channelNotice != null)
-                      _NoticeBox(
-                        color: scheme.secondaryContainer,
-                        foreground: scheme.onSecondaryContainer,
-                        icon: Icons.info_outline_rounded,
-                        text: channelNotice,
-                      ),
                     if (update.changelogIsFallback)
                       _NoticeBox(
                         color: scheme.surfaceContainerHighest,

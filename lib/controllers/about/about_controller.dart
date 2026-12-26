@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/available_update.dart';
 import '../../signals/locale.dart';
 import '../../signals/updates.dart' as updates;
-import '../../updates/app_channel.dart';
 import '../../updates/update_checker.dart';
 
 /// The About page's state: the installed app version, and the repository link.
@@ -20,10 +19,8 @@ class AboutController {
     Future<String?> Function()? appVersion,
     Future<bool> Function(Uri url)? launch,
     this._updateChecker,
-    String? channel,
   }) : _appVersion = appVersion ?? _installedVersion,
-       _launch = launch ?? _launchExternally,
-       _channel = channel ?? appChannel;
+       _launch = launch ?? _launchExternally;
 
   /// Reports a user-visible outcome; the page shows it in a snackbar.
   final void Function(String message) showMessage;
@@ -31,7 +28,6 @@ class AboutController {
   final Future<String?> Function() _appVersion;
   final Future<bool> Function(Uri url) _launch;
   final UpdateChecker? _updateChecker;
-  final String _channel;
 
   /// Where Yukari's source code lives.
   static final Uri repository = Uri.parse(
@@ -46,12 +42,6 @@ class AboutController {
 
   /// Whether a manual update check is currently in flight.
   final checkingUpdates = signal<bool>(false);
-
-  /// Build channel shown when checking updates from a canary/dev build.
-  String get channel => _channel;
-
-  /// Whether this build is an official stable release.
-  bool get isStableBuild => isStableChannel(_channel);
 
   bool _disposed = false;
 
@@ -100,11 +90,7 @@ class AboutController {
         case UpdateCheckAvailable(:final update):
           return update;
         case UpdateCheckUpToDate():
-          showMessage(
-            isStableBuild
-                ? l10n.value.updateUpToDate
-                : l10n.value.updateNonStableHint(_channel),
-          );
+          showMessage(l10n.value.updateUpToDate);
           return null;
         case UpdateCheckFailed(:final error):
           showMessage(l10n.value.updateCheckFailed('$error'));
