@@ -10,7 +10,7 @@ set_allowedarchs(
     "android|x86_64"
 )
 
-local easytier_version = "0.1.0"
+local easytier_version = "2.7.2-f7186de7"
 local rust_version = "1.95.0"
 local android_api = "24"
 
@@ -90,7 +90,7 @@ package("yukari-ffi")
     set_homepage("https://github.com/EasyTier/EasyTier")
     set_license("LGPL-3.0")
     add_urls("https://github.com/EasyTier/EasyTier.git", {submodules = false})
-    add_versions(easytier_version, "a8777d447d9070e8ad3f1d4630f4ddb93bd50433")
+    add_versions(easytier_version, "f7186de73ef4fbd63f1c0b778fbd56919977058a")
     add_deps("protobuf-tools 35.1", {host = true, private = true})
 
     if is_plat("windows") then
@@ -173,7 +173,6 @@ package("yukari-ffi")
             envs.CC_x86_64_pc_windows_msvc = cl
             envs.CXX_x86_64_pc_windows_msvc = cl
             envs.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = link
-            envs.LIB = path.join(os.curdir(), "easytier", "third_party", "x86_64") .. path.envsep() .. (os.getenv("LIB") or "")
             envs.RUSTFLAGS = "-C target-feature=+crt-static"
             envs.VC_LTL = package:resourcedir("vc-ltl")
             envs.YY_THUNKS = package:resourcedir("yy-thunks")
@@ -248,7 +247,7 @@ package("yukari-ffi")
         local output_dir = package:is_plat("windows") and "bin" or "lib"
         os.cp(path.join(cargo_target_dir, config.triple, profile, config.library), package:installdir(output_dir))
         if package:is_plat("windows") then
-            for _, runtime_file in ipairs({"Packet.dll", "wintun.dll", "WinDivert64.sys"}) do
+            for _, runtime_file in ipairs({"wintun.dll"}) do
                 os.cp(path.join(os.curdir(), "easytier", "third_party", "x86_64", runtime_file),
                     package:installdir(output_dir))
             end
@@ -267,7 +266,7 @@ target("yukari_ffi")
         os.mkdir(path.directory(target:targetfile()))
         os.cp(path.join(package:installdir(), source_dir, path.filename(target:targetfile())), target:targetfile())
         if is_plat("windows") then
-            for _, runtime_file in ipairs({"Packet.dll", "wintun.dll", "WinDivert64.sys"}) do
+            for _, runtime_file in ipairs({"wintun.dll"}) do
                 local runtime_path = path.join(package:installdir(), source_dir, runtime_file)
                 if os.isfile(runtime_path) then
                     os.cp(runtime_path, path.directory(target:targetfile()))

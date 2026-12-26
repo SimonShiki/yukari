@@ -384,23 +384,11 @@ jobs:
           file: artifacts/android-x86_64-libyukari_ffi.so/libyukari_ffi.so
           asset_name: android-x86_64-libyukari_ffi.so
 
-      - name: Upload Windows Packet.dll
-        uses: ./.github/actions/upload-native-asset
-        with:
-          file: artifacts/windows-x64-yukari_ffi.dll/Packet.dll
-          asset_name: Packet.dll
-
       - name: Upload Windows wintun.dll
         uses: ./.github/actions/upload-native-asset
         with:
           file: artifacts/windows-x64-yukari_ffi.dll/wintun.dll
           asset_name: wintun.dll
-
-      - name: Upload Windows WinDivert64.sys
-        uses: ./.github/actions/upload-native-asset
-        with:
-          file: artifacts/windows-x64-yukari_ffi.dll/WinDivert64.sys
-          asset_name: WinDivert64.sys
 
       - name: Upload the native version manifest
         uses: ./.github/actions/upload-native-asset

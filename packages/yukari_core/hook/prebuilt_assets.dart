@@ -10,11 +10,7 @@ final Uri nativeVersionManifestUrl = Uri.parse(
 );
 
 /// The Windows runtime libraries EasyTier loads next to `yukari_ffi.dll`.
-const List<String> windowsRuntimeLibraries = <String>[
-  'Packet.dll',
-  'wintun.dll',
-  'WinDivert64.sys',
-];
+const List<String> windowsRuntimeLibraries = <String>['wintun.dll'];
 
 /// Returns the prebuilt library published as [assetName] when it was built from
 /// [fingerprint], downloading it into [cacheDirectory] under [fileName] if
