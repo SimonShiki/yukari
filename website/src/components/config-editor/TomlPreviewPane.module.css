@@ -37,7 +37,7 @@
 .title {
     margin: 0;
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     color: var(--md-sys-color-on-surface);
 }
 
@@ -83,7 +83,7 @@
 }
 
 .errorField {
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }
 
 .codeScroll {
@@ -93,7 +93,6 @@
     max-height: min(65dvh, 42rem);
     background: var(--md-sys-color-surface-container-lowest);
     color: var(--md-sys-color-on-surface);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.8125rem;
     line-height: 1.55;
     tab-size: 4;

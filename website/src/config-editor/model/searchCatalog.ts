@@ -103,11 +103,7 @@ export function searchConfigCatalog(
     query: string,
     limit = 12
 ): ConfigSearchEntry[] {
-    const tokens = query
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean);
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
     if (tokens.length === 0) {
         return [];

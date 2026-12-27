@@ -93,7 +93,10 @@ export function ListenerDialog(props: ListenerDialogProps) {
     const portError = () =>
         dynamicPort()
             ? null
-            : formatValidationError(validatePort(port(), strings().advanced.listenerPort, allowDynamicPort()), strings());
+            : formatValidationError(
+                  validatePort(port(), strings().advanced.listenerPort, allowDynamicPort()),
+                  strings()
+              );
 
     const handleSave = () => {
         setSubmitted(true);

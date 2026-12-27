@@ -94,7 +94,7 @@
     color: var(--md-sys-color-on-surface);
     font-family: var(--sb-font-headings);
     font-size: 1.125rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-heading);
     letter-spacing: -0.01em;
     border-radius: var(--md-sys-shape-corner-sm);
     padding: 0.25rem 0.5rem;
@@ -188,7 +188,7 @@
 .sectionTrigger h6 {
     margin: 0;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     line-height: 1.25rem;
     letter-spacing: 0.01em;
 }
@@ -232,7 +232,6 @@
 .drawerLinkActive {
     background: var(--md-sys-color-secondary-container);
     color: var(--md-sys-color-on-secondary-container);
-    font-weight: 600;
 }
 
 .drawerLinkActive:hover,

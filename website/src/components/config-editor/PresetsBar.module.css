@@ -25,7 +25,7 @@
 .heading {
     margin: 0;
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     color: var(--md-sys-color-on-surface);
 }
 
@@ -126,7 +126,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     font-size: 0.9375rem;
     color: var(--md-sys-color-primary);
 }
@@ -162,7 +162,7 @@
 
 .optimizersLabel {
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     color: var(--md-sys-color-on-surface-variant);
     margin-inline-end: 0.25rem;
 }

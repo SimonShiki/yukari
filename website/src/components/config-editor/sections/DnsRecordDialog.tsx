@@ -2,11 +2,7 @@ import { createEffect, createSignal } from 'solid-js';
 import IconPriceTag3Line from '~icons/ri/price-tag-3-line';
 import { formatValidationError } from '../../../config-editor/i18n/index';
 import { DNS_RECORD_TYPES, type DnsRecord, type DnsRecordType } from '../../../config-editor/model/types';
-import {
-    validateDnsRecordName,
-    validateDnsRecordValue,
-    validateDnsTtl
-} from '../../../config-editor/model/validator';
+import { validateDnsRecordName, validateDnsRecordValue, validateDnsTtl } from '../../../config-editor/model/validator';
 import { useConfigEditor } from '../../../config-editor/store/context';
 import { Button } from '../../common/Button';
 import { Dialog } from '../../common/Dialog';

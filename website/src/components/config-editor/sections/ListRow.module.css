@@ -71,7 +71,7 @@
 .entrySub {
     font-size: 0.8125rem;
     color: var(--md-sys-color-on-surface-variant);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--sb-font-mono);
     word-break: break-all;
 }
 

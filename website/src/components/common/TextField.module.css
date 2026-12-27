@@ -127,7 +127,7 @@
 }
 
 .monospace {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--sb-font-mono);
     font-size: 0.9375rem;
 }
 

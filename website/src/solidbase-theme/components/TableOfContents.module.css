@@ -9,8 +9,9 @@
 
 .heading {
     padding: 0 0.75rem;
+    font-family: var(--sb-font-headings);
     font-size: 0.75rem;
-    font-weight: 500;
+    font-weight: var(--sb-font-weight-emphasis);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--md-sys-color-on-surface-variant);
@@ -78,7 +79,7 @@
 
 .link:is(:target-current, .linkActive) {
     anchor-name: --toc-active;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     color: var(--md-sys-color-on-surface);
 }
 

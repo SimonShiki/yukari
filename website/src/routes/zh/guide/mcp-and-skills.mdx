@@ -46,12 +46,12 @@ claude mcp add yukari -- yukari-cli mcp --allow-write
 
 ```json
 {
-  "mcpServers": {
-    "yukari": {
-      "command": "yukari-cli",
-      "args": ["mcp"]
+    "mcpServers": {
+        "yukari": {
+            "command": "yukari-cli",
+            "args": ["mcp"]
+        }
     }
-  }
 }
 ```
 
@@ -61,12 +61,12 @@ claude mcp add yukari -- yukari-cli mcp --allow-write
 
 ```json
 {
-  "mcpServers": {
-    "yukari": {
-      "command": "yukari-cli",
-      "args": ["mcp", "--allow-write"]
+    "mcpServers": {
+        "yukari": {
+            "command": "yukari-cli",
+            "args": ["mcp", "--allow-write"]
+        }
     }
-  }
 }
 ```
 
@@ -86,18 +86,18 @@ Skill 的完整定义和工具参考存放在 [yukari-skills 仓库](https://git
 
 ### 只读工具（默认启用）
 
-| 工具名 | 用途 |
-| --- | --- |
-| `yukari_get_status` | 查看后台服务的运行状态、版本信息，以及保存的和运行中的网络数量。 |
-| `yukari_inspect_network` | 查看脱敏后的网络配置、本地虚拟 IP、各节点延迟与连接方式、子网代理、端口转发和近期事件。 |
-| `yukari_diagnose_connectivity` | 查看服务连通性、本地端口冲突、策略违规、失败实例和中继比例等诊断信息。|
-| `yukari_validate_config` | 校验 EasyTier TOML 或 Yukari JSON 的语法、字段、端口冲突与安全策略。 |
+| 工具名                         | 用途                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `yukari_get_status`            | 查看后台服务的运行状态、版本信息，以及保存的和运行中的网络数量。                        |
+| `yukari_inspect_network`       | 查看脱敏后的网络配置、本地虚拟 IP、各节点延迟与连接方式、子网代理、端口转发和近期事件。 |
+| `yukari_diagnose_connectivity` | 查看服务连通性、本地端口冲突、策略违规、失败实例和中继比例等诊断信息。                  |
+| `yukari_validate_config`       | 校验 EasyTier TOML 或 Yukari JSON 的语法、字段、端口冲突与安全策略。                    |
 
 ### 写入工具（仅在加上 `--allow-write` 时启用）
 
-| 工具名 | 用途 |
-| --- | --- |
-| `yukari_set_network_state` | 通过 IPC 启动、停止或重启网络。 |
-| `yukari_create_network` | 按结构化参数新建网络，或直接导入 TOML / JSON 配置。 |
-| `yukari_update_network` | 按字段增量更新网络。 |
-| `yukari_delete_network` | 删除已保存的网络。 |
+| 工具名                     | 用途                                                |
+| -------------------------- | --------------------------------------------------- |
+| `yukari_set_network_state` | 通过 IPC 启动、停止或重启网络。                     |
+| `yukari_create_network`    | 按结构化参数新建网络，或直接导入 TOML / JSON 配置。 |
+| `yukari_update_network`    | 按字段增量更新网络。                                |
+| `yukari_delete_network`    | 删除已保存的网络。                                  |

@@ -515,9 +515,7 @@ export function parseEasyTierToml(tomlContent: string): ParsedTomlResult {
                     destinationAddress: asString(item.dst_addr),
                     ...(typeof item.comment === 'string' ? { comment: item.comment } : {})
                 } as PortForward;
-                lines.push(
-                    formatPortForward(forward)
-                );
+                lines.push(formatPortForward(forward));
                 if (forward.comment) state.portForwardComments.push(forward);
             }
         }
@@ -832,14 +830,24 @@ export function serializeEasyTierToml(state: EditorState): string {
             proto: f.protocol,
             bind_addr: f.bindAddress,
             dst_addr: f.destinationAddress,
-            ...(oldForwards.splice(oldForwards.findIndex(old =>
-                old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
-                old.bindAddress === f.bindAddress &&
-                old.destinationAddress === f.destinationAddress
-            ), 1)[0]?.comment ? { comment: state.portForwardComments.find(old =>
-                old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
-                old.bindAddress === f.bindAddress && old.destinationAddress === f.destinationAddress
-            )?.comment } : {})
+            ...(oldForwards.splice(
+                oldForwards.findIndex(
+                    old =>
+                        old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
+                        old.bindAddress === f.bindAddress &&
+                        old.destinationAddress === f.destinationAddress
+                ),
+                1
+            )[0]?.comment
+                ? {
+                      comment: state.portForwardComments.find(
+                          old =>
+                              old.protocol.toLowerCase() === f.protocol.toLowerCase() &&
+                              old.bindAddress === f.bindAddress &&
+                              old.destinationAddress === f.destinationAddress
+                      )?.comment
+                  }
+                : {})
         })),
         tcp_whitelist: splitLines(state.tcpWhitelistText),
         udp_whitelist: splitLines(state.udpWhitelistText),

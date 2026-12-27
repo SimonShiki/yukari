@@ -2,7 +2,7 @@
     margin: 0;
     font-family: var(--sb-font-headings);
     font-size: clamp(1.375rem, 2.8vw, 1.95rem);
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-heading);
     line-height: 1.65;
     color: var(--md-sys-color-on-surface);
     max-width: 44rem;

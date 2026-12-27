@@ -41,7 +41,6 @@
 
 .tab[aria-selected='true'] {
     color: var(--md-sys-color-primary);
-    font-weight: 600;
 }
 
 .tab::after {
@@ -87,5 +86,5 @@
     background: var(--md-sys-color-error-container);
     color: var(--md-sys-color-on-error-container);
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }

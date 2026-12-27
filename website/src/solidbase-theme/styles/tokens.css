@@ -27,6 +27,8 @@ html,
     --sb-background-color: var(--md-sys-color-surface);
     --sb-heading-color: var(--md-sys-color-on-surface);
     --sb-text-color: var(--md-sys-color-on-surface);
+    --sb-font-weight-heading: 400;
+    --sb-font-weight-emphasis: 500;
     --sb-active-link-color: var(--md-sys-color-primary);
     --sb-link-underline-color: var(--md-sys-color-primary-container);
     --sb-code-background-color: var(--md-sys-color-surface-container-low);

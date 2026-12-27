@@ -72,7 +72,7 @@
 .groupTitle {
     margin: 0 0 0.5rem;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     letter-spacing: 0.02em;
     color: var(--md-sys-color-on-surface-variant);
 }
@@ -150,7 +150,7 @@
     color: var(--md-sys-color-on-surface-variant);
     border-radius: var(--md-sys-shape-corner-full);
     padding: 0.25rem 0.625rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--sb-font-mono);
     font-size: 0.75rem;
     cursor: pointer;
     transition:

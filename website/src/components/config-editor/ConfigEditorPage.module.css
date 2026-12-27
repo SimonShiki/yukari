@@ -26,9 +26,7 @@
 
 .title {
     margin: 0;
-    font-family: var(--sb-font-headings);
     font-size: clamp(1.75rem, 3vw, 2.25rem);
-    font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.15;
     color: var(--md-sys-color-on-surface);

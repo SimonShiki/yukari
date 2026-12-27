@@ -80,7 +80,7 @@
 
 .valueText {
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
     color: var(--md-sys-color-primary);
     flex-shrink: 0;
     text-align: right;
@@ -171,7 +171,6 @@
     border-radius: 0.75rem;
     background: var(--md-sys-color-secondary-container);
     color: var(--md-sys-color-on-secondary-container);
-    font-weight: 600;
 }
 
 .checkmark {

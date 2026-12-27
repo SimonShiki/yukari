@@ -13,7 +13,6 @@
     max-width: 720px;
     height: auto;
     margin: 0 auto;
-    font-family: var(--sb-font-sans, Inter, system-ui, sans-serif);
 }
 
 .groupBox {
@@ -26,7 +25,7 @@
 .groupLabel {
     fill: var(--md-sys-color-on-surface-variant);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }
 
 .nodeCard {
@@ -50,26 +49,26 @@
 .title {
     fill: var(--md-sys-color-on-surface);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }
 
 .titlePrimary {
     fill: var(--md-sys-color-on-secondary-container);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }
 
 .mono {
     fill: var(--md-sys-color-on-surface-variant);
-    font-family: var(--sb-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+    font-family: var(--sb-font-mono);
     font-size: 11.5px;
 }
 
 .monoPrimary {
     fill: var(--md-sys-color-primary);
-    font-family: var(--sb-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+    font-family: var(--sb-font-mono);
     font-size: 11.5px;
-    font-weight: 500;
+    font-weight: var(--sb-font-weight-emphasis);
 }
 
 .caption {
@@ -105,5 +104,5 @@
 .pillText {
     fill: var(--md-sys-color-on-secondary-container);
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: var(--sb-font-weight-emphasis);
 }
