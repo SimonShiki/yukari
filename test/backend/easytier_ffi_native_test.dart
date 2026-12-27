@@ -12,6 +12,8 @@ import 'package:yukari_core/bindings/generated/easytier.g.dart' as native;
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/network_config_patch.dart';
 
+import '../async_support.dart';
+
 native.YukariResult _makeResult(
   Arena arena, {
   required int status,
@@ -33,6 +35,26 @@ native.YukariResult _makeResult(
   }
   return result.ref;
 }
+
+/// Waits until the background-started instance [name] reaches EasyTier's
+/// `Running` state, where `PatchConfig` is accepted.
+///
+/// EasyTier reports `running = true` while `Starting`, and only populates
+/// `my_node_info` once `is_ready()` holds.
+Future<void> _waitForInstanceReady(String name) => waitFor(() async {
+  final info = collectInstanceInfo(name);
+  if (info != null) {
+    final error = info['error_msg'];
+    if (error is String && error.isNotEmpty) {
+      throw StateError('Instance "$name" failed to start: $error');
+    }
+    if (info['running'] == true && info['my_node_info'] != null) {
+      return true;
+    }
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+  return false;
+});
 
 void main() {
   group('consumeNativeResult', () {
@@ -287,48 +309,62 @@ void main() {
       expect(collectNetworkInfos().containsKey(name), isFalse);
     });
 
-    test('patchNetworkConfig updates running instance without restarting', () {
-      final name = 'ffi-patch-test-${DateTime.now().microsecondsSinceEpoch}';
-      addTearDown(stopAllNetworkInstances);
+    test(
+      'patchNetworkConfig updates running instance without restarting',
+      () async {
+        final name = 'ffi-patch-test-${DateTime.now().microsecondsSinceEpoch}';
+        addTearDown(stopAllNetworkInstances);
 
-      runNetworkInstance(
-        'instance_name = "$name"\n'
-        'hostname = "before-patch"\n'
-        '[network_identity]\n'
-        'network_name = "patch-net"\n'
-        '[flags]\n'
-        'no_tun = true\n',
-      );
+        runNetworkInstance(
+          'instance_name = "$name"\n'
+          'hostname = "before-patch"\n'
+          '[network_identity]\n'
+          'network_name = "patch-net"\n'
+          '[flags]\n'
+          'no_tun = true\n',
+        );
+        await _waitForInstanceReady(name);
 
-      patchNetworkConfig(name, {
-        'hostname': 'after-patch',
-        'connectors': [
-          {
-            'action': 'ADD',
-            'url': {'url': 'tcp://127.0.0.1:19992'},
-          },
-        ],
-        'enable_manual_routes': true,
-        'routes': [
-          {
-            'action': 'ADD',
-            'cidr': {
-              'address': {'addr': 0x0a000000},
-              'network_length': 24,
+        patchNetworkConfig(name, {
+          'hostname': 'after-patch',
+          'connectors': [
+            {
+              'action': 'ADD',
+              'url': {'url': 'tcp://127.0.0.1:19992'},
             },
-          },
-        ],
-        'dns': {'domain': 'patch.local', 'zone': <Object?>[]},
-        'disable_relay_data': true,
-      });
+          ],
+          'enable_manual_routes': true,
+          'routes': [
+            {
+              'action': 'ADD',
+              'cidr': {
+                'address': {'addr': 0x0a000000},
+                'network_length': 24,
+              },
+            },
+          ],
+          'dns': {'domain': 'patch.local', 'zone': <Object?>[]},
+          'disable_relay_data': true,
+        });
 
-      final info = collectNetworkInfos()[name];
-      expect(info, isNotNull);
-      final myNode = info!['my_node_info'] as Map<String, Object?>;
-      expect(myNode['hostname'], 'after-patch');
-      final events = (info['events'] as List<Object?>).cast<String>();
-      expect(events.any((e) => e.contains('ConfigPatched')), isTrue);
-    });
+        Map<String, Object?>? info;
+        await waitFor(() async {
+          info = collectNetworkInfos()[name];
+          final events = (info?['events'] as List<Object?>?)?.cast<String>();
+          if (events != null &&
+              events.any((e) => e.contains('ConfigPatched'))) {
+            return true;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return false;
+        });
+        expect(info, isNotNull);
+        final myNode = info!['my_node_info'] as Map<String, Object?>;
+        expect(myNode['hostname'], 'after-patch');
+        final events = (info!['events'] as List<Object?>).cast<String>();
+        expect(events.any((e) => e.contains('ConfigPatched')), isTrue);
+      },
+    );
 
     test(
       'patches ACL + whitelist and reads getAclStats across multiple instances',
@@ -352,6 +388,8 @@ void main() {
           '[flags]\n'
           'no_tun = true\n',
         );
+        await _waitForInstanceReady(nameA);
+        await _waitForInstanceReady(nameB);
 
         final base = Network()..networkName = 'acl-net-a';
         final withAcl = base.copy()
@@ -435,6 +473,7 @@ void main() {
         expect(info, isNotNull);
         expect(info!.containsKey('running'), isTrue);
 
+        await _waitForInstanceReady(name);
         patchNetworkConfig(name, {'hostname': 'after'});
         final drained = drainInstanceEvents(name, afterSeq: 0, limit: 200);
         expect(drained, isNotNull);
