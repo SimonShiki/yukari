@@ -5,6 +5,8 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../../controllers/networks/acl_stats_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/byte_units.dart';
+import '../../../utils/design_tokens.dart';
+import '../../../widgets/card_surface/card_surface.dart';
 
 /// Flat 3-metric overview strip for runtime ACL hit statistics.
 class AclStatsOverviewStrip extends StatelessWidget {
@@ -15,11 +17,7 @@ class AclStatsOverviewStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainer,
-      borderRadius: const BorderRadius.all(Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
+    return CardSurface(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Row(
@@ -73,6 +71,7 @@ class _Metric extends StatelessWidget {
           value,
           style: theme.emphasizedTextTheme.titleMedium?.copyWith(
             color: colors.onSurface,
+            fontFeatures: tabularFigures,
           ),
         ),
         Text(

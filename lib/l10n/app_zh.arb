@@ -1052,5 +1052,16 @@
   "updateLater": "稍后",
   "updateDownloadOnWebsite": "前往官网下载",
   "updateUpToDate": "已是最新版本。",
-  "updateCheckFailed": "检查更新失败：{error}"
+  "updateCheckFailed": "检查更新失败：{error}",
+  "homeCopyIp": "复制 IP",
+  "homeIpCopied": "已复制 {address}",
+  "updateBannerDismiss": "关闭更新提示",
+  "bookmarksAddMenu": "添加书签",
+  "bookmarksCloseMenu": "关闭菜单",
+  "advancedFilterHint": "筛选高级设置",
+  "advancedFilterNoResults": "没有匹配的设置",
+  "advancedCustomizedCount": "已自定义 {count} 项",
+  "networkCardPeers": "{count} 个节点",
+  "aclToggleChain": "启用规则链 {name}",
+  "aclToggleRule": "启用规则 {name}"
 }

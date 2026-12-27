@@ -8,9 +8,16 @@ import 'editor_fields.dart';
 
 /// STUN Servers, for NAT traversal.
 class AdvancedStunSection extends StatelessWidget {
-  const AdvancedStunSection({super.key, required this.controller});
+  const AdvancedStunSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +26,11 @@ class AdvancedStunSection extends StatelessWidget {
     const hint = 'stun.example.com:3478';
     return FormSection(
       title: l10n.advancedStunServers,
-      icon: Icons.cloud_sync,
+      icon: Icons.cloud_sync_rounded,
       description: l10n.advancedStunDescription,
       collapsible: true,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorLinesField(
           label: l10n.advancedStunServers,

@@ -32,7 +32,7 @@ class NetworkCardMenu extends StatelessWidget {
     tooltip: context.l10n.cardMoreOptions(name),
     actions: [
       M3EMenuAction(
-        icon: Icons.edit_outlined,
+        icon: Icons.edit_rounded,
         label: context.l10n.commonEdit,
         onPressed: busy ? null : onEdit,
       ),
@@ -42,17 +42,17 @@ class NetworkCardMenu extends StatelessWidget {
         onPressed: onShare,
       ),
       M3EMenuAction(
-        icon: Icons.file_download_outlined,
+        icon: Icons.file_download_rounded,
         label: context.l10n.cardExport,
         onPressed: onExport,
       ),
       M3EMenuAction(
-        icon: Icons.article_outlined,
+        icon: Icons.article_rounded,
         label: context.l10n.cardLog,
         onPressed: running ? onLog : null,
       ),
       M3EMenuAction(
-        icon: Icons.delete_outline,
+        icon: Icons.delete_outline_rounded,
         label: context.l10n.commonDelete,
         onPressed: busy ? null : onDelete,
         destructive: true,

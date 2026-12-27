@@ -36,7 +36,7 @@ class PeerRow extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     return ListEntrySegment(
-      icon: Icons.person,
+      icon: Icons.person_rounded,
       shape: Shapes.c9SidedCookie,
       color: colors.secondaryContainer,
       onColor: colors.onSecondaryContainer,
@@ -53,7 +53,9 @@ class PeerRow extends StatelessWidget {
                   ? l10n.peersRemoveBookmark
                   : l10n.peersSaveToBookmarks,
               onPressed: () => controller.toggleBookmark(node),
-              icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
+              icon: Icon(
+                saved ? Icons.bookmark_rounded : Icons.bookmark_add_rounded,
+              ),
             );
           },
         ),
@@ -95,16 +97,25 @@ class MissingPeersNotice extends StatelessWidget {
                   color: theme.colorScheme.onTertiaryContainer,
                 ),
               ),
-            Row(
+            Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
-                TextButton(
+                M3EButton(
+                  style: M3EButtonStyle.text,
+                  decoration: M3EButtonDecoration.styleFrom(
+                    foregroundColor: theme.colorScheme.onTertiaryContainer,
+                  ),
                   onPressed: () =>
                       pickPeerBookmarks(context, controller, sharedOnly: false),
                   child: Text(l10n.peersEmptyBrowse),
                 ),
                 if (shared.isNotEmpty)
-                  TextButton(
+                  M3EButton(
+                    style: M3EButtonStyle.text,
+                    decoration: M3EButtonDecoration.styleFrom(
+                      foregroundColor: theme.colorScheme.onTertiaryContainer,
+                    ),
                     onPressed: () => pickPeerBookmarks(
                       context,
                       controller,

@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// Hosts the shell's top pages in a [PageView] and keeps them mounted.
 /// Only the selected page enables tickers in its branch.
 ///
-/// The pages always sit side by side horizontally: a page change made outside
-/// the widget slides to the new page, or jumps when transitions are off, and a
-/// page the user swiped to is reported through [onPageChanged]. The widget is
-/// UI-only.
+/// The widget stays mounted across breakpoint changes so branch state survives
+/// resizing. [transitionsEnabled] turns top-level swiping and switch animation
+/// on or off without affecting nested route transitions.
 class TopPageView extends StatefulWidget {
   const TopPageView({
     super.key,
@@ -27,7 +26,7 @@ class TopPageView extends StatefulWidget {
   /// wide layout and while a nested page is shown.
   final bool swipeEnabled;
 
-  /// Whether page switches slide; when off they jump and no swipe is taken.
+  /// Whether page switches animate; when off they jump and no swipe is taken.
   final bool transitionsEnabled;
 
   /// Reports the page the user swiped to.
@@ -48,8 +47,11 @@ class _TopPageViewState extends State<TopPageView> {
   /// not pages the user picked.
   int? _animatingTo;
 
+  bool get _effectiveTransitions =>
+      widget.transitionsEnabled && !MediaQuery.disableAnimationsOf(context);
+
   /// Whether a drag may change the page.
-  bool get _swipingAllowed => widget.swipeEnabled && widget.transitionsEnabled;
+  bool get _swipingAllowed => widget.swipeEnabled && _effectiveTransitions;
 
   @override
   void didUpdateWidget(TopPageView oldWidget) {
@@ -68,7 +70,8 @@ class _TopPageViewState extends State<TopPageView> {
   void _showPage(int index) {
     if (!_pageController.hasClients) return;
     if ((_pageController.page ?? index.toDouble()).round() == index) return;
-    if (!widget.transitionsEnabled) {
+    if (!_effectiveTransitions) {
+      _animatingTo = null;
       _pageController.jumpToPage(index);
       return;
     }
@@ -97,20 +100,18 @@ class _TopPageViewState extends State<TopPageView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return PageView(
-      controller: _pageController,
-      physics: _swipingAllowed ? null : const NeverScrollableScrollPhysics(),
-      onPageChanged: _onPageChanged,
-      children: [
-        for (final (index, page) in widget.pages.indexed)
-          TickerMode(
-            enabled: index == widget.currentIndex,
-            child: _ShellPage(child: page),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => PageView(
+    controller: _pageController,
+    physics: _swipingAllowed ? null : const NeverScrollableScrollPhysics(),
+    onPageChanged: _onPageChanged,
+    children: [
+      for (final (index, page) in widget.pages.indexed)
+        TickerMode(
+          enabled: index == widget.currentIndex,
+          child: _ShellPage(child: page),
+        ),
+    ],
+  );
 }
 
 /// One page of the shell, pinned in the tree while another page is shown.

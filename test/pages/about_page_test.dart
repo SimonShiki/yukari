@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_core/m3e_core.dart' show M3EListItem, M3ELoadingIndicator;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/about/about_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
@@ -255,7 +256,8 @@ void main() {
               'version': remoteVersion,
               'pageUrl': {
                 'en': 'https://yukari.simonshiki.top/changelog#$remoteVersion',
-                'zh': 'https://yukari.simonshiki.top/zh/changelog#$remoteVersion',
+                'zh':
+                    'https://yukari.simonshiki.top/zh/changelog#$remoteVersion',
               },
               'changelogUrl': {
                 'en':
@@ -321,6 +323,31 @@ void main() {
       expect(about.messages, [
         strings.updateCheckFailed('Bad state: network down'),
       ]);
+    });
+
+    testWidgets('disables check-for-updates row while request is in flight', (
+      tester,
+    ) async {
+      final gate = Completer<String>();
+      final checker = UpdateChecker(
+        appVersion: () async => '1.2.3',
+        fetchText: (uri, {required maxBytes}) => gate.future,
+      );
+      await pumpAbout(tester, updateChecker: checker);
+
+      await tester.tap(find.text(strings.aboutCheckUpdates));
+      await tester.pump();
+
+      final row = tester.widget<M3EListItem>(
+        find.widgetWithText(M3EListItem, strings.aboutCheckUpdates),
+      );
+      expect(row.enabled, isFalse);
+      expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+
+      gate.complete('{}');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(M3ELoadingIndicator), findsNothing);
     });
   });
 }

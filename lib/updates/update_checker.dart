@@ -223,10 +223,7 @@ Future<String> _httpGetText(Uri uri, {required int maxBytes}) async {
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close().timeout(_requestTimeout);
     if (response.statusCode != HttpStatus.ok) {
-      throw HttpException(
-        'Unexpected HTTP ${response.statusCode}',
-        uri: uri,
-      );
+      throw HttpException('Unexpected HTTP ${response.statusCode}', uri: uri);
     }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response.timeout(_requestTimeout)) {

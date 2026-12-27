@@ -160,7 +160,7 @@ void main() {
     // While an action runs, the row shows a spinner and the rest is disabled.
     controller.busy.value = true;
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
     final uninstall = find.widgetWithText(TextButton, 'Uninstall');
     expect(tester.widget<TextButton>(uninstall).onPressed, isNull);
   });
@@ -384,8 +384,9 @@ void main() {
     await tester.tap(find.text('ask'));
     await tester.pumpAndSettle();
     // The switch is reversible, so its confirm keeps the default filled look.
-    final confirm = find.widgetWithText(FilledButton, 'Switch');
-    expect(tester.widget<FilledButton>(confirm).style, isNull);
+    final confirm = find.widgetWithText(M3EButton, 'Switch');
+    expect(tester.widget<M3EButton>(confirm).style, M3EButtonStyle.filled);
+    expect(tester.widget<M3EButton>(confirm).decoration, isNull);
     await tester.tap(find.text('Switch'));
     await tester.pumpAndSettle();
     expect(answer, isTrue);

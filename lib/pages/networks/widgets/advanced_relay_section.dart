@@ -11,9 +11,16 @@ import 'editor_fields.dart';
 
 /// Relay: forwarding traffic for other peers and networks.
 class AdvancedRelaySection extends StatelessWidget {
-  const AdvancedRelaySection({super.key, required this.controller});
+  const AdvancedRelaySection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +28,11 @@ class AdvancedRelaySection extends StatelessWidget {
     final network = controller.working.value!;
     return FormSection(
       title: l10n.advancedRelay,
-      icon: Icons.swap_calls,
+      icon: Icons.swap_calls_rounded,
       description: l10n.advancedRelayDescription,
       collapsible: true,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         // No validator: the whitelist takes spaces and wildcards.
         EditorTextField(

@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../controllers/networks/acl_templates.dart';
@@ -83,7 +84,8 @@ Future<AclTemplateKind?> showAclTemplateDialog(BuildContext context) =>
             ),
           ),
           actions: [
-            TextButton(
+            M3EButton(
+              style: M3EButtonStyle.text,
               onPressed: () => Navigator.of(context).pop(),
               child: Text(l10n.commonCancel),
             ),

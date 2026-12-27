@@ -59,6 +59,8 @@ class NetworkCardList extends StatelessWidget {
           running: network.running,
           status: network.status,
           errorMessage: network.errorMessage,
+          virtualIp: network.virtualIp,
+          peerCount: network.peerCount,
           onToggle: network.onToggle,
           menuButton: menuButton,
           selecting: selecting,

@@ -6,7 +6,7 @@ import '../form_section/form_segments.dart';
 /// One row of a [LinkList]: its leading icon, its label, and where it leads.
 ///
 /// The row is tappable as a whole; [onTap] is what the link does, such as
-/// navigating to a page or opening a dialog.
+/// navigating to a page or opening a dialog. Passing null disables the row.
 final class LinkListEntry {
   const LinkListEntry({
     required this.icon,
@@ -21,7 +21,7 @@ final class LinkListEntry {
 
   /// Explains what the link leads to; omitted for a one-line row.
   final String? supportingText;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 }
 
 /// A segmented list of links: one tappable row per [LinkListEntry], each with
@@ -37,10 +37,12 @@ class LinkList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FormSegments(
     semanticLabelBuilder: (index) => entries[index].label,
-    onTap: (index) => entries[index].onTap(),
+    isEnabled: (index) => entries[index].onTap != null,
+    onTap: (index) => entries[index].onTap?.call(),
     children: [
       for (final entry in entries)
         M3EListItem(
+          enabled: entry.onTap != null,
           leading: entry.icon,
           headline: Text(entry.label),
           supportingText: entry.supportingText == null

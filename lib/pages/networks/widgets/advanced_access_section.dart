@@ -6,14 +6,22 @@ import '../../../controllers/networks/network_editor_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/form_section/form_section.dart';
+import '../../../widgets/form_section/form_segments.dart';
 import '../acl/acl_editor_page.dart';
 import 'editor_fields.dart';
 
 /// Access Control: private mode, port whitelists, and entry to the ACL editor.
 class AdvancedAccessSection extends StatelessWidget {
-  const AdvancedAccessSection({super.key, required this.controller});
+  const AdvancedAccessSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   void _openAclEditor(BuildContext context) {
     Navigator.of(context).push(
@@ -38,9 +46,11 @@ class AdvancedAccessSection extends StatelessWidget {
     final aclSummary = controller.aclSummary;
     return FormSection(
       title: l10n.advancedAccessControl,
-      icon: Icons.shield,
+      icon: Icons.shield_rounded,
       description: l10n.advancedAccessControlDescription,
       collapsible: true,
+      forceExpanded: forceExpanded,
+      badge: badge,
       children: [
         EditorSwitch(
           icon: Icons.lock_outline_rounded,
@@ -69,6 +79,8 @@ class AdvancedAccessSection extends StatelessWidget {
         ),
         InkWell(
           onTap: () => _openAclEditor(context),
+          onHighlightChanged: (pressed) =>
+              FormSegments.notifyPressed(context, pressed),
           child: M3EListItem(
             leading: M3EContainer(
               Shapes.c9SidedCookie,

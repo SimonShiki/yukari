@@ -11,9 +11,16 @@ import 'editor_fields.dart';
 /// Public IPv6: taking an address from a peer, sharing a subnet, and the
 /// subnet itself.
 class AdvancedPublicIpv6Section extends StatelessWidget {
-  const AdvancedPublicIpv6Section({super.key, required this.controller});
+  const AdvancedPublicIpv6Section({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +28,11 @@ class AdvancedPublicIpv6Section extends StatelessWidget {
     final network = controller.working.value!;
     return FormSection(
       title: l10n.advancedPublicIpv6,
-      icon: Icons.public,
+      icon: Icons.public_rounded,
       description: l10n.advancedPublicIpv6Description,
       collapsible: true,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorSwitch(
           icon: Icons.travel_explore_rounded,

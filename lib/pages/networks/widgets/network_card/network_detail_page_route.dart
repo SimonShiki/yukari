@@ -97,13 +97,16 @@ class NetworkDetailRoute extends PageRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => PredictiveBackGestureDetector(
-    route: this,
-    builder: (context, gesture) => NetworkDetailTransition(
-      animation: animation,
-      gesture: gesture,
-      origin: origin,
-      child: child,
-    ),
-  );
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return PredictiveBackGestureDetector(
+      route: this,
+      builder: (context, gesture) => NetworkDetailTransition(
+        animation: animation,
+        gesture: gesture,
+        origin: origin,
+        child: child,
+      ),
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/models.dart';
 
@@ -36,11 +37,13 @@ Future<Node?> showNodeDialog(
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.commonCancel),
         ),
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           // Every invalid field is flagged and the dialog stays open.
           onPressed: () {
             final peer = fields.currentState?.validate();

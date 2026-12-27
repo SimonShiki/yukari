@@ -146,15 +146,15 @@ class SharePreviewCard extends StatelessWidget {
                 ? null
                 : () => unawaited(controller.save()),
             icon: saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                ? const M3ELoadingIndicator(
+                    constraints: BoxConstraints.tightFor(width: 18, height: 18),
                   )
                 : Icon(saved ? Icons.check_rounded : Icons.add_rounded),
             label: Text(label),
           ),
           const SizedBox(height: 8),
-          TextButton(
+          M3EButton(
+            style: M3EButtonStyle.text,
             onPressed: controller.reset,
             child: Text(l10n.shareReceiveScanAnother),
           ),

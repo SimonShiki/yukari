@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../utils/design_tokens.dart';
+
 /// The app's one card container: a container-toned surface with the 20 dp
 /// corner every card shares, and an ink surface for cards that open something.
 ///
@@ -22,7 +24,9 @@ class CardSurface extends StatelessWidget {
     return Material(
       color: color ?? Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(20)),
+        borderRadius: BorderRadius.all(
+          Radius.circular(AppRadii.largeIncreased),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null ? child : InkWell(onTap: onTap, child: child),

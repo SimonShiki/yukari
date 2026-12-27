@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/peer.dart';
 
 import '../../../../models/peer_card_data.dart';
+import '../../../../utils/design_tokens.dart';
 import '../../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../../widgets/overflow_text/overflow_text.dart';
 import 'credential_context_menu.dart';
@@ -100,6 +101,7 @@ class PeerCard extends StatelessWidget {
                           '${data.latencyMs} ms',
                           style: textTheme.labelMedium?.copyWith(
                             color: data.getLatencyColor(colors),
+                            fontFeatures: tabularFigures,
                           ),
                         ),
                       ],

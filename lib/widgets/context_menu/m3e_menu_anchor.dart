@@ -112,12 +112,21 @@ class _M3EMenuAnchorState extends State<M3EMenuAnchor>
     showOverlay();
     if (_visible) return;
     setState(() => _visible = true);
-    _animate(1, M3EMotion.standardOverflow);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _progress.value = 1;
+    } else {
+      _animate(1, M3EMotion.standardOverflow);
+    }
   }
 
   void _handleClose(VoidCallback hideOverlay) {
     if (!_visible) return;
     setState(() => _visible = false);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _progress.value = 0;
+      hideOverlay();
+      return;
+    }
     _animate(0, M3EMotion.standardEffectsFast).whenCompleteOrCancel(() {
       if (!_visible) hideOverlay();
     });

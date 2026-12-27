@@ -33,14 +33,16 @@ final GoRouter appRouter = GoRouter(
     StatefulShellRoute(
       builder: (context, state, navigationShell) => navigationShell,
       navigatorContainerBuilder: (context, navigationShell, children) {
-        // Swiping switches top pages, so it is offered only while the branch
-        // shows its top page; a nested page owns the drag inside the branch.
+        // Swiping and the compact bottom bar belong to top-level destinations;
+        // nested routes own the drag and reclaim the bottom viewport height.
         final location = GoRouterState.of(context).uri.path;
+        final isTopPage = location == _topPageLocation(navigationShell);
         return AppShell(
           currentIndex: navigationShell.currentIndex,
           pages: children,
           transitions: settings.interface.pageTransitions,
-          swipeEnabled: location == _topPageLocation(navigationShell),
+          swipeEnabled: isTopPage,
+          showBottomBar: isTopPage,
           onDestinationSelected: (index) => navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
@@ -113,23 +115,20 @@ final GoRouter appRouter = GoRouter(
               path: '/settings',
               builder: (context, state) => const SettingsPage(),
               routes: [
-                // Above the shell, so the theming page covers the whole
-                // window and a deep link opens it directly.
+                // Kept inside the settings branch so desktop retains the
+                // NavigationRail while compact layouts hide the bottom bar.
                 GoRoute(
                   path: 'theming',
-                  parentNavigatorKey: rootNavigatorKey,
                   pageBuilder: (context, state) =>
                       const MaterialPage(child: ThemingPage()),
                 ),
                 GoRoute(
                   path: 'app-proxy',
-                  parentNavigatorKey: rootNavigatorKey,
                   pageBuilder: (context, state) =>
                       const MaterialPage(child: AppProxyPage()),
                 ),
                 GoRoute(
                   path: 'runtime-logs',
-                  parentNavigatorKey: rootNavigatorKey,
                   pageBuilder: (context, state) =>
                       const MaterialPage(child: RuntimeLogsPage()),
                 ),

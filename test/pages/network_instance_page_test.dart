@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart' show M3EFab;
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/log_entry.dart';
 import 'package:yukari/pages/networks/widgets/log_entry/log_entry_list.dart';
@@ -120,6 +121,51 @@ void main() {
     expect(find.text('peer-b'), findsNothing);
     expect(find.text('renamed-peer'), findsOneWidget);
     expect(controller.peerCards.peek(), isNot(same(cards)));
+  });
+
+  testWidgets('hides Edit FAB on Logs tab and offers AppBar Edit action', (
+    tester,
+  ) async {
+    await tester.runAsync(seedNetworks);
+    var edits = 0;
+    final controller = NetworkInstanceController(
+      id: 'n1',
+      backend: FakeBackend(collected: () => {'n1': _instance}),
+    );
+    addTearDown(controller.dispose);
+    await pumpApp(
+      tester,
+      NetworkInstancePage(
+        id: 'n1',
+        controller: controller,
+        onEdit: () => edits++,
+      ),
+    );
+    await tester.runAsync(controller.refresh);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(M3EFab), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip(strings.commonEdit),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.text(strings.networkLogs));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(M3EFab), findsNothing);
+    final appBarEdit = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.byTooltip(strings.commonEdit),
+    );
+    expect(appBarEdit, findsOneWidget);
+
+    await tester.tap(appBarEdit);
+    await tester.pump();
+    expect(edits, 1);
   });
 
   testWidgets('a network that is not running says so', (tester) async {
@@ -702,7 +748,7 @@ void main() {
         () => tester.tap(find.text(strings.credentialRenew)),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings.credentialRenewPreset1h));
+      await tester.tap(find.text(strings.credentialRenewPreset1h).first);
       await tester.pumpAndSettle();
       await confirmAndWait(find.text(strings.credentialRenewConfirm));
       expect(controller.updatingCredentials.value, isFalse);
@@ -740,10 +786,10 @@ void main() {
         () => tester.tap(find.text(strings.credentialRenew)),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings.credentialRenewCustom));
+      await tester.tap(find.text(strings.credentialRenewCustom).first);
       await tester.pumpAndSettle();
       await tester.enterText(field(strings.credentialRenewCustomAmount), '2');
-      await tester.tap(find.text(strings.credentialRenewUnitDays));
+      await tester.tap(find.text(strings.credentialRenewUnitDays).first);
       await tester.pumpAndSettle();
       await confirmAndWait(find.text(strings.credentialRenewConfirm));
       final renewedExpired = (await persisted('n1')).managedCredentials

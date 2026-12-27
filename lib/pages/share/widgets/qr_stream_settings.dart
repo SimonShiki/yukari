@@ -57,7 +57,7 @@ class QrStreamSettings extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    LinearProgressIndicator(
+                    M3ELinearWavyProgressIndicator(
                       value: total == 0 ? null : done / total,
                     ),
                     const SizedBox(height: 8),
@@ -68,7 +68,8 @@ class QrStreamSettings extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton(
+                      child: M3EButton(
+                        style: M3EButtonStyle.text,
                         onPressed: controller.cancelExport,
                         child: Text(l10n.commonCancel),
                       ),

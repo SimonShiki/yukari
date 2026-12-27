@@ -131,10 +131,12 @@ extension HomeActions on HomeController {
   void requestServiceUpgrade() => active.focusServiceSection.value = true;
 
   /// Hides the banner for [version] during this session.
-  void dismissUpdate(String version) => updates.dismissUpdateForSession(version);
+  void dismissUpdate(String version) =>
+      updates.dismissUpdateForSession(version);
 
   /// Opens [url] only when it points to HTTPS on the official website.
-  Future<bool> openUpdateUrl(Uri url) => launchAllowedUpdateUri(url, _launchUrl);
+  Future<bool> openUpdateUrl(Uri url) =>
+      launchAllowedUpdateUri(url, _launchUrl);
 
   /// Releases the effect, the timer and every signal this controller created.
   void dispose() {

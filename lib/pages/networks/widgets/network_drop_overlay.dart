@@ -30,13 +30,23 @@ class _NetworkDropOverlayState extends State<NetworkDropOverlay>
   void didUpdateWidget(covariant NetworkDropOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.visible == oldWidget.visible) return;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     if (widget.visible) {
       setState(() => _mounted = true);
-      _animate(1, M3EMotion.standardOverflow);
+      if (disableAnimations) {
+        _progress.value = 1;
+      } else {
+        _animate(1, M3EMotion.standardOverflow);
+      }
     } else {
-      _animate(0, M3EMotion.standardEffectsFast).whenCompleteOrCancel(() {
-        if (mounted && !widget.visible) setState(() => _mounted = false);
-      });
+      if (disableAnimations) {
+        _progress.value = 0;
+        setState(() => _mounted = false);
+      } else {
+        _animate(0, M3EMotion.standardEffectsFast).whenCompleteOrCancel(() {
+          if (mounted && !widget.visible) setState(() => _mounted = false);
+        });
+      }
     }
   }
 

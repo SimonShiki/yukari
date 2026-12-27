@@ -4,6 +4,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../../controllers/share/qr_share_send_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/byte_units.dart';
+import '../../../utils/design_tokens.dart';
 import '../../../widgets/card_surface/card_surface.dart';
 import 'qr_matrix_view.dart';
 
@@ -101,6 +102,7 @@ class QrStreamCard extends StatelessWidget {
         textAlign: align,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
+          fontFeatures: tabularFigures,
         ),
       ),
     );
@@ -142,7 +144,7 @@ class _QrFrame extends StatelessWidget {
                     spacing: 12,
                     children: [
                       Icon(
-                        Icons.qr_code_2,
+                        Icons.qr_code_2_rounded,
                         size: 72,
                         color: colors.onSurfaceVariant,
                       ),

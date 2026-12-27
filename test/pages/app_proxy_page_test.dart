@@ -174,12 +174,15 @@ void main() {
       // Allow mode shows checkmark icon on selected app and applies immediately in service mode.
       await tester.tap(find.text('Alpha Browser'));
       await tester.pumpAndSettle();
+      final allowIcon = find.descendant(
+        of: find.widgetWithText(AppProxyListItem, 'Alpha Browser'),
+        matching: find.byIcon(Icons.check_circle_rounded),
+      );
+      expect(allowIcon, findsOneWidget);
+      final allowScheme = Theme.of(tester.element(allowIcon)).colorScheme;
       expect(
-        find.descendant(
-          of: find.widgetWithText(AppProxyListItem, 'Alpha Browser'),
-          matching: find.byIcon(Icons.check_circle_rounded),
-        ),
-        findsOneWidget,
+        tester.widget<Icon>(allowIcon).color,
+        allowScheme.onSecondaryContainer,
       );
       expect(serviceBackend.applied.last.allowPackages, ['com.alpha.browser']);
     },
@@ -213,13 +216,13 @@ void main() {
 
       await tester.tap(find.text('Zeta Chat'));
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.widgetWithText(AppProxyListItem, 'Zeta Chat'),
-          matching: find.byIcon(Icons.block_rounded),
-        ),
-        findsOneWidget,
+      final denyIcon = find.descendant(
+        of: find.widgetWithText(AppProxyListItem, 'Zeta Chat'),
+        matching: find.byIcon(Icons.block_rounded),
       );
+      expect(denyIcon, findsOneWidget);
+      final denyScheme = Theme.of(tester.element(denyIcon)).colorScheme;
+      expect(tester.widget<Icon>(denyIcon).color, denyScheme.onErrorContainer);
       expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
       expect(find.text('Restart to apply'), findsOneWidget);
       expect(

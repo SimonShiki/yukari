@@ -7,6 +7,7 @@ import 'package:yukari_core/models/models.dart';
 
 import '../../controllers/settings/app_proxy_controller.dart';
 import '../../l10n/l10n.dart';
+import '../../utils/design_tokens.dart';
 import '../../widgets/empty_state/empty_state.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/app_proxy_list_item.dart';
@@ -60,25 +61,32 @@ class _AppProxyPageState extends State<AppProxyPage> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(_searchBarHeight),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: SearchBar(
-              controller: _controller.searchController,
-              hintText: l10n.appProxySearchHint,
-              leading: const Icon(Icons.search_rounded),
-              elevation: const WidgetStatePropertyAll<double>(0),
-              onChanged: _controller.setQuery,
-              trailing: [
-                SignalBuilder(
-                  builder: (context) => _controller.hasQuery.value
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          tooltip: l10n.appProxySearchClear,
-                          onPressed: _controller.clearQuery,
-                        )
-                      : const SizedBox.shrink(),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.readableMaxWidth,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: SearchBar(
+                  controller: _controller.searchController,
+                  hintText: l10n.appProxySearchHint,
+                  leading: const Icon(Icons.search_rounded),
+                  elevation: const WidgetStatePropertyAll<double>(0),
+                  onChanged: _controller.setQuery,
+                  trailing: [
+                    SignalBuilder(
+                      builder: (context) => _controller.hasQuery.value
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded),
+                              tooltip: l10n.appProxySearchClear,
+                              onPressed: _controller.clearQuery,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -95,7 +103,7 @@ class _AppProxyPageState extends State<AppProxyPage> {
                 icon: Icons.error_outline_rounded,
                 title: l10n.appProxyLoadFailed,
                 message: l10n.appProxyEmpty,
-                action: FilledButton(
+                action: M3EButton(
                   onPressed: _controller.load,
                   child: Text(l10n.commonRetry),
                 ),
@@ -122,36 +130,44 @@ class _AppProxyPageState extends State<AppProxyPage> {
                 if (selected.contains(apps[i].packageName)) i,
             };
 
-            final list = M3ESegmentedList.builder(
-              itemCount: apps.length,
-              listPadding: EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                MediaQuery.paddingOf(context).bottom + 24,
+            final list = Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppLayout.readableMaxWidth,
+                ),
+                child: M3ESegmentedList.builder(
+                  itemCount: apps.length,
+                  listPadding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    MediaQuery.paddingOf(context).bottom + 24,
+                  ),
+                  padding: EdgeInsets.zero,
+                  gap: 2,
+                  outerRadius: AppRadii.segmentOuter,
+                  innerRadius: AppRadii.extraSmall,
+                  selectedRadius: AppRadii.large,
+                  selectedIndices: selectedIndices,
+                  selectedColor: mode == AppProxyMode.allow
+                      ? colors.secondaryContainer
+                      : colors.errorContainer,
+                  showSelectionCheckmark: false,
+                  onTap: (index) =>
+                      _controller.toggleApp(apps[index].packageName),
+                  itemBuilder: (context, index) {
+                    final app = apps[index];
+                    return AppProxyListItem(
+                      key: ValueKey(app.packageName),
+                      app: app,
+                      mode: mode,
+                      selected: selectedIndices.contains(index),
+                      cachedIcon: _controller.cachedIcon,
+                      loadIcon: _controller.loadIcon,
+                    );
+                  },
+                ),
               ),
-              padding: EdgeInsets.zero,
-              gap: 2,
-              outerRadius: 24,
-              innerRadius: 4,
-              selectedRadius: 16,
-              selectedIndices: selectedIndices,
-              selectedColor: mode == AppProxyMode.allow
-                  ? colors.secondaryContainer
-                  : colors.errorContainer,
-              showSelectionCheckmark: false,
-              onTap: (index) => _controller.toggleApp(apps[index].packageName),
-              itemBuilder: (context, index) {
-                final app = apps[index];
-                return AppProxyListItem(
-                  key: ValueKey(app.packageName),
-                  app: app,
-                  mode: mode,
-                  selected: selectedIndices.contains(index),
-                  cachedIcon: _controller.cachedIcon,
-                  loadIcon: _controller.loadIcon,
-                );
-              },
             );
             return SignalBuilder(
               builder: (context) => Padding(

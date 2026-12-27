@@ -103,11 +103,10 @@ class _AboutPageState extends State<AboutPage> {
                         entries: [
                           LinkListEntry(
                             icon: checking
-                                ? const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                                ? const M3ELoadingIndicator(
+                                    constraints: BoxConstraints.tightFor(
+                                      width: 24,
+                                      height: 24,
                                     ),
                                   )
                                 : const Icon(Icons.system_update_rounded),
@@ -116,7 +115,7 @@ class _AboutPageState extends State<AboutPage> {
                                 ? l10n.aboutCheckingUpdates
                                 : null,
                             onTap: checking
-                                ? () {}
+                                ? null
                                 : () => unawaited(_checkForUpdates()),
                           ),
                           LinkListEntry(

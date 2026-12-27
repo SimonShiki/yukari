@@ -57,7 +57,7 @@ class BookmarkRow extends StatelessWidget {
       height: 40,
       color: builtin ? colors.tertiaryContainer : colors.primaryContainer,
       child: Icon(
-        builtin ? Icons.public : Icons.bookmark,
+        builtin ? Icons.public_rounded : Icons.bookmark_rounded,
         size: 20,
         color: builtin ? colors.onTertiaryContainer : colors.onPrimaryContainer,
       ),
@@ -102,17 +102,17 @@ class BookmarkRow extends StatelessWidget {
       tooltip: l10n.cardMoreOptions(bookmark.displayName),
       actions: [
         M3EMenuAction(
-          icon: Icons.share_outlined,
+          icon: Icons.share_rounded,
           label: l10n.bookmarksShare,
           onPressed: onShare,
         ),
         M3EMenuAction(
-          icon: Icons.edit_outlined,
+          icon: Icons.edit_rounded,
           label: l10n.bookmarksEdit,
           onPressed: builtin ? null : onEdit,
         ),
         M3EMenuAction(
-          icon: Icons.delete_outline,
+          icon: Icons.delete_outline_rounded,
           label: l10n.bookmarksDelete,
           onPressed: builtin ? null : onDelete,
           destructive: true,
@@ -124,7 +124,7 @@ class BookmarkRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.playlist_add),
+              icon: const Icon(Icons.playlist_add_rounded),
               tooltip: l10n.bookmarksAddToNetwork,
               onPressed: onAddToNetwork,
             ),

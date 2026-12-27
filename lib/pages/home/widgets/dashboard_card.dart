@@ -23,8 +23,9 @@ class DashboardCard extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// The height every card header reserves for its trailing action.
-  static const double trailingSlot = 32;
+  /// The height every card header reserves for its trailing action (48dp for
+  /// MD3 minimum touch target).
+  static const double trailingSlot = 48;
 
   /// The gap between a card's value and its supporting line, which the value
   /// and its [DashboardSkeleton] must share to keep one card height.
@@ -35,13 +36,15 @@ class DashboardCard extends StatelessWidget {
     final theme = Theme.of(context);
     return CardSurface(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top 8dp + centered 32dp icon inside 48dp slot = 16dp visual top
+          // margin, matching the 16dp bottom margin while preserving a full
+          // 48x48dp touch target for header icon actions.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+            child: Row(
               spacing: 10,
               children: [
                 M3EContainer(
@@ -63,12 +66,21 @@ class DashboardCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                SizedBox(height: trailingSlot, child: trailing),
+                SizedBox(
+                  width: trailingSlot,
+                  height: trailingSlot,
+                  child: trailing,
+                ),
               ],
             ),
-            child,
-          ],
-        ),
+          ),
+          // 8dp below the centered 32dp icon + 4dp gap = 12dp visual spacing.
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: child,
+          ),
+        ],
       ),
     );
   }
@@ -92,6 +104,6 @@ class DashboardAction extends StatelessWidget {
     icon: Icon(icon, size: 18),
     tooltip: tooltip,
     onPressed: onPressed,
-    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
   );
 }

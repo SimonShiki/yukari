@@ -98,22 +98,25 @@ void main() {
     expect(availableUpdate.value, isNull);
   });
 
-  test('dismiss hides the banner for this session and manual check restores it', () async {
-    final checker = UpdateChecker(
-      appVersion: () async => '1.3.0',
-      fetchText: (uri, {required maxBytes}) async {
-        if (uri.path.endsWith('/latest.json')) return _latestJson('1.4.0');
-        return jsonEncode({'schemaVersion': 1, 'markdown': 'Notes'});
-      },
-    );
+  test(
+    'dismiss hides the banner for this session and manual check restores it',
+    () async {
+      final checker = UpdateChecker(
+        appVersion: () async => '1.3.0',
+        fetchText: (uri, {required maxBytes}) async {
+          if (uri.path.endsWith('/latest.json')) return _latestJson('1.4.0');
+          return jsonEncode({'schemaVersion': 1, 'markdown': 'Notes'});
+        },
+      );
 
-    await checkForUpdatesNow(checker: checker);
-    expect(pendingUpdateBanner.value?.version, '1.4.0');
+      await checkForUpdatesNow(checker: checker);
+      expect(pendingUpdateBanner.value?.version, '1.4.0');
 
-    dismissUpdateForSession('1.4.0');
-    expect(pendingUpdateBanner.value, isNull);
+      dismissUpdateForSession('1.4.0');
+      expect(pendingUpdateBanner.value, isNull);
 
-    await checkForUpdatesNow(checker: checker);
-    expect(pendingUpdateBanner.value?.version, '1.4.0');
-  });
+      await checkForUpdatesNow(checker: checker);
+      expect(pendingUpdateBanner.value?.version, '1.4.0');
+    },
+  );
 }

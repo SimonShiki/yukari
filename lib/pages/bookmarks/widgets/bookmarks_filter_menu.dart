@@ -63,7 +63,7 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
           if (hasOptions || activeCount > 0)
             [
               M3EMenuAction(
-                icon: Icons.filter_list_off,
+                icon: Icons.filter_list_off_rounded,
                 label: l10n.bookmarksClearFilters,
                 onPressed: activeCount > 0
                     ? widget.controller.clearFilters
@@ -79,7 +79,7 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
             icon: Badge.count(
               count: activeCount,
               isLabelVisible: activeCount > 0,
-              child: const Icon(Icons.filter_list),
+              child: const Icon(Icons.filter_list_rounded),
             ),
             tooltip: l10n.bookmarksFilters,
             onPressed: () => _open(menu),

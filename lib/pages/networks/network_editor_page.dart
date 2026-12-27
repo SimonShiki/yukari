@@ -192,26 +192,28 @@ class _NetworkEditorPageState extends State<NetworkEditorPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _keepAliveTab(
-            (key) => EditorBasicTab(
-              key: key,
-              controller: _controller,
-              formKey: _basicForm,
-              onChanged: _revalidate,
+      body: SafeArea(
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            _keepAliveTab(
+              (key) => EditorBasicTab(
+                key: key,
+                controller: _controller,
+                formKey: _basicForm,
+                onChanged: _revalidate,
+              ),
             ),
-          ),
-          _keepAliveTab(
-            (key) => EditorAdvancedTab(
-              key: key,
-              controller: _controller,
-              formKey: _advancedForm,
-              onChanged: _revalidate,
+            _keepAliveTab(
+              (key) => EditorAdvancedTab(
+                key: key,
+                controller: _controller,
+                formKey: _advancedForm,
+                onChanged: _revalidate,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: SignalBuilder(

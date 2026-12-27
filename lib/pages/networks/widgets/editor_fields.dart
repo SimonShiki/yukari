@@ -4,6 +4,7 @@ import '../../../l10n/l10n.dart';
 
 import 'package:yukari_core/utils/line_formats.dart';
 
+import '../../../utils/design_tokens.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/form_section/form_segments.dart';
 export 'editor_controls.dart';
@@ -105,35 +106,40 @@ class _EditorTextFieldState extends State<EditorTextField> {
   }
 
   @override
-  Widget build(BuildContext context) => FieldSegment(
-    child: TextFormField(
-      controller: _text,
-      enabled: widget.enabled,
-      readOnly: widget.readOnly,
-      obscureText: widget.showTooltip != null && _hidden,
-      keyboardType: widget.keyboardType,
-      maxLines: widget.showTooltip != null ? 1 : widget.maxLines,
-      maxLength: widget.maxLength,
-      // A field nobody can edit must not block the form: a programmatically
-      // disabled field (an off VPN portal, a DHCP-managed address) keeps its
-      // initial value, which its validator may not accept.
-      validator: widget.validator == null || !widget.enabled
-          ? null
-          : (value) => widget.validator!(value ?? ''),
-      onChanged: _changed,
-      onFieldSubmitted: widget.onSubmitted == null
-          ? null
-          : (_) => widget.onSubmitted!(),
-      textInputAction: widget.textInputAction,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        hintText: widget.hint,
-        helperText: widget.helper,
-        suffixIcon: _suffix(context),
-        border: const OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.medium),
+    );
+    return FieldSegment(
+      child: TextFormField(
+        controller: _text,
+        enabled: widget.enabled,
+        readOnly: widget.readOnly,
+        obscureText: widget.showTooltip != null && _hidden,
+        keyboardType: widget.keyboardType,
+        maxLines: widget.showTooltip != null ? 1 : widget.maxLines,
+        maxLength: widget.maxLength,
+        // A field nobody can edit must not block the form: a programmatically
+        // disabled field (an off VPN portal, a DHCP-managed address) keeps its
+        // initial value, which its validator may not accept.
+        validator: widget.validator == null || !widget.enabled
+            ? null
+            : (value) => widget.validator!(value ?? ''),
+        onChanged: _changed,
+        onFieldSubmitted: widget.onSubmitted == null
+            ? null
+            : (_) => widget.onSubmitted!(),
+        textInputAction: widget.textInputAction,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.hint,
+          helperText: widget.helper,
+          suffixIcon: _suffix(context),
+          border: border,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget? _suffix(BuildContext context) {
     final buttons = <Widget>[

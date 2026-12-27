@@ -40,6 +40,8 @@ class InterfaceSection extends StatelessWidget {
         // there.
         InkWell(
           onTap: () => context.push('/settings/theming'),
+          onHighlightChanged: (pressed) =>
+              FormSegments.notifyPressed(context, pressed),
           child: M3EListItem(
             leading: const Icon(Icons.palette_outlined),
             headline: Text(l10n.settingsThemeSettings),

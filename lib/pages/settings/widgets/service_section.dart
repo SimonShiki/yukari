@@ -137,18 +137,21 @@ class ServiceSection extends StatelessWidget {
   ) {
     VoidCallback? enabled(Future<void> Function() action) =>
         busy ? null : action;
-    final uninstall = TextButton(
+    final uninstall = M3EButton(
+      style: M3EButtonStyle.text,
       onPressed: enabled(controller.uninstall),
       child: Text(l10n.settingsUninstall),
     );
-    final reinstall = OutlinedButton(
+    final reinstall = M3EButton(
+      style: M3EButtonStyle.outlined,
       onPressed: enabled(controller.install),
       child: Text(l10n.settingsReinstall),
     );
     return switch (state) {
       ServiceState.unsupported || ServiceState.rootRequired => const <Widget>[],
       ServiceState.notInstalled => [
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           onPressed: enabled(controller.install),
           child: Text(l10n.settingsInstall),
         ),
@@ -156,18 +159,21 @@ class ServiceSection extends StatelessWidget {
       ServiceState.stopped => [
         uninstall,
         reinstall,
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           onPressed: enabled(controller.start),
           child: Text(l10n.commonStart),
         ),
       ],
       ServiceState.running when outdated => [
         uninstall,
-        OutlinedButton(
+        M3EButton(
+          style: M3EButtonStyle.outlined,
           onPressed: enabled(controller.stop),
           child: Text(l10n.commonStop),
         ),
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           onPressed: enabled(controller.install),
           child: Text(l10n.settingsUpdate),
         ),
@@ -175,7 +181,8 @@ class ServiceSection extends StatelessWidget {
       ServiceState.running => [
         uninstall,
         reinstall,
-        FilledButton.tonal(
+        M3EButton(
+          style: M3EButtonStyle.tonal,
           onPressed: enabled(controller.stop),
           child: Text(l10n.commonStop),
         ),

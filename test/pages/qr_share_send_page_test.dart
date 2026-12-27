@@ -2,7 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart'
-    show M3EButton, M3ESlider, M3EToggleButton, M3EToggleButtonGroup;
+    show
+        M3EButton,
+        M3ELinearWavyProgressIndicator,
+        M3ESlider,
+        M3EToggleButton,
+        M3EToggleButtonGroup;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/share/qr_share_send_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
@@ -669,7 +674,7 @@ void main() {
       find.text(strings.shareQrGifExporting(2, controller.gifFrameCount)),
       findsOneWidget,
     );
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELinearWavyProgressIndicator), findsOneWidget);
     expect(find.text(strings.shareQrExportGif), findsNothing);
     expect(
       find.widgetWithText(TextButton, strings.commonCancel),

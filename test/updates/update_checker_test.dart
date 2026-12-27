@@ -29,7 +29,10 @@ void main() {
   group('version comparison', () {
     test('compares semver numerically and ignores build metadata', () {
       expect(isNewerStableVersion(current: '1.9.0', remote: '1.10.0'), isTrue);
-      expect(isNewerStableVersion(current: '1.3.1+1', remote: '1.3.1'), isFalse);
+      expect(
+        isNewerStableVersion(current: '1.3.1+1', remote: '1.3.1'),
+        isFalse,
+      );
       expect(isNewerStableVersion(current: '1.3.1+1', remote: '1.3.2'), isTrue);
       expect(isNewerStableVersion(current: '1.4.0', remote: '1.3.9'), isFalse);
     });

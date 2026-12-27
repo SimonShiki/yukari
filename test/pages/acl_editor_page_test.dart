@@ -818,4 +818,56 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'disabled AclRuleTile dims only text column and exposes switch semantics',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rule = AclRule(
+        name: 'block_ssh',
+        priority: 100,
+        protocol: AclProtocol.tcp,
+        ports: ['22'],
+        action: AclAction.drop,
+        enabled: false,
+      );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: AclRuleTile(
+            rule: rule,
+            onEdit: () {},
+            onToggleEnabled: (_) {},
+            onDuplicate: () {},
+            onDelete: () {},
+          ),
+        ),
+      );
+
+      final opacity = tester.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.textContaining('block_ssh'),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(opacity.opacity, 0.6);
+      expect(
+        find.ancestor(
+          of: find.byType(Switch),
+          matching: find.byWidgetPredicate(
+            (w) => w is Opacity && w.opacity == 0.6,
+          ),
+        ),
+        findsNothing,
+        reason: 'trailing switch stays at full opacity',
+      );
+      expect(
+        find.bySemanticsLabel(strings.aclToggleRule('block_ssh')),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    },
+  );
 }

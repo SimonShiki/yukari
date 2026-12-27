@@ -109,6 +109,8 @@ extension NetworkPageRefresh on NetworkPageController {
       running: running,
       busy: busy,
       errorMessage: summary?.errorMessage,
+      virtualIp: summary?.virtualIp,
+      peerCount: summary?.peerCount,
       onEdit: () => unawaited(edit(id)),
       onShare: () => shareByQr(id),
       onExport: () => unawaited(exportConfig(id)),
@@ -119,13 +121,23 @@ extension NetworkPageRefresh on NetworkPageController {
   }
 }
 
-typedef _InstanceSummary = ({InstanceStatus status, String? errorMessage});
+typedef _InstanceSummary = ({
+  InstanceStatus status,
+  String? errorMessage,
+  String? virtualIp,
+  int peerCount,
+});
 
 Map<String, _InstanceSummary> _summarizeInstances(
   Map<String, Instance> instances,
 ) => {
   for (final MapEntry(:key, :value) in instances.entries)
-    key: (status: value.status, errorMessage: value.errorMessage),
+    key: (
+      status: value.status,
+      errorMessage: value.errorMessage,
+      virtualIp: value.myself?.virtualIpv4,
+      peerCount: value.peers.length,
+    ),
 };
 
 bool _sameInstanceSummaries(

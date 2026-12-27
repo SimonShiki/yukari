@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
@@ -53,13 +54,14 @@ class AclRuleTile extends StatelessWidget {
       l10n.aclSummaryPriority(rule.priority),
     ];
 
+    final ruleLabel = rule.name.isNotEmpty
+        ? rule.name
+        : formatAclRuleSummary(rule, l10n);
     return M3EContextMenu(
-      tooltip: l10n.cardMoreOptions(
-        rule.name.isNotEmpty ? rule.name : formatAclRuleSummary(rule, l10n),
-      ),
+      tooltip: l10n.cardMoreOptions(ruleLabel),
       actions: [
         M3EMenuAction(
-          icon: Icons.edit_outlined,
+          icon: Icons.edit_rounded,
           label: l10n.aclEditRule,
           onPressed: onEdit,
         ),
@@ -75,12 +77,12 @@ class AclRuleTile extends StatelessWidget {
           onPressed: onDelete,
         ),
       ],
-      builder: (context, menuButton) => Opacity(
-        opacity: rule.enabled ? 1 : 0.6,
-        child: Row(
-          spacing: 8,
-          children: [
-            Expanded(
+      builder: (context, menuButton) => Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Opacity(
+              opacity: rule.enabled ? 1 : 0.6,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 4,
@@ -116,9 +118,7 @@ class AclRuleTile extends StatelessWidget {
                   ),
                   Text(
                     formatAclRuleSummary(rule, l10n),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: theme.emphasizedTextTheme.bodyMedium,
                   ),
                   OverflowText(
                     metaParts.join(' · '),
@@ -129,10 +129,13 @@ class AclRuleTile extends StatelessWidget {
                 ],
               ),
             ),
-            Switch(value: rule.enabled, onChanged: onToggleEnabled),
-            menuButton,
-          ],
-        ),
+          ),
+          Semantics(
+            label: l10n.aclToggleRule(ruleLabel),
+            child: Switch(value: rule.enabled, onChanged: onToggleEnabled),
+          ),
+          menuButton,
+        ],
       ),
     );
   }

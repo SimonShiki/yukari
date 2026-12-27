@@ -35,7 +35,9 @@ class BackToTopFab extends StatelessWidget {
     valueListenable: visible,
     builder: (context, show, child) => AnimatedScale(
       scale: show ? 1 : 0,
-      duration: Durations.medium2,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Durations.medium2,
       curve: show ? Easing.emphasizedDecelerate : Easing.emphasizedAccelerate,
       child: IgnorePointer(ignoring: !show, child: child),
     ),

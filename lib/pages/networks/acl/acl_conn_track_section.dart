@@ -7,6 +7,7 @@ import 'package:yukari_core/models/acl_stats.dart';
 import '../../../controllers/networks/acl_stats_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../utils/acl_stats_matcher.dart';
+import '../../../utils/design_tokens.dart';
 import '../../../widgets/form_section/form_segments.dart';
 import '../../../widgets/list_editor/list_editor_segments.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
@@ -30,7 +31,9 @@ class AclConnTrackSection extends StatelessWidget {
         Semantics(
           button: true,
           child: InkWell(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            borderRadius: const BorderRadius.all(
+              Radius.circular(AppRadii.medium),
+            ),
             onTap: controller.toggleConnTrack,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -66,10 +69,12 @@ class AclConnTrackSection extends StatelessWidget {
                   SignalBuilder(
                     builder: (context) => AnimatedRotation(
                       turns: controller.connTrackExpanded.value ? 0.5 : 0,
-                      duration: Durations.medium2,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : Durations.medium2,
                       curve: Easing.emphasizedDecelerate,
                       child: Icon(
-                        Icons.expand_more,
+                        Icons.expand_more_rounded,
                         color: colors.onSurfaceVariant,
                       ),
                     ),
@@ -80,7 +85,9 @@ class AclConnTrackSection extends StatelessWidget {
           ),
         ),
         AnimatedSize(
-          duration: Durations.medium4,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : Durations.medium4,
           curve: Easing.emphasizedDecelerate,
           alignment: Alignment.topCenter,
           child: SignalBuilder(
@@ -186,9 +193,8 @@ class _ConnTrackRow extends StatelessWidget {
         ),
         OverflowText(
           '${entry.srcAddr} → ${entry.dstAddr}',
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.emphasizedTextTheme.bodyMedium?.copyWith(
             fontFamily: 'monospace',
-            fontWeight: FontWeight.w500,
           ),
         ),
       ],

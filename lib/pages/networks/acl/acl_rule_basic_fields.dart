@@ -83,7 +83,7 @@ class AclRuleBasicFields extends StatelessWidget {
               runSpacing: 4,
               children: [
                 for (final item in protocols)
-                  ChoiceChip(
+                  FilterChip(
                     label: Text(aclProtocolLabel(item, l10n)),
                     selected: protocol == item,
                     onSelected: (_) => onProtocolChanged(item),

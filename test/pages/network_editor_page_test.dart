@@ -131,6 +131,14 @@ void main() {
     expect(find.text('peer-a'), findsOneWidget);
     expect(find.text('10.144.0.2/24'), findsOneWidget);
     expect(flagOf(tester, strings.networkIpv4, (f) => f.enabled), isTrue);
+    final nameField = tester.widget<TextField>(
+      find.descendant(
+        of: field(strings.networkName),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(nameField.decoration?.filled, isNot(true));
+    expect(nameField.decoration?.border, isA<OutlineInputBorder>());
   });
 
   testWidgets('an unknown id shows the not-found state', (tester) async {
@@ -1049,4 +1057,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.listeners.value, ['quic://0.0.0.0:11013']);
   });
+
+  testWidgets(
+    'Advanced tab search filters, auto-expands matches, and shows customized count badges reactively',
+    (tester) async {
+      await tester.runAsync(seedNetworks);
+      await pumpEditor(tester);
+      await switchTab(tester, strings.networkAdvanced);
+
+      // P2P starts collapsed with no customized badge.
+      expect(find.text(strings.advancedDisableP2p), findsNothing);
+      expect(find.text(strings.advancedCustomizedCount(1)), findsNothing);
+
+      final mtuBefore = tester.widget<EditorTextField>(
+        find.ancestor(
+          of: find.text(strings.advancedMtuHelper),
+          matching: find.byType(EditorTextField),
+        ),
+      );
+
+      // Mutating a collapsed section updates its badge without rebuilding MTU.
+      await saving(tester, () async {
+        controller.update((n) => n.flags.disableP2p = true);
+      });
+      expect(find.text(strings.advancedCustomizedCount(1)), findsOneWidget);
+      expect(
+        identical(
+          tester.widget<EditorTextField>(
+            find.ancestor(
+              of: find.text(strings.advancedMtuHelper),
+              matching: find.byType(EditorTextField),
+            ),
+          ),
+          mtuBefore,
+        ),
+        isTrue,
+      );
+
+      // Searching auto-expands matching collapsed sections.
+      final search = find.descendant(
+        of: find.byType(SearchBar),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(search, 'p2p');
+      await tester.pumpAndSettle();
+      expect(find.text(strings.advancedDisableP2p), findsOneWidget);
+
+      // Zero matches shows dedicated empty state.
+      await tester.enterText(search, 'zzzzzz-no-match');
+      await tester.pumpAndSettle();
+      expect(find.text(strings.advancedFilterNoResults), findsOneWidget);
+
+      // Clearing search restores collapsed default state.
+      await tester.tap(find.byTooltip(strings.bookmarksSearchClear));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.advancedFilterNoResults), findsNothing);
+      expect(find.text(strings.advancedDisableP2p), findsNothing);
+    },
+  );
 }

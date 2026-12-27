@@ -20,19 +20,27 @@ class BookmarksFabMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return M3EFabMenu(
+      icon: Tooltip(
+        message: l10n.bookmarksAddMenu,
+        child: const Icon(Icons.add_rounded),
+      ),
+      closeIcon: Tooltip(
+        message: l10n.bookmarksCloseMenu,
+        child: const Icon(Icons.close_rounded),
+      ),
       items: [
         M3EFabMenuItem(
-          icon: const Icon(Icons.add),
+          icon: const Icon(Icons.add_rounded),
           label: l10n.bookmarksAdd,
           onPressed: onAdd,
         ),
         M3EFabMenuItem(
-          icon: const Icon(Icons.file_upload_outlined),
+          icon: const Icon(Icons.file_open_rounded),
           label: l10n.bookmarksImportFile,
           onPressed: onImport,
         ),
         M3EFabMenuItem(
-          icon: const Icon(Icons.qr_code_scanner),
+          icon: const Icon(Icons.qr_code_scanner_rounded),
           label: l10n.bookmarksScanQr,
           onPressed: onScan,
         ),

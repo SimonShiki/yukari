@@ -1,7 +1,9 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../utils/design_tokens.dart';
 import '../../../utils/validator.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
 import '../../../widgets/select_item/select_item.dart';
@@ -92,7 +94,9 @@ class _DnsRecordDialogState extends State<_DnsRecordDialog> {
               children: [
                 Material(
                   color: Theme.of(context).colorScheme.surfaceContainer,
-                  borderRadius: const BorderRadius.all(Radius.circular(12)),
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppRadii.medium),
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: SelectItem<DnsRecordType>(
                     icon: Icons.label_outline_rounded,
@@ -148,11 +152,16 @@ class _DnsRecordDialogState extends State<_DnsRecordDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(onPressed: _save, child: Text(l10n.commonSave)),
+        M3EButton(
+          style: M3EButtonStyle.filled,
+          onPressed: _save,
+          child: Text(l10n.commonSave),
+        ),
       ],
     );
   }

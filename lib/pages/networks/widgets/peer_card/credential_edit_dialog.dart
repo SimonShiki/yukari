@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/network_components.dart';
 
@@ -127,11 +128,16 @@ class _CredentialEditDialogState extends State<_CredentialEditDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(onPressed: _save, child: Text(l10n.commonSave)),
+        M3EButton(
+          style: M3EButtonStyle.filled,
+          onPressed: _save,
+          child: Text(l10n.commonSave),
+        ),
       ],
     );
   }

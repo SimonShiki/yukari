@@ -82,7 +82,7 @@ class AclChainCard extends StatelessWidget {
               onPressed: onAddRule,
             ),
             M3EMenuAction(
-              icon: Icons.edit_outlined,
+              icon: Icons.edit_rounded,
               label: l10n.aclEditChain,
               onPressed: onEditChain,
             ),
@@ -145,7 +145,13 @@ class AclChainCard extends StatelessWidget {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Switch(value: chain.enabled, onChanged: onToggleChainEnabled),
+                Semantics(
+                  label: l10n.aclToggleChain(chain.name),
+                  child: Switch(
+                    value: chain.enabled,
+                    onChanged: onToggleChainEnabled,
+                  ),
+                ),
                 menuButton,
               ],
             ),
@@ -185,7 +191,7 @@ class AclChainCard extends StatelessWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: M3EButton.icon(
             onPressed: onAddRule,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: Text(l10n.aclAddRule),
             style: M3EButtonStyle.tonal,
           ),

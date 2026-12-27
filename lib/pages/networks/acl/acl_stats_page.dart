@@ -90,51 +90,53 @@ class _AclStatsPageState extends State<AclStatsPage>
             ),
         ],
       ),
-      body: SignalBuilder(
-        builder: (context) => switch (_controller.viewState.value) {
-          AclStatsViewState.notRunning => EmptyState(
-            icon: Icons.cloud_off_rounded,
-            title: l10n.networkNotRunning,
-            message: l10n.networkNotRunningDescription,
-          ),
-          AclStatsViewState.loading => const Center(
-            child: M3ELoadingIndicator(),
-          ),
-          AclStatsViewState.error => SignalBuilder(
-            builder: (context) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: l10n.aclStatsLoadFailed,
-              message: _controller.errorMessage.value ?? '',
-              action: M3EButton(
-                onPressed: () => _controller.refresh(manual: true),
-                style: M3EButtonStyle.tonal,
-                child: Text(l10n.commonRetry),
-              ),
+      body: SafeArea(
+        child: SignalBuilder(
+          builder: (context) => switch (_controller.viewState.value) {
+            AclStatsViewState.notRunning => EmptyState(
+              icon: Icons.cloud_off_rounded,
+              title: l10n.networkNotRunning,
+              message: l10n.networkNotRunningDescription,
             ),
-          ),
-          AclStatsViewState.unavailable => EmptyState(
-            icon: Icons.shield_outlined,
-            title: l10n.aclStatsUnavailableTitle,
-            message: l10n.aclStatsUnavailableMessage,
-          ),
-          AclStatsViewState.ready => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 840),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 28,
-                  children: [
-                    AclStatsOverviewStrip(controller: _controller),
-                    AclStatsChainsSection(controller: _controller),
-                    AclConnTrackSection(controller: _controller),
-                  ],
+            AclStatsViewState.loading => const Center(
+              child: M3ELoadingIndicator(),
+            ),
+            AclStatsViewState.error => SignalBuilder(
+              builder: (context) => EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: l10n.aclStatsLoadFailed,
+                message: _controller.errorMessage.value ?? '',
+                action: M3EButton(
+                  onPressed: () => _controller.refresh(manual: true),
+                  style: M3EButtonStyle.tonal,
+                  child: Text(l10n.commonRetry),
                 ),
               ),
             ),
-          ),
-        },
+            AclStatsViewState.unavailable => EmptyState(
+              icon: Icons.shield_outlined,
+              title: l10n.aclStatsUnavailableTitle,
+              message: l10n.aclStatsUnavailableMessage,
+            ),
+            AclStatsViewState.ready => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 840),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 28,
+                    children: [
+                      AclStatsOverviewStrip(controller: _controller),
+                      AclStatsChainsSection(controller: _controller),
+                      AclConnTrackSection(controller: _controller),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          },
+        ),
       ),
     );
   }

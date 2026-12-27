@@ -17,9 +17,16 @@ import 'vpn_portal_client_dialog.dart';
 
 /// VPN Portal: WireGuard clients joining without EasyTier.
 class AdvancedVpnPortalSection extends StatelessWidget {
-  const AdvancedVpnPortalSection({super.key, required this.controller});
+  const AdvancedVpnPortalSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   Future<void> _addClient(BuildContext context) async {
     final created = await showVpnPortalClientDialog(
@@ -63,13 +70,15 @@ class AdvancedVpnPortalSection extends StatelessWidget {
         final colors = Theme.of(context).colorScheme;
         return FormSection(
           title: l10n.advancedVpnPortal,
-          icon: Icons.vpn_lock,
+          icon: Icons.vpn_lock_rounded,
           description: l10n.advancedVpnPortalDescription,
           collapsible: true,
+          forceExpanded: forceExpanded,
+          badge: badge,
           footer: showClients
               ? M3EButton.icon(
                   onPressed: () => _addClient(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_rounded),
                   label: Text(l10n.advancedVpnPortalAddClient),
                   style: M3EButtonStyle.tonal,
                 )
@@ -107,6 +116,8 @@ class AdvancedVpnPortalSection extends StatelessWidget {
                   InkWell(
                     key: ValueKey('vpn-client-$i-${clients[i].name}'),
                     onTap: () => _editClient(context, i, clients[i]),
+                    onHighlightChanged: (pressed) =>
+                        FormSegments.notifyPressed(context, pressed),
                     child: M3EListItem(
                       leading: M3EContainer(
                         Shapes.c9SidedCookie,

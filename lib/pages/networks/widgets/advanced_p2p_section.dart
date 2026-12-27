@@ -7,18 +7,27 @@ import 'editor_fields.dart';
 
 /// P2P & NAT Traversal: direct connections and hole punching.
 class AdvancedP2pSection extends StatelessWidget {
-  const AdvancedP2pSection({super.key, required this.controller});
+  const AdvancedP2pSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return FormSection(
       title: l10n.advancedP2p,
-      icon: Icons.hub,
+      icon: Icons.hub_rounded,
       description: l10n.advancedP2pDescription,
       collapsible: true,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorSwitch(
           icon: Icons.device_hub_rounded,

@@ -128,6 +128,7 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
 
   Widget _instance(BuildContext context) {
     final l10n = context.l10n;
+    final canEdit = widget.onEdit != null || GoRouter.maybeOf(context) != null;
     return Scaffold(
       appBar: AppBar(
         title: SignalBuilder(
@@ -143,6 +144,17 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
                   )
                 : const SizedBox.shrink(),
           ),
+          if (canEdit)
+            SignalBuilder(
+              builder: (context) =>
+                  _controller.selectedTab.value == InstanceTab.logs
+                  ? IconButton(
+                      tooltip: l10n.commonEdit,
+                      onPressed: _edit,
+                      icon: const Icon(Icons.edit_rounded),
+                    )
+                  : const SizedBox.shrink(),
+            ),
         ],
         bottom: TabBar(
           controller: _tabs,
@@ -152,20 +164,26 @@ class _NetworkInstancePageState extends State<NetworkInstancePage>
           ],
         ),
       ),
-      floatingActionButton:
-          widget.onEdit != null || GoRouter.maybeOf(context) != null
-          ? M3EFab(
-              tooltip: l10n.commonEdit,
-              onPressed: _edit,
-              icon: const Icon(Icons.edit_outlined),
+      floatingActionButton: canEdit
+          ? SignalBuilder(
+              builder: (context) =>
+                  _controller.selectedTab.value == InstanceTab.peers
+                  ? M3EFab(
+                      tooltip: l10n.commonEdit,
+                      onPressed: _edit,
+                      icon: const Icon(Icons.edit_rounded),
+                    )
+                  : const SizedBox.shrink(),
             )
           : null,
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          InstancePeersTab(controller: _controller),
-          InstanceLogsTab(controller: _controller),
-        ],
+      body: SafeArea(
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            InstancePeersTab(controller: _controller),
+            InstanceLogsTab(controller: _controller),
+          ],
+        ),
       ),
     );
   }

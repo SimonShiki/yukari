@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart' show M3EButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/service_version.dart' as service_meta;
@@ -20,6 +21,7 @@ import 'package:yukari/signals/settings.dart';
 import 'package:yukari_core/models/nat_probe.dart';
 import 'package:yukari_core/models/runtime_log.dart';
 
+import '../clipboard_support.dart';
 import '../fake_backend.dart';
 import '../networks_fixture.dart';
 import '../system/instance_info.dart';
@@ -609,6 +611,66 @@ void main() {
       expect(find.text('runtime logs route'), findsOneWidget);
 
       home.dispose();
+    },
+  );
+
+  testWidgets(
+    'uses onErrorContainer on unreachable Settings button and supports IP copy, arrow, and tabular figures',
+    (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final copied = mockClipboard();
+      final unreachable = controller(backend: _UnreachableBackend());
+      await tester.runAsync(seedNetworks);
+      await pumpHome(tester, controller: unreachable);
+      await settle(tester);
+
+      final settingsButton = tester.widget<M3EButton>(
+        find.widgetWithText(M3EButton, 'Settings'),
+      );
+      final scheme = Theme.of(tester.element(find.text('Settings')))
+          .colorScheme;
+      expect(
+        settingsButton.decoration?.foregroundColor?.resolve({}),
+        scheme.onErrorContainer,
+      );
+      unreachable.dispose();
+
+      final running = controller(
+        backend: _HomeBackend(infos: {'n1': instanceInfo()}),
+      );
+      await pumpHome(tester, controller: running);
+      await settle(tester);
+
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
+      final ipText = tester.widget<SelectableText>(find.byType(SelectableText));
+      expect(
+        ipText.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+      expect(cardHeights(tester).toSet(), hasLength(1));
+
+      // Top and bottom visual padding inside DashboardCard stay symmetric at 16dp.
+      final firstCard = tester.getRect(cardAt(0));
+      final firstIcon = tester.getRect(
+        find.descendant(
+          of: cardAt(0),
+          matching: find.byIcon(Icons.hub_rounded),
+        ),
+      );
+      final iconContainerTop = firstIcon.center.dy - 16;
+      expect(iconContainerTop - firstCard.top, closeTo(16, 0.5));
+      final supporting = tester.getRect(
+        find.descendant(of: cardAt(0), matching: find.text('alpha')),
+      );
+      expect(firstCard.bottom - supporting.bottom, closeTo(16, 0.5));
+
+      await tester.tap(find.byTooltip(l10n.homeCopyIp));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(copied, ['10.144.0.2']);
+      expect(find.text(l10n.homeIpCopied('10.144.0.2')), findsOneWidget);
+      running.dispose();
     },
   );
 }

@@ -1,5 +1,6 @@
 import 'dart:io' show InternetAddress, InternetAddressType;
 
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -166,7 +167,7 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                     ActionChip(
                       avatar: Icon(
                         candidate.kind == HostCandidateKind.publicIpv4
-                            ? Icons.public
+                            ? Icons.public_rounded
                             : Icons.lan_outlined,
                         size: 16,
                       ),
@@ -178,11 +179,13 @@ class _ShareSelfPeerOptionsState extends State<ShareSelfPeerOptions> {
                   if (!hasPublic)
                     ActionChip(
                       avatar: probing
-                          ? const SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                          ? const M3ELoadingIndicator(
+                              constraints: BoxConstraints.tightFor(
+                                width: 14,
+                                height: 14,
+                              ),
                             )
-                          : const Icon(Icons.public, size: 16),
+                          : const Icon(Icons.public_rounded, size: 16),
                       label: Text(l10n.shareSendDetectPublicIp),
                       onPressed: probing || controller.exporting.value
                           ? null

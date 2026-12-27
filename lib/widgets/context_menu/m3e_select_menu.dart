@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../form_section/form_segments.dart';
 import 'm3e_menu_anchor.dart';
 
 /// A menu opened by tapping [child] at the tapped position, listing [options]
@@ -67,6 +68,8 @@ class _M3ESelectMenuState<T> extends State<M3ESelectMenu<T>> {
         // A drag away from the trigger cancels the tap; a later keyboard
         // activation must not reuse that stale pointer position.
         onTapCancel: () => _tapPosition = null,
+        onHighlightChanged: (pressed) =>
+            FormSegments.notifyPressed(context, pressed),
         onTap: () => _open(menu),
         child: widget.child,
       ),

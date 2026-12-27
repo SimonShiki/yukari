@@ -82,9 +82,7 @@ class AboutController {
     if (_disposed || checkingUpdates.value) return null;
     checkingUpdates.value = true;
     try {
-      final result = await updates.checkForUpdatesNow(
-        checker: _updateChecker,
-      );
+      final result = await updates.checkForUpdatesNow(checker: _updateChecker);
       if (_disposed) return null;
       switch (result) {
         case UpdateCheckAvailable(:final update):

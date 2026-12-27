@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/home/home_controller.dart';
 import '../../../l10n/l10n.dart';
+import '../../../widgets/snackbar/app_snackbar.dart';
 import 'dashboard_card.dart';
 import 'dashboard_skeleton.dart';
 import 'dashboard_value.dart';
@@ -14,6 +18,13 @@ class AddressCard extends StatelessWidget {
   const AddressCard({super.key, required this.controller});
 
   final HomeController controller;
+
+  Future<void> _copy(BuildContext context, String ip) async {
+    await Clipboard.setData(ClipboardData(text: ip));
+    if (context.mounted) {
+      showAppSnackBar(context, context.l10n.homeIpCopied(ip));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +42,21 @@ class AddressCard extends StatelessWidget {
             AddressKind.public ||
             AddressKind.unavailable => l10n.homePublicIp,
           },
+          trailing: SignalBuilder(
+            builder: (context) {
+              final ip = controller.address.value;
+              final canCopy =
+                  (kind == AddressKind.virtual || kind == AddressKind.public) &&
+                  ip != null &&
+                  ip.isNotEmpty;
+              if (!canCopy) return const SizedBox.shrink();
+              return DashboardAction(
+                icon: Icons.content_copy_rounded,
+                tooltip: l10n.homeCopyIp,
+                onPressed: () => unawaited(_copy(context, ip)),
+              );
+            },
+          ),
           child: SignalBuilder(
             builder: (context) =>
                 DashboardValueSwitcher(child: _value(l10n, kind)),

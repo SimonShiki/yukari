@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -141,7 +142,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
         ),
         SignalBuilder(
           builder: (context) => IconButton(
-            icon: const Icon(Icons.file_download_outlined),
+            icon: const Icon(Icons.file_download_rounded),
             tooltip: l10n.bookmarksExportFile,
             onPressed: _controller.canExport.value
                 ? _controller.exportToFile
@@ -172,12 +173,12 @@ class _BookmarksPageState extends State<BookmarksPage> {
     builder: (context) => _controller.hasBookmarks.value
         ? _bookmarkList()
         : EmptyState(
-            icon: Icons.bookmark_add_outlined,
+            icon: Icons.bookmark_add_rounded,
             title: context.l10n.bookmarksEmpty,
             message: context.l10n.bookmarksEmptyDescription,
-            action: FilledButton.icon(
+            action: M3EButton.icon(
               onPressed: _edit,
-              icon: const Icon(Icons.bookmark_add_outlined),
+              icon: const Icon(Icons.bookmark_add_rounded),
               label: Text(context.l10n.bookmarksAdd),
             ),
           ),
@@ -193,10 +194,11 @@ class _BookmarksPageState extends State<BookmarksPage> {
             onAddToNetwork: _addToNetwork,
           )
         : EmptyState(
-            icon: Icons.search_off,
+            icon: Icons.search_off_rounded,
             title: context.l10n.bookmarksNoResults,
             message: context.l10n.bookmarksNoResultsDescription,
-            action: TextButton(
+            action: M3EButton(
+              style: M3EButtonStyle.text,
               onPressed: _controller.clearFilters,
               child: Text(context.l10n.bookmarksClearFilters),
             ),

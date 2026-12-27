@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/acl.dart';
 
@@ -104,7 +105,8 @@ class _AclImportDialogState extends State<_AclImportDialog> {
               ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
+                child: M3EButton.icon(
+                  style: M3EButtonStyle.text,
                   onPressed: _pickFile,
                   icon: const Icon(Icons.upload_file_rounded),
                   label: Text(l10n.aclImportPickFile),
@@ -115,11 +117,16 @@ class _AclImportDialogState extends State<_AclImportDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(onPressed: _submit, child: Text(l10n.aclImportAction)),
+        M3EButton(
+          style: M3EButtonStyle.filled,
+          onPressed: _submit,
+          child: Text(l10n.aclImportAction),
+        ),
       ],
     );
   }

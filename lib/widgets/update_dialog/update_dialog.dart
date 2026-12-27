@@ -1,8 +1,10 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/available_update.dart';
 import '../dialog/confirm_dialog.dart';
+import '../inline_banner/inline_banner.dart';
 import 'update_markdown.dart';
 
 /// User choice returned by [showUpdateDialog].
@@ -36,11 +38,10 @@ Future<UpdateDialogAction> showUpdateDialog(
                   spacing: 10,
                   children: [
                     if (update.changelogIsFallback)
-                      _NoticeBox(
-                        color: scheme.surfaceContainerHighest,
-                        foreground: scheme.onSurfaceVariant,
+                      InlineBanner(
+                        compact: true,
                         icon: Icons.translate_rounded,
-                        text: l10n.updateFallbackNotice,
+                        message: l10n.updateFallbackNotice,
                       ),
                     if (notes != null && notes.isNotEmpty)
                       UpdateMarkdown(markdown: notes, onOpenLink: onOpenLink)
@@ -57,12 +58,14 @@ Future<UpdateDialogAction> showUpdateDialog(
             ),
           ),
           actions: [
-            TextButton(
+            M3EButton(
+              style: M3EButtonStyle.text,
               onPressed: () =>
                   Navigator.of(context).pop(UpdateDialogAction.later),
               child: Text(l10n.updateLater),
             ),
-            FilledButton(
+            M3EButton(
+              style: M3EButtonStyle.filled,
               onPressed: () =>
                   Navigator.of(context).pop(UpdateDialogAction.download),
               child: Text(l10n.updateDownloadOnWebsite),
@@ -72,41 +75,3 @@ Future<UpdateDialogAction> showUpdateDialog(
       },
     ) ??
     UpdateDialogAction.later;
-
-class _NoticeBox extends StatelessWidget {
-  const _NoticeBox({
-    required this.color,
-    required this.foreground,
-    required this.icon,
-    required this.text,
-  });
-
-  final Color color;
-  final Color foreground;
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Icon(icon, size: 18, color: foreground),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: foreground),
-          ),
-        ),
-      ],
-    ),
-  );
-}

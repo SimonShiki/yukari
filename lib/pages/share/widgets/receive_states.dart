@@ -1,8 +1,10 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../../controllers/share/qr_share_receive_controller.dart';
 import '../../../l10n/l10n.dart';
+import '../../../widgets/inline_banner/inline_banner.dart';
 
 /// What the receive page shows where a camera would be on a platform without
 /// one.
@@ -57,41 +59,21 @@ class ReceiveErrorBanner extends StatelessWidget {
     builder: (context) {
       final message = controller.error.value;
       if (message == null) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: _card(context, message),
+      final scheme = Theme.of(context).colorScheme;
+      return InlineBanner(
+        margin: const EdgeInsets.only(bottom: 16),
+        tone: InlineBannerTone.error,
+        icon: Icons.error_outline_rounded,
+        message: message,
+        action: M3EButton(
+          style: M3EButtonStyle.text,
+          decoration: M3EButtonDecoration.styleFrom(
+            foregroundColor: scheme.onErrorContainer,
+          ),
+          onPressed: controller.reset,
+          child: Text(context.l10n.shareReceiveScanAnother),
+        ),
       );
     },
   );
-
-  Widget _card(BuildContext context, String message) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: colors.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(Icons.error_outline_rounded, color: colors.onErrorContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: controller.reset,
-              child: Text(context.l10n.shareReceiveScanAnother),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -14,9 +14,16 @@ import 'editor_fields.dart';
 
 /// Full editor for static Magic DNS zones (`[[dns.zone]]`) and records.
 class AdvancedDnsZonesSection extends StatelessWidget {
-  const AdvancedDnsZonesSection({super.key, required this.controller});
+  const AdvancedDnsZonesSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +42,11 @@ class AdvancedDnsZonesSection extends StatelessWidget {
           title: l10n.advancedDnsZones,
           icon: Icons.dns_rounded,
           description: l10n.advancedDnsZonesDescription,
+          badge: badge,
+          forceExpanded: forceExpanded,
           footer: M3EButton.icon(
             onPressed: () => _addZone(context, zones),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: Text(l10n.advancedDnsAddZone),
             style: M3EButtonStyle.tonal,
           ),

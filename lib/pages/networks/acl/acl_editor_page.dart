@@ -190,29 +190,31 @@ class _AclEditorPageState extends State<AclEditorPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          AclChainsTab(
-            controller: _controller,
-            onPickTemplate: _pickTemplate,
-            onAddChain: _addChain,
-            ruleStats: _statsController?.ruleStats,
-          ),
-          AclGroupsTab(controller: _controller),
-        ],
+      body: SafeArea(
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            AclChainsTab(
+              controller: _controller,
+              onPickTemplate: _pickTemplate,
+              onAddChain: _addChain,
+              ruleStats: _statsController?.ruleStats,
+            ),
+            AclGroupsTab(controller: _controller),
+          ],
+        ),
       ),
       floatingActionButton: SignalBuilder(
         builder: (context) => _controller.tabIndex.value == 0
             ? M3EFab(
                 tooltip: l10n.aclAddChain,
                 onPressed: _addChain,
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add_rounded),
               )
             : M3EFab(
                 tooltip: l10n.aclAddGroup,
                 onPressed: _addGroup,
-                icon: const Icon(Icons.group_add_outlined),
+                icon: const Icon(Icons.group_add_rounded),
               ),
       ),
     );

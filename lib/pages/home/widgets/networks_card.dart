@@ -26,6 +26,13 @@ class NetworksCard extends StatelessWidget {
       shape: Shapes.c9SidedCookie,
       icon: Icons.hub_rounded,
       title: l10n.navNetworks,
+      trailing: Center(
+        child: Icon(
+          Icons.arrow_forward_rounded,
+          size: 18,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
       onTap: onOpen,
       child: SignalBuilder(
         builder: (context) =>

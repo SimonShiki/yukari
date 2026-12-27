@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -37,10 +38,7 @@ class UpdateBanner extends StatelessWidget {
   Future<void> _launchWebsiteLink(BuildContext context, Uri url) async {
     final ok = await controller.openUpdateUrl(url);
     if (!ok && context.mounted) {
-      showAppSnackBar(
-        context,
-        context.l10n.aboutOpenFailed(url.toString()),
-      );
+      showAppSnackBar(context, context.l10n.aboutOpenFailed(url.toString()));
     }
   }
 
@@ -57,16 +55,34 @@ class UpdateBanner extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: CardSurface(
-            color: scheme.primary,
+            color: scheme.tertiaryContainer,
             onTap: () => unawaited(_openDialog(context, update)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: Text(
-                l10n.updateBannerTitle(update.version),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(
+                    Icons.system_update_rounded,
+                    color: scheme.onTertiaryContainer,
+                  ),
+                  Expanded(
+                    child: Text(
+                      l10n.updateBannerTitle(update.version),
+                      style: theme.emphasizedTextTheme.bodyMedium?.copyWith(
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.updateBannerDismiss,
+                    onPressed: () => controller.dismissUpdate(update.version),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

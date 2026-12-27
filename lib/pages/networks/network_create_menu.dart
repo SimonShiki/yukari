@@ -25,12 +25,12 @@ class NetworkCreateMenu extends StatelessWidget {
     ),
     items: [
       M3EFabMenuItem(
-        icon: const Icon(Icons.edit_outlined),
+        icon: const Icon(Icons.edit_rounded),
         label: context.l10n.networkCreateManually,
         onPressed: controller.createManually,
       ),
       M3EFabMenuItem(
-        icon: const Icon(Icons.file_open_outlined),
+        icon: const Icon(Icons.file_open_rounded),
         label: context.l10n.networkImportFile,
         onPressed: () => unawaited(controller.importFromFile()),
       ),

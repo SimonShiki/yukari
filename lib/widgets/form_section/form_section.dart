@@ -1,6 +1,7 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../utils/design_tokens.dart';
 import 'form_segments.dart';
 
 /// A titled group of settings. Its [children] are laid out as the segments of
@@ -14,9 +15,11 @@ class FormSection extends StatefulWidget {
     this.description,
     this.banner,
     this.footer,
+    this.badge,
     this.onTap,
     this.semanticLabelBuilder,
     this.collapsible = false,
+    this.forceExpanded,
     this.segments = true,
   });
 
@@ -38,6 +41,9 @@ class FormSection extends StatefulWidget {
   /// Shown under the segments, such as an add button.
   final Widget? footer;
 
+  /// Optional badge rendered beside the header title and chevron.
+  final Widget? badge;
+
   /// Makes every segment tappable, as for list entries.
   final void Function(int index)? onTap;
   final String Function(int index)? semanticLabelBuilder;
@@ -46,12 +52,17 @@ class FormSection extends StatefulWidget {
   /// toggles it.
   final bool collapsible;
 
+  /// When non-null, overrides the local collapsed state (e.g. during search).
+  final bool? forceExpanded;
+
   @override
   State<FormSection> createState() => _FormSectionState();
 }
 
 class _FormSectionState extends State<FormSection> {
   late bool _expanded = !widget.collapsible;
+
+  bool get _isExpanded => widget.forceExpanded ?? _expanded;
 
   Widget _title(ThemeData theme) {
     final colors = theme.colorScheme;
@@ -88,29 +99,40 @@ class _FormSectionState extends State<FormSection> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final expanded = _isExpanded;
+    final interactiveCollapse =
+        widget.collapsible && widget.forceExpanded == null;
 
     Widget header = Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Row(
+        spacing: 8,
         children: [
           Expanded(child: _title(theme)),
+          ?widget.badge,
           // Centered on the whole header, not just its title line.
           if (widget.collapsible)
             AnimatedRotation(
-              turns: _expanded ? 0.5 : 0,
-              duration: Durations.medium2,
+              turns: expanded ? 0.5 : 0,
+              duration: disableAnimations ? Duration.zero : Durations.medium2,
               curve: Easing.emphasizedDecelerate,
-              child: Icon(Icons.expand_more, color: colors.onSurfaceVariant),
+              child: Icon(
+                Icons.expand_more_rounded,
+                color: colors.onSurfaceVariant,
+              ),
             ),
         ],
       ),
     );
-    if (widget.collapsible) {
+    if (interactiveCollapse) {
       header = Semantics(
         button: true,
-        expanded: _expanded,
+        expanded: expanded,
         child: InkWell(
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppRadii.medium),
+          ),
           onTap: () => setState(() => _expanded = !_expanded),
           // Even padding keeps the indicator centered in the tap target.
           child: Padding(
@@ -128,13 +150,13 @@ class _FormSectionState extends State<FormSection> {
         if (widget.banner case final banner?)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: banner),
         AnimatedSize(
-          duration: Durations.medium4,
+          duration: disableAnimations ? Duration.zero : Durations.medium4,
           curve: Easing.emphasizedDecelerate,
           alignment: Alignment.topCenter,
           // Hidden fields stay mounted, so their input and errors still count
           // when the form validates.
           child: Visibility(
-            visible: _expanded,
+            visible: expanded,
             maintainState: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

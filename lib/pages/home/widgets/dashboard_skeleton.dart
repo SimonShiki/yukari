@@ -112,7 +112,9 @@ class DashboardValueSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Durations.medium2,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Durations.medium2,
     switchInCurve: Easing.emphasizedDecelerate,
     switchOutCurve: Easing.emphasizedAccelerate,
     // The default builder centers its child after shrinking it to its widest

@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
@@ -15,10 +16,10 @@ class MissingNetworkState extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return EmptyState(
-      icon: Icons.error_outline,
+      icon: Icons.error_outline_rounded,
       title: l10n.networkMissing,
       message: l10n.networkMissingDescription,
-      action: FilledButton(onPressed: onGoBack, child: Text(l10n.commonGoBack)),
+      action: M3EButton(onPressed: onGoBack, child: Text(l10n.commonGoBack)),
     );
   }
 }

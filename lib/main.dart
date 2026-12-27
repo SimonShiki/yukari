@@ -61,8 +61,37 @@ Future<void> main() async {
   });
 }
 
-class Yukari extends StatelessWidget {
+class Yukari extends StatefulWidget {
   const Yukari({super.key});
+
+  @override
+  State<Yukari> createState() => _YukariState();
+}
+
+class _YukariState extends State<Yukari> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(initSystemColorSchemes());
+    }
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    unawaited(initSystemColorSchemes());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,19 +102,35 @@ class Yukari extends StatelessWidget {
         final palette = theme.palette.value;
         final variant = theme.variant.value;
         final useSystemColor = theme.useSystemColor.value;
-        ThemeData appTheme(Brightness brightness, ColorScheme? scheme) =>
-            buildTheme(
-              brightness: brightness,
-              mode: mode,
-              palette: palette,
-              variant: variant,
-              useSystemColor: useSystemColor,
-              systemScheme: scheme,
-            );
+        final lightSystem = systemLightColorScheme.value;
+        final darkSystem = systemDarkColorScheme.value;
+        ThemeData appTheme(
+          Brightness brightness,
+          ColorScheme? scheme, {
+          double contrastLevel = 0.0,
+        }) => buildTheme(
+          brightness: brightness,
+          mode: mode,
+          palette: palette,
+          variant: variant,
+          useSystemColor: useSystemColor,
+          systemScheme: scheme,
+          contrastLevel: contrastLevel,
+        );
         return MaterialApp.router(
           title: 'Yukari',
-          theme: appTheme(Brightness.light, systemLightColorScheme.value),
-          darkTheme: appTheme(Brightness.dark, systemDarkColorScheme.value),
+          theme: appTheme(Brightness.light, lightSystem),
+          darkTheme: appTheme(Brightness.dark, darkSystem),
+          highContrastTheme: appTheme(
+            Brightness.light,
+            lightSystem,
+            contrastLevel: 1.0,
+          ),
+          highContrastDarkTheme: appTheme(
+            Brightness.dark,
+            darkSystem,
+            contrastLevel: 1.0,
+          ),
           themeMode: themeModeFor(mode),
           locale: appLocale.value,
           supportedLocales: AppLocalizations.supportedLocales,

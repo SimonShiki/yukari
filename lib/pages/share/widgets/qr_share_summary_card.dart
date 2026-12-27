@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
@@ -32,9 +33,9 @@ class QrShareSummaryCard extends StatelessWidget {
     final l10n = context.l10n;
     final network = document.kind == ShareKind.network;
     return CardSurface(
-      child: ListTile(
+      child: M3EListItem(
         leading: Icon(shareKindIcon(document.kind), color: colors.primary),
-        title: Row(
+        headline: Row(
           children: [
             Flexible(
               child: Text(
@@ -47,7 +48,7 @@ class QrShareSummaryCard extends StatelessWidget {
             ShareKindChip(kind: document.kind),
           ],
         ),
-        subtitle: Column(
+        supportingText: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [

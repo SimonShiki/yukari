@@ -49,9 +49,9 @@ const _windowsFontFallback = <String>[
 /// Builds the colour scheme the app draws [brightness] with.
 ///
 /// With [useSystemColor] on and a [systemScheme] for [brightness], the whole
-/// scheme is the platform's, text colours included. Otherwise [palette] and
-/// [variant] generate it. [ThemePreference.oled] darkens the dark scheme's
-/// surfaces to black.
+/// scheme is the platform's, text colours included, unless [contrastLevel] is
+/// elevated. Otherwise [palette] and [variant] generate it.
+/// [ThemePreference.oled] darkens the dark scheme's surfaces to black.
 ColorScheme buildColorScheme({
   required Brightness brightness,
   required ThemePreference mode,
@@ -59,18 +59,31 @@ ColorScheme buildColorScheme({
   required M3EColorVariant variant,
   required bool useSystemColor,
   ColorScheme? systemScheme,
+  double contrastLevel = 0.0,
 }) {
-  final scheme = useSystemColor && systemScheme != null
-      ? systemScheme
-      : M3EColorScheme.generate(
-          seedColor: palette.seedColor,
-          brightness: brightness,
-          variant: variant,
-        );
+  final ColorScheme scheme;
+  if (contrastLevel == 0.0 && useSystemColor && systemScheme != null) {
+    scheme = systemScheme;
+  } else {
+    final seed = useSystemColor && systemScheme != null
+        ? systemScheme.primary
+        : palette.seedColor;
+    scheme = M3EColorScheme.generate(
+      seedColor: seed,
+      brightness: brightness,
+      contrastLevel: contrastLevel,
+      variant: variant,
+    );
+  }
   return mode == ThemePreference.oled && brightness == Brightness.dark
       ? _oledSurfaces(scheme)
       : scheme;
 }
+
+final _switchThumbIcon = WidgetStateProperty<Icon>.fromMap({
+  WidgetState.selected: const Icon(Icons.check_rounded),
+  WidgetState.any: const Icon(Icons.close_rounded),
+});
 
 /// Builds the app's theme for [brightness] from a set of theme settings.
 ///
@@ -82,6 +95,7 @@ ThemeData buildTheme({
   required M3EColorVariant variant,
   required bool useSystemColor,
   ColorScheme? systemScheme,
+  double contrastLevel = 0.0,
 }) {
   final fonts = _fontStackFor(defaultTargetPlatform);
   return ThemeData(
@@ -93,6 +107,14 @@ ThemeData buildTheme({
       variant: variant,
       useSystemColor: useSystemColor,
       systemScheme: systemScheme,
+      contrastLevel: contrastLevel,
+    ),
+    switchTheme: SwitchThemeData(thumbIcon: _switchThumbIcon),
+    inputDecorationTheme: const InputDecorationTheme(
+      border: OutlineInputBorder(),
+    ),
+    searchBarTheme: const SearchBarThemeData(
+      elevation: WidgetStatePropertyAll<double>(0),
     ),
     fontFamily: fonts?.family,
     fontFamilyFallback: fonts?.fallback,

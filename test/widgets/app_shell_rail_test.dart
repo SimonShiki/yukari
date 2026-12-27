@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
+import 'package:yukari/l10n/l10n.dart';
 
 import 'app_shell_support.dart';
 
@@ -43,6 +44,61 @@ void main() {
       tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
       1,
     );
+    expect(mountedPage(0), findsOneWidget);
+  });
+
+  testWidgets('keeps rail collapsed across desktop window sizes', (
+    tester,
+  ) async {
+    for (final size in const [
+      Size(1000, 800),
+      Size(1280, 800),
+      Size(1680, 900),
+    ]) {
+      await pumpShell(tester, pages, size: size);
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(rail.extended, isFalse);
+      expect(rail.labelType, NavigationRailLabelType.all);
+      final shellScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      final colors = Theme.of(tester.element(find.byType(NavigationRail)))
+          .colorScheme;
+      expect(shellScaffold.backgroundColor, colors.surfaceContainer);
+    }
+  });
+
+  testWidgets('disableAnimations skips rail transition animations', (
+    tester,
+  ) async {
+    final transitions = signal(true);
+    addTearDown(transitions.dispose);
+    tester.view.physicalSize = wide;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: ShellHost(pages: pages, transitions: transitions),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Bookmarks'),
+      ),
+    );
+    await tester.pump();
+    expect(pageOf(tester), 2.0);
   });
 
   testWidgets('resizing keeps the page and the pages mounted', (tester) async {

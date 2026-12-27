@@ -602,13 +602,13 @@ void main() {
 
     // The frame count is unknown, so no "frame 0 of 0" text is shown.
     expect(find.text(strings.shareReceiveImageScanning(0, 0)), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELinearWavyProgressIndicator), findsNWidgets(2));
 
     gate.complete();
     await tester.pump();
     await tester.pump();
 
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(M3ELinearWavyProgressIndicator), findsOneWidget);
   });
 
   testWidgets('the image scan reports its progress', (tester) async {

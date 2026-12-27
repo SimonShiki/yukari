@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
+import '../choice_group/choice_group.dart';
 
 enum _DurationPreset { h1, h24, d7, custom }
 
@@ -127,22 +128,16 @@ class _LeaseDurationPickerState extends State<LeaseDurationPicker> {
       children: [
         if (widget.title case final title?)
           Text(title, style: Theme.of(context).textTheme.labelLarge),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (preset, label) in [
-              (_DurationPreset.h1, widget.label1h),
-              (_DurationPreset.h24, widget.label24h),
-              (_DurationPreset.d7, widget.label7d),
-              (_DurationPreset.custom, l10n.credentialRenewCustom),
-            ])
-              ChoiceChip(
-                label: Text(label),
-                selected: _preset == preset,
-                onSelected: (_) => _selectPreset(preset),
-              ),
+        ChoiceGroup(
+          semanticLabel: widget.title ?? l10n.credentialRenewCustom,
+          labels: [
+            widget.label1h,
+            widget.label24h,
+            widget.label7d,
+            l10n.credentialRenewCustom,
           ],
+          selectedIndex: _DurationPreset.values.indexOf(_preset),
+          onSelected: (index) => _selectPreset(_DurationPreset.values[index]),
         ),
         if (_preset == _DurationPreset.custom) ...[
           const SizedBox(height: 4),
@@ -156,21 +151,15 @@ class _LeaseDurationPickerState extends State<LeaseDurationPicker> {
             onChanged: (_) => widget.onChanged(_currentDuration()),
             validator: (value) => _validateAmount(value, l10n),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (unit, label) in [
-                (_DurationUnit.minutes, l10n.credentialRenewUnitMinutes),
-                (_DurationUnit.hours, l10n.credentialRenewUnitHours),
-                (_DurationUnit.days, l10n.credentialRenewUnitDays),
-              ])
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _unit == unit,
-                  onSelected: (_) => _selectUnit(unit),
-                ),
+          ChoiceGroup(
+            semanticLabel: l10n.credentialRenewCustomAmount,
+            labels: [
+              l10n.credentialRenewUnitMinutes,
+              l10n.credentialRenewUnitHours,
+              l10n.credentialRenewUnitDays,
             ],
+            selectedIndex: _DurationUnit.values.indexOf(_unit),
+            onSelected: (index) => _selectUnit(_DurationUnit.values[index]),
           ),
         ],
       ],

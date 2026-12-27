@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../../../models/installed_app.dart';
+import '../../../utils/design_tokens.dart';
 
 /// One row in the installed apps picker: app icon, display name, package name,
 /// and a trailing mode-appropriate indicator when selected.
@@ -63,7 +64,7 @@ class _AppProxyListItemState extends State<AppProxyListItem> {
       dimension: 40,
       child: _icon != null
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadii.medium),
               child: Image.memory(
                 _icon!,
                 width: 40,
@@ -75,7 +76,7 @@ class _AppProxyListItemState extends State<AppProxyListItem> {
           : DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadii.medium),
               ),
               child: Icon(
                 Icons.android_rounded,
@@ -88,8 +89,8 @@ class _AppProxyListItemState extends State<AppProxyListItem> {
     final Widget? trailing = !widget.selected
         ? null
         : widget.mode == AppProxyMode.allow
-        ? Icon(Icons.check_circle_rounded, color: colors.primary)
-        : Icon(Icons.block_rounded, color: colors.error);
+        ? Icon(Icons.check_circle_rounded, color: colors.onSecondaryContainer)
+        : Icon(Icons.block_rounded, color: colors.onErrorContainer);
 
     return M3EListItem(
       leading: leading,

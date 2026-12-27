@@ -7,6 +7,7 @@ import 'package:yukari_core/models/models.dart';
 import '../../../controllers/settings/backend_settings_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/form_section/form_section.dart';
+import '../../../widgets/form_section/form_segments.dart';
 import '../../../widgets/select_item/select_item.dart';
 
 /// Android-only per-app proxy settings grouped under "Networks".
@@ -48,6 +49,8 @@ class NetworksSection extends StatelessWidget {
             if (mode != AppProxyMode.all)
               InkWell(
                 onTap: () => context.push('/settings/app-proxy'),
+                onHighlightChanged: (pressed) =>
+                    FormSegments.notifyPressed(context, pressed),
                 child: M3EListItem(
                   leading: Icon(
                     mode == AppProxyMode.allow

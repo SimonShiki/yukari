@@ -17,6 +17,8 @@ class NetworkCardData {
     this.onToggle,
     this.busy = false,
     this.errorMessage,
+    this.virtualIp,
+    this.peerCount,
   });
 
   /// Key of the network in the saved network collection.
@@ -26,6 +28,8 @@ class NetworkCardData {
   final bool running;
   final bool busy;
   final String? errorMessage;
+  final String? virtualIp;
+  final int? peerCount;
   final VoidCallback onEdit;
   final VoidCallback onShare;
   final VoidCallback onExport;

@@ -12,9 +12,16 @@ import 'editor_fields.dart';
 /// Routing: what this node shares, where its traffic goes, and the ports it
 /// forwards.
 class AdvancedRoutingSection extends StatelessWidget {
-  const AdvancedRoutingSection({super.key, required this.controller});
+  const AdvancedRoutingSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -22,8 +29,10 @@ class AdvancedRoutingSection extends StatelessWidget {
     final network = controller.working.value!;
     return FormSection(
       title: l10n.advancedRouting,
-      icon: Icons.alt_route,
+      icon: Icons.alt_route_rounded,
       description: l10n.advancedRoutingDescription,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorLinesField(
           label: l10n.advancedSubnetProxy,

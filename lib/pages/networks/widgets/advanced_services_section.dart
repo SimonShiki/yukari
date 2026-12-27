@@ -8,9 +8,16 @@ import 'editor_fields.dart';
 
 /// Network Services: the SOCKS5 proxy, the TUN device and the namespace.
 class AdvancedServicesSection extends StatelessWidget {
-  const AdvancedServicesSection({super.key, required this.controller});
+  const AdvancedServicesSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +25,10 @@ class AdvancedServicesSection extends StatelessWidget {
     final network = controller.working.value!;
     return FormSection(
       title: l10n.advancedNetworkServices,
-      icon: Icons.dns,
+      icon: Icons.dns_rounded,
       description: l10n.advancedNetworkServicesDescription,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorTextField(
           label: l10n.advancedSocks5Proxy,

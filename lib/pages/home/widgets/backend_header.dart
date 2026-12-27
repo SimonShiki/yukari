@@ -115,7 +115,11 @@ class BackendHeader extends StatelessWidget {
                   ),
                 ),
                 if (controller.showSettings.value)
-                  TextButton(
+                  M3EButton(
+                    style: M3EButtonStyle.text,
+                    decoration: M3EButtonDecoration.styleFrom(
+                      foregroundColor: colors.onContainer,
+                    ),
                     onPressed: () => context.go('/settings'),
                     child: Text(l10n.navSettings),
                   )

@@ -12,9 +12,16 @@ import 'editor_fields.dart';
 
 /// Security: secure mode, and the key pair it authenticates with.
 class AdvancedSecuritySection extends StatelessWidget {
-  const AdvancedSecuritySection({super.key, required this.controller});
+  const AdvancedSecuritySection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +37,10 @@ class AdvancedSecuritySection extends StatelessWidget {
             .value;
         return FormSection(
           title: l10n.advancedSecurity,
-          icon: Icons.security,
+          icon: Icons.security_rounded,
           description: l10n.advancedSecurityDescription,
+          badge: badge,
+          forceExpanded: forceExpanded,
           children: [
             SwitchSegment(
               icon: Icons.shield_outlined,

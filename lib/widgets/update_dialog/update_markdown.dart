@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _emojiShortcodes = <String, String>{
@@ -54,8 +55,8 @@ class UpdateMarkdown extends StatelessWidget {
       if (heading != null) {
         final level = heading.group(1)!.length;
         final style = level == 1
-            ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
-            : theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600);
+            ? theme.emphasizedTextTheme.titleMedium
+            : theme.emphasizedTextTheme.titleSmall;
         children.add(
           Padding(
             padding: EdgeInsets.only(top: children.isEmpty ? 0 : 8, bottom: 2),
@@ -245,9 +246,13 @@ class _InlineMarkdownTextState extends State<_InlineMarkdownText> {
   Widget build(BuildContext context) {
     _disposeRecognizers();
     final theme = Theme.of(context);
-    final base = widget.style ?? theme.textTheme.bodyMedium ?? const TextStyle();
+    final base =
+        widget.style ?? theme.textTheme.bodyMedium ?? const TextStyle();
     return Text.rich(
-      TextSpan(style: base, children: _buildSpans(widget.text, base, theme.colorScheme)),
+      TextSpan(
+        style: base,
+        children: _buildSpans(widget.text, base, theme.colorScheme),
+      ),
     );
   }
 }

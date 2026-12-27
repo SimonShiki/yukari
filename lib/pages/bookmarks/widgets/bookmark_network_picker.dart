@@ -1,8 +1,10 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../controllers/bookmarks/bookmarks_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/dialog/confirm_dialog.dart';
+import '../../../widgets/form_section/form_segments.dart';
 
 /// Asks which network to add the node to; null when dismissed.
 ///
@@ -35,29 +37,30 @@ Future<String?> showBookmarkNetworkPicker(
                 ),
               ],
             )
-          : ListView(
-              shrinkWrap: true,
-              children: [
-                for (final option in options)
-                  ListTile(
-                    leading: const Icon(Icons.hub_outlined),
-                    title: Text(option.name),
-                    enabled: !option.contains,
-                    trailing: option.contains
-                        ? Icon(
-                            Icons.check,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                    onTap: option.contains
-                        ? null
-                        : () => Navigator.of(context).pop(option.id),
-                  ),
-              ],
+          : SingleChildScrollView(
+              child: FormSegments(
+                isEnabled: (index) => !options[index].contains,
+                onTap: (index) => Navigator.of(context).pop(options[index].id),
+                children: [
+                  for (final option in options)
+                    M3EListItem(
+                      enabled: !option.contains,
+                      leading: const Icon(Icons.hub_rounded),
+                      headline: Text(option.name),
+                      trailing: option.contains
+                          ? Icon(
+                              Icons.check_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                            )
+                          : null,
+                    ),
+                ],
+              ),
             ),
     ),
     actions: [
-      TextButton(
+      M3EButton(
+        style: M3EButtonStyle.text,
         onPressed: () => Navigator.of(context).pop(),
         child: Text(context.l10n.commonCancel),
       ),

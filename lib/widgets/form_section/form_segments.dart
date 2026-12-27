@@ -1,28 +1,42 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _outerRadius = Radius.circular(24);
-const _innerRadius = Radius.circular(4);
-const _pressedRadius = BorderRadius.all(Radius.circular(16));
+import '../../utils/design_tokens.dart';
+
+const _outerRadius = Radius.circular(AppRadii.segmentOuter);
+const _innerRadius = Radius.circular(AppRadii.extraSmall);
+const _pressedRadius = BorderRadius.all(Radius.circular(AppRadii.large));
 
 /// Expressive segmented container: [children] share one rounded group, with
 /// large outer and small inner corners.
 ///
 /// Unlike M3ESegmentedColumn, whose focus ring remounts its child, it keeps
-/// focused text fields and buttons alive.
+/// focused text fields and buttons alive. Child ink wells can call
+/// [notifyPressed] so internally handled rows share the same corner morph.
 class FormSegments extends StatelessWidget {
   const FormSegments({
     super.key,
     required this.children,
     this.onTap,
     this.semanticLabelBuilder,
+    this.isEnabled,
   });
 
   final List<Widget> children;
 
-  /// Makes every segment tappable, as for list entries.
+  /// Makes every enabled segment tappable, as for list entries.
   final void Function(int index)? onTap;
   final String Function(int index)? semanticLabelBuilder;
+
+  /// Optional per-index predicate disabling tap and button semantics.
+  final bool Function(int index)? isEnabled;
+
+  /// Reports highlight state from an inner [InkWell] to its enclosing segment.
+  static void notifyPressed(BuildContext context, bool pressed) {
+    context
+        .getInheritedWidgetOfExactType<_SegmentPressScope>()
+        ?.onPressedChanged(pressed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,19 +47,35 @@ class FormSegments extends StatelessWidget {
       children: [
         for (final (i, child) in children.indexed)
           _Segment(
-            // Keyed children keep their state when others come and go.
-            key: child.key,
+            // Keyed children keep their state when others come and go without
+            // colliding with the child's own key in finders.
+            key: child.key == null ? null : ValueKey(('_segment', child.key)),
             radius: BorderRadius.vertical(
               top: i == 0 ? _outerRadius : _innerRadius,
               bottom: i == last ? _outerRadius : _innerRadius,
             ),
-            onTap: onTap == null ? null : () => onTap!(i),
+            onTap: onTap == null || (isEnabled != null && !isEnabled!(i))
+                ? null
+                : () => onTap!(i),
             semanticLabel: semanticLabelBuilder?.call(i),
             child: child,
           ),
       ],
     );
   }
+}
+
+class _SegmentPressScope extends InheritedWidget {
+  const _SegmentPressScope({
+    required this.onPressedChanged,
+    required super.child,
+  });
+
+  final ValueChanged<bool> onPressedChanged;
+
+  @override
+  bool updateShouldNotify(_SegmentPressScope oldWidget) =>
+      oldWidget.onPressedChanged != onPressedChanged;
 }
 
 class _Segment extends StatefulWidget {
@@ -69,29 +99,45 @@ class _Segment extends StatefulWidget {
 class _SegmentState extends State<_Segment> {
   bool _pressed = false;
 
+  void _setPressed(bool pressed) {
+    if (!mounted || _pressed == pressed) return;
+    setState(() => _pressed = pressed);
+  }
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: widget.semanticLabel,
-    button: widget.onTap != null,
-    child: TweenAnimationBuilder(
-      tween: BorderRadiusTween(end: _pressed ? _pressedRadius : widget.radius),
-      duration: Durations.short4,
-      curve: Easing.emphasizedDecelerate,
-      builder: (context, radius, child) => Material(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        shape: RoundedRectangleBorder(borderRadius: radius!),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Durations.short4;
+    final content = _SegmentPressScope(
+      onPressedChanged: _setPressed,
       child: widget.onTap == null
           ? widget.child
           : InkWell(
               onTap: widget.onTap,
-              onHighlightChanged: (v) => setState(() => _pressed = v),
+              onHighlightChanged: _setPressed,
               child: widget.child,
             ),
-    ),
-  );
+    );
+    return Semantics(
+      label: widget.semanticLabel,
+      button: widget.onTap != null,
+      child: TweenAnimationBuilder(
+        tween: BorderRadiusTween(
+          end: _pressed ? _pressedRadius : widget.radius,
+        ),
+        duration: duration,
+        curve: Easing.emphasizedDecelerate,
+        builder: (context, radius, child) => Material(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          shape: RoundedRectangleBorder(borderRadius: radius!),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+        child: content,
+      ),
+    );
+  }
 }
 
 /// Pads a form field inside a segment.
@@ -127,24 +173,18 @@ class SwitchSegment extends StatelessWidget {
   /// response and swallows taps.
   final bool enabled;
 
-  static final _thumbIcon = WidgetStateProperty<Icon>.fromMap({
-    WidgetState.selected: const Icon(Icons.check_rounded),
-    WidgetState.any: const Icon(Icons.close_rounded),
-  });
-
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: InkWell(
       onTap: enabled ? () => onChanged(!value) : null,
+      onHighlightChanged: enabled
+          ? (pressed) => FormSegments.notifyPressed(context, pressed)
+          : null,
       child: M3EListItem(
         leading: Icon(icon),
         headline: Text(title),
         supportingText: Text(subtitle),
-        trailing: Switch(
-          value: value,
-          thumbIcon: _thumbIcon,
-          onChanged: enabled ? onChanged : null,
-        ),
+        trailing: Switch(value: value, onChanged: enabled ? onChanged : null),
       ),
     ),
   );

@@ -1094,7 +1094,7 @@ void main() {
         builtins: [testBookmark('builtin:one', name: 'Shared One')],
       );
       IconButton exportButton() => tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.file_download_outlined),
+        find.widgetWithIcon(IconButton, Icons.file_download_rounded),
       );
 
       expect(
@@ -1202,6 +1202,21 @@ void main() {
         isFalse,
         reason: 'the filtered row must rebuild',
       );
+    });
+  });
+
+  testWidgets('BookmarksFabMenu exposes add and close tooltips', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await seedBookmarks([testBookmark('u1', name: 'Alpha')]);
+      await pumpPage(tester);
+
+      expect(find.byTooltip(strings.bookmarksAddMenu), findsOneWidget);
+      await openFabMenu(tester);
+      expect(find.byTooltip(strings.bookmarksCloseMenu), findsOneWidget);
+      expect(find.byIcon(Icons.file_open_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.file_upload_rounded), findsNothing);
     });
   });
 }

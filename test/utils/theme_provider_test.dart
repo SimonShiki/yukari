@@ -19,6 +19,7 @@ ThemeData _theme({
   M3EColorVariant variant = M3EColorVariant.neutral,
   bool useSystemColor = false,
   ColorScheme? systemScheme,
+  double contrastLevel = 0.0,
 }) => buildTheme(
   brightness: brightness,
   mode: mode,
@@ -26,6 +27,7 @@ ThemeData _theme({
   variant: variant,
   useSystemColor: useSystemColor,
   systemScheme: systemScheme,
+  contrastLevel: contrastLevel,
 );
 
 void main() {
@@ -199,6 +201,45 @@ void main() {
       expect(themeModeFor(ThemePreference.light), ThemeMode.light);
       expect(themeModeFor(ThemePreference.dark), ThemeMode.dark);
       expect(themeModeFor(ThemePreference.oled), ThemeMode.dark);
+    });
+
+    test(
+      'high contrast level generates distinct light, dark, and OLED schemes',
+      () {
+        final lightBase = _theme().colorScheme;
+        final lightHigh = _theme(contrastLevel: 1.0).colorScheme;
+        expect(lightHigh, isNot(lightBase));
+        expect(lightHigh.primary, isNot(lightBase.primary));
+
+        final darkBase = _theme(brightness: Brightness.dark).colorScheme;
+        final darkHigh = _theme(
+          brightness: Brightness.dark,
+          contrastLevel: 1.0,
+        ).colorScheme;
+        expect(darkHigh, isNot(darkBase));
+        expect(darkHigh.primary, isNot(darkBase.primary));
+
+        final oledHigh = _theme(
+          brightness: Brightness.dark,
+          mode: ThemePreference.oled,
+          contrastLevel: 1.0,
+        ).colorScheme;
+        expect(oledHigh.surface, Colors.black);
+        expect(oledHigh.primary, darkHigh.primary);
+      },
+    );
+
+    test('configures global switch, input, and search bar themes', () {
+      final theme = _theme();
+      final selectedIcon = theme.switchTheme.thumbIcon?.resolve({
+        WidgetState.selected,
+      });
+      final idleIcon = theme.switchTheme.thumbIcon?.resolve({});
+      expect(selectedIcon?.icon, Icons.check_rounded);
+      expect(idleIcon?.icon, Icons.close_rounded);
+
+      expect(theme.inputDecorationTheme.border, isA<OutlineInputBorder>());
+      expect(theme.searchBarTheme.elevation?.resolve({}), 0);
     });
   });
 }

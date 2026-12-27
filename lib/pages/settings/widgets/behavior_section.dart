@@ -78,6 +78,8 @@ class BehaviorSection extends StatelessWidget {
             if (showRuntimeLogs)
               InkWell(
                 onTap: () => context.push('/settings/runtime-logs'),
+                onHighlightChanged: (pressed) =>
+                    FormSegments.notifyPressed(context, pressed),
                 child: M3EListItem(
                   leading: const Icon(Icons.terminal_rounded),
                   headline: Text(l10n.runtimeLogsTitle),

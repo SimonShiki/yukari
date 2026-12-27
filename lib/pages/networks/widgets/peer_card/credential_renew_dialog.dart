@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/l10n.dart';
@@ -95,11 +96,13 @@ class _CredentialRenewDialogState extends State<_CredentialRenewDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           onPressed: _confirm,
           child: Text(l10n.credentialRenewConfirm),
         ),

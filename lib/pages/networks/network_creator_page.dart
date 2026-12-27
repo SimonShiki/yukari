@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
@@ -48,87 +49,97 @@ class _NetworkCreatorPageState extends State<NetworkCreatorPage> {
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.networkCreate)),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: CardSurface(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Form(
-                  key: _formKey,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [
-                      Text(
-                        l10n.networkCreateHeading,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Text(
-                        l10n.networkCreateDescription,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: CardSurface(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        Text(
+                          l10n.networkCreateHeading,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                      ),
-                      TextFormField(
-                        controller: _name,
-                        autofocus: true,
-                        textInputAction: TextInputAction.next,
-                        onFieldSubmitted: (_) => _create(),
-                        decoration: InputDecoration(
-                          labelText: l10n.networkName,
-                          helperText: l10n.networkNameHelper,
-                          border: const OutlineInputBorder(),
+                        Text(
+                          l10n.networkCreateDescription,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                         ),
-                        validator: (value) => validateNetworkName(
-                          value ?? '',
-                          _controller.takenNames,
+                        TextFormField(
+                          controller: _name,
+                          autofocus: true,
+                          textInputAction: TextInputAction.next,
+                          onFieldSubmitted: (_) => _create(),
+                          decoration: InputDecoration(
+                            labelText: l10n.networkName,
+                            helperText: l10n.networkNameHelper,
+                            border: const OutlineInputBorder(),
+                          ),
+                          validator: (value) => validateNetworkName(
+                            value ?? '',
+                            _controller.takenNames,
+                          ),
                         ),
-                      ),
-                      TextFormField(
-                        controller: _hostname,
-                        maxLength: 32,
-                        textInputAction: TextInputAction.done,
-                        decoration: InputDecoration(
-                          labelText: l10n.networkHostname,
-                          helperText: l10n.networkDeviceNameHelper,
-                          border: const OutlineInputBorder(),
+                        TextFormField(
+                          controller: _hostname,
+                          maxLength: 32,
+                          textInputAction: TextInputAction.done,
+                          decoration: InputDecoration(
+                            labelText: l10n.networkHostname,
+                            helperText: l10n.networkDeviceNameHelper,
+                            border: const OutlineInputBorder(),
+                          ),
+                          validator: (value) => validateHostname(value ?? ''),
+                          onFieldSubmitted: (_) => _create(),
                         ),
-                        validator: (value) => validateHostname(value ?? ''),
-                        onFieldSubmitted: (_) => _create(),
-                      ),
-                      SignalBuilder(
-                        builder: (context) => Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          spacing: 8,
-                          children: [
-                            TextButton(
-                              onPressed: _controller.creating.value
-                                  ? null
-                                  : () => context.pop(),
-                              child: Text(l10n.commonCancel),
-                            ),
-                            FilledButton(
-                              onPressed: _controller.creating.value
-                                  ? null
-                                  : _create,
-                              child: _controller.creating.value
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Text(l10n.commonCreate),
-                            ),
-                          ],
+                        SignalBuilder(
+                          builder: (context) => Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            spacing: 8,
+                            children: [
+                              M3EButton(
+                                style: M3EButtonStyle.text,
+                                onPressed: _controller.creating.value
+                                    ? null
+                                    : () => context.pop(),
+                                child: Text(l10n.commonCancel),
+                              ),
+                              M3EButton(
+                                style: M3EButtonStyle.filled,
+                                onPressed: _controller.creating.value
+                                    ? null
+                                    : _create,
+                                child: _controller.creating.value
+                                    ? M3ELoadingIndicator(
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 16,
+                                              height: 16,
+                                            ),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary,
+                                      )
+                                    : Text(l10n.commonCreate),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

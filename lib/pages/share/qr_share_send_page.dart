@@ -189,9 +189,11 @@ class _QrShareSendPageState extends State<QrShareSendPage>
     final controller = _controller;
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.shareSendTitle)),
-      body: controller == null
-          ? _unavailableState(context)
-          : _content(controller),
+      body: SafeArea(
+        child: controller == null
+            ? _unavailableState(context)
+            : _content(controller),
+      ),
     );
   }
 
@@ -213,11 +215,11 @@ class _QrShareSendPageState extends State<QrShareSendPage>
     final l10n = context.l10n;
     final (icon, message) = switch (_unavailable!) {
       ShareUnavailableReason.networkMissing => (
-        Icons.link_off,
+        Icons.link_off_rounded,
         l10n.shareSendNetworkMissing,
       ),
       ShareUnavailableReason.bookmarkMissing => (
-        Icons.link_off,
+        Icons.link_off_rounded,
         l10n.shareSendNodeMissing,
       ),
       ShareUnavailableReason.networkWithoutPeers => (
@@ -225,7 +227,7 @@ class _QrShareSendPageState extends State<QrShareSendPage>
         l10n.shareSendNoPeers,
       ),
       ShareUnavailableReason.unsupported => (
-        Icons.qr_code_2,
+        Icons.qr_code_2_rounded,
         l10n.shareSendUnsupported,
       ),
     };

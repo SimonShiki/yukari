@@ -39,7 +39,9 @@ class RestartBar extends StatelessWidget {
       final colors = theme.colorScheme;
 
       return AnimatedSwitcher(
-        duration: Durations.medium2,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : Durations.medium2,
         switchInCurve: Easing.emphasizedDecelerate,
         switchOutCurve: Easing.emphasizedAccelerate,
         transitionBuilder: (child, animation) => FadeTransition(
@@ -77,8 +79,9 @@ class RestartBar extends StatelessWidget {
                             ),
                           ),
                         ),
-                        TextButton(
-                          style: TextButton.styleFrom(
+                        M3EButton(
+                          style: M3EButtonStyle.text,
+                          decoration: M3EButtonDecoration.styleFrom(
                             foregroundColor: colors.onPrimaryContainer,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
@@ -86,18 +89,19 @@ class RestartBar extends StatelessWidget {
                           child: Text(discardLabel),
                         ),
                         const SizedBox(width: 4),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
+                        M3EButton(
+                          style: M3EButtonStyle.filled,
+                          decoration: M3EButtonDecoration.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                           ),
                           onPressed: isApplying ? null : onApply,
                           child: isApplying
-                              ? SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: colors.onPrimary,
+                              ? M3ELoadingIndicator(
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 16,
+                                    height: 16,
                                   ),
+                                  color: colors.onPrimary,
                                 )
                               : Text(applyLabel),
                         ),

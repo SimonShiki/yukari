@@ -18,6 +18,8 @@ class EditorListenerSection extends StatelessWidget {
     required this.title,
     required this.description,
     this.collapsible = true,
+    this.badge,
+    this.forceExpanded,
   });
 
   final NetworkEditorController controller;
@@ -29,6 +31,8 @@ class EditorListenerSection extends StatelessWidget {
 
   /// The listeners section is always open; the mapped listeners collapse.
   final bool collapsible;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   List<String> get _shown => list == ListenerList.local
       ? controller.listeners.value
@@ -41,12 +45,14 @@ class EditorListenerSection extends StatelessWidget {
       final listeners = _shown;
       return FormSection(
         title: title,
-        icon: Icons.podcasts,
+        icon: Icons.podcasts_rounded,
         description: description,
         collapsible: collapsible,
+        badge: badge,
+        forceExpanded: forceExpanded,
         footer: M3EButton.icon(
           onPressed: () => _add(context),
-          icon: const Icon(Icons.add),
+          icon: const Icon(Icons.add_rounded),
           label: Text(l10n.networkAddListeners(title)),
           style: M3EButtonStyle.tonal,
         ),
@@ -59,7 +65,7 @@ class EditorListenerSection extends StatelessWidget {
         children: [
           if (listeners.isEmpty)
             EmptyListSegment(
-              icon: Icons.podcasts,
+              icon: Icons.podcasts_rounded,
               text: l10n.networkNoListeners(title),
             )
           else
@@ -86,7 +92,7 @@ class EditorListenerSection extends StatelessWidget {
           };
     final address = Text(summary);
     return ListEntrySegment(
-      icon: Icons.podcasts,
+      icon: Icons.podcasts_rounded,
       shape: Shapes.c9SidedCookie,
       color: colors.secondaryContainer,
       onColor: colors.onSecondaryContainer,

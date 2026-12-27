@@ -10,9 +10,16 @@ import 'editor_fields.dart';
 
 /// Tuning: protocols, algorithms and resource limits.
 class AdvancedTuningSection extends StatelessWidget {
-  const AdvancedTuningSection({super.key, required this.controller});
+  const AdvancedTuningSection({
+    super.key,
+    required this.controller,
+    this.badge,
+    this.forceExpanded,
+  });
 
   final NetworkEditorController controller;
+  final Widget? badge;
+  final bool? forceExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +27,11 @@ class AdvancedTuningSection extends StatelessWidget {
     final network = controller.working.value!;
     return FormSection(
       title: l10n.advancedTuning,
-      icon: Icons.tune,
+      icon: Icons.tune_rounded,
       description: l10n.advancedTuningDescription,
       collapsible: true,
+      badge: badge,
+      forceExpanded: forceExpanded,
       children: [
         EditorSelect<NodeProtocol>(
           icon: Icons.swap_horiz_rounded,

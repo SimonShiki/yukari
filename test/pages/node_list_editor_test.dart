@@ -153,7 +153,7 @@ void main() {
     await tapVisible(tester, find.text(strings.bookmarksFromBookmarks));
     expect(find.text(strings.bookmarksPickerTitle), findsOneWidget);
 
-    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
     expect(find.text(strings.bookmarksPickerAdd(1)), findsOneWidget);
@@ -179,6 +179,6 @@ void main() {
     // Only the bundled shared nodes are offered.
     expect(find.text(strings.bookmarksPickerTitle), findsOneWidget);
     expect(find.text('My Node'), findsNothing);
-    expect(find.byType(CheckboxListTile), findsWidgets);
+    expect(find.byType(Checkbox), findsWidgets);
   });
 }

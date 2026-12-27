@@ -6,9 +6,10 @@ import '../../../l10n/l10n.dart';
 /// The trailing spinner, sized like the refresh button it replaces.
 const serviceTrailingSpinner = SizedBox.square(
   dimension: 48,
-  child: Padding(
-    padding: EdgeInsets.all(12),
-    child: CircularProgressIndicator(strokeWidth: 3),
+  child: Center(
+    child: M3ELoadingIndicator(
+      constraints: BoxConstraints.tightFor(width: 24, height: 24),
+    ),
   ),
 );
 

@@ -61,8 +61,7 @@ void main() {
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Source code'), findsOneWidget);
     expect(find.text('View licenses'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(selectedIndex(tester), 0);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(pageController(tester).page, 0.0);
   });
 
@@ -88,7 +87,7 @@ void main() {
     await pumpApp(tester, size: const Size(400, 780));
 
     expect(find.byType(NetworkInstancePage), findsOneWidget);
-    expect(selectedIndex(tester), 1);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(pageController(tester).page, 1.0);
     expect(
       tester.widget<PageView>(find.byType(PageView)).physics,
@@ -122,13 +121,13 @@ void main() {
     expect(find.byType(BookmarksPage), findsOneWidget);
     expect(appRouter.state.uri.path, '/bookmarks');
 
-    // A nested branch page keeps the swipe to itself.
+    // A nested branch page hides the compact bar and keeps the swipe to itself.
     appRouter.go('/about');
     await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(-400, 0));
     await tester.pumpAndSettle();
     expect(pageController(tester).page, 0.0);
-    expect(selectedIndex(tester), 0);
     expect(find.byType(AboutPage), findsOneWidget);
     expect(appRouter.state.uri.path, '/about');
   });
@@ -153,7 +152,7 @@ void main() {
     expect(pageController(tester).page, 1.0);
     expect(appRouter.state.uri.path, '/networks');
 
-    // A rail destination tap still animates, horizontally.
+    // A rail destination tap still animates horizontally.
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
@@ -175,7 +174,7 @@ void main() {
   });
 
   testWidgets('tapping a destination animates to its page', (tester) async {
-    appRouter.go('/about');
+    appRouter.go('/networks');
     await pumpApp(tester, size: const Size(400, 780));
 
     await tester.tap(
@@ -188,17 +187,44 @@ void main() {
     expect(selectedIndex(tester), 2);
 
     await tester.pump(const Duration(milliseconds: 100));
-    expect(pageController(tester).page, inExclusiveRange(0.0, 2.0));
-    expect(find.byType(AboutPage, skipOffstage: false), findsOneWidget);
+    expect(pageController(tester).page, inExclusiveRange(1.0, 2.0));
+    expect(find.byType(NetworksPage, skipOffstage: false), findsOneWidget);
 
     await tester.pumpAndSettle();
     expect(pageController(tester).page, 2.0);
     expect(find.byType(BookmarksPage), findsOneWidget);
 
-    // The home branch kept its stack: tapping Home restores /about.
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
+        matching: find.text('Networks'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pageController(tester).page, 1.0);
+    expect(find.byType(NetworksPage), findsOneWidget);
+  });
+
+  testWidgets('wide rail keeps nested branch stack when switching back', (
+    tester,
+  ) async {
+    appRouter.go('/about');
+    await pumpApp(tester, size: const Size(1000, 800));
+    expect(find.byType(AboutPage), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Bookmarks'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pageController(tester).page, 2.0);
+    expect(find.byType(BookmarksPage), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
         matching: find.text('Home'),
       ),
     );
@@ -242,10 +268,10 @@ void main() {
     );
 
     // A programmatic branch change jumps in a single frame.
-    appRouter.go('/about');
+    appRouter.go('/networks');
     await tester.pump();
-    expect(pageController(tester).page, 0.0);
-    expect(selectedIndex(tester), 0);
+    expect(pageController(tester).page, 1.0);
+    expect(selectedIndex(tester), 1);
 
     // So does a destination tap.
     await tester.tap(
@@ -268,15 +294,15 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Home'),
+        matching: find.text('Networks'),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(pageController(tester).page, inExclusiveRange(0.0, 2.0));
+    expect(pageController(tester).page, inExclusiveRange(1.0, 2.0));
     await tester.pumpAndSettle();
-    expect(pageController(tester).page, 0.0);
-    expect(find.byType(AboutPage), findsOneWidget);
+    expect(pageController(tester).page, 1.0);
+    expect(find.byType(NetworksPage), findsOneWidget);
   });
 
   group('theming routes', () {
@@ -326,6 +352,24 @@ void main() {
       expect(find.byType(ThemingPage), findsNothing);
       expect(find.text('Use system color'), findsNothing);
       expect(find.text('Theme settings'), findsOneWidget);
+    });
+
+    testWidgets('a wide window keeps the rail visible on theming route', (
+      tester,
+    ) async {
+      appRouter.go('/settings/theming');
+      await pumpApp(tester, theme: appTheme(), size: const Size(1000, 800));
+
+      expect(find.byType(ThemingPage), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(ThemingPage), findsNothing);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
     });
   });
 

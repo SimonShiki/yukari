@@ -33,25 +33,25 @@ void main() {
       expect(find.text('Validity'), findsOneWidget);
       expect(find.byType(TextFormField), findsNothing);
 
-      await tester.tap(find.text('1h'));
+      await tester.tap(find.text('1h').first);
       await tester.pumpAndSettle();
       expect(latest, const Duration(hours: 1));
 
-      await tester.tap(find.text('7d'));
+      await tester.tap(find.text('7d').first);
       await tester.pumpAndSettle();
       expect(latest, const Duration(days: 7));
 
-      await tester.tap(find.text(strings.credentialRenewCustom));
+      await tester.tap(find.text(strings.credentialRenewCustom).first);
       await tester.pumpAndSettle();
       expect(latest, const Duration(hours: 12));
 
       await tester.enterText(find.byType(TextFormField), '45');
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings.credentialRenewUnitMinutes));
+      await tester.tap(find.text(strings.credentialRenewUnitMinutes).first);
       await tester.pumpAndSettle();
       expect(latest, const Duration(minutes: 45));
 
-      await tester.tap(find.text(strings.credentialRenewUnitDays));
+      await tester.tap(find.text(strings.credentialRenewUnitDays).first);
       await tester.pumpAndSettle();
       expect(latest, const Duration(days: 45));
 

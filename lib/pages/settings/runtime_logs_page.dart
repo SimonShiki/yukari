@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:m3e_core/m3e_core.dart' show M3EButton, M3EButtonStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../../controllers/settings/runtime_logs_controller.dart';
 import '../../l10n/l10n.dart';
+import '../../utils/design_tokens.dart';
 import '../../widgets/context_menu/m3e_menu_anchor.dart';
 import '../../widgets/empty_state/empty_state.dart';
+import '../../widgets/inline_banner/inline_banner.dart';
 import '../../widgets/log_view/log_view_parts.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/runtime_log_row.dart';
@@ -153,25 +156,32 @@ class _RuntimeLogsPageState extends State<RuntimeLogsPage> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(_searchBarHeight),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: SearchBar(
-              controller: _controller.searchController,
-              hintText: l10n.runtimeLogsSearchHint,
-              leading: const Icon(Icons.search_rounded),
-              elevation: const WidgetStatePropertyAll<double>(0),
-              onChanged: _controller.setQuery,
-              trailing: [
-                SignalBuilder(
-                  builder: (context) => _controller.hasQuery.value
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          tooltip: l10n.runtimeLogsSearchClear,
-                          onPressed: _controller.clearQuery,
-                        )
-                      : const SizedBox.shrink(),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.readableMaxWidth,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: SearchBar(
+                  controller: _controller.searchController,
+                  hintText: l10n.runtimeLogsSearchHint,
+                  leading: const Icon(Icons.search_rounded),
+                  elevation: const WidgetStatePropertyAll<double>(0),
+                  onChanged: _controller.setQuery,
+                  trailing: [
+                    SignalBuilder(
+                      builder: (context) => _controller.hasQuery.value
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded),
+                              tooltip: l10n.runtimeLogsSearchClear,
+                              onPressed: _controller.clearQuery,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -203,69 +213,62 @@ class _RuntimeLogsPageState extends State<RuntimeLogsPage> {
 
   Widget _statusBanners(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      children: [
-        SignalBuilder(
-          builder: (context) {
-            if (_controller.logLevel.value != RuntimeLogLevel.off) {
-              return const SizedBox.shrink();
-            }
-            return _banner(
-              context,
-              text: l10n.runtimeLogsDisabledHint,
-              action: FilledButton.tonal(
-                onPressed: () => _controller.setLogLevel(RuntimeLogLevel.info),
-                child: Text(l10n.settingsLogLevelInfo),
-              ),
-            );
-          },
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppLayout.readableMaxWidth),
+        child: Column(
+          children: [
+            SignalBuilder(
+              builder: (context) {
+                if (_controller.logLevel.value != RuntimeLogLevel.off) {
+                  return const SizedBox.shrink();
+                }
+                return InlineBanner(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  message: l10n.runtimeLogsDisabledHint,
+                  action: M3EButton(
+                    style: M3EButtonStyle.tonal,
+                    onPressed: () =>
+                        _controller.setLogLevel(RuntimeLogLevel.info),
+                    child: Text(l10n.settingsLogLevelInfo),
+                  ),
+                );
+              },
+            ),
+            SignalBuilder(
+              builder: (context) {
+                if (!_controller.dropped.value) return const SizedBox.shrink();
+                return InlineBanner(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  tone: InlineBannerTone.warning,
+                  icon: Icons.warning_amber_rounded,
+                  message: l10n.runtimeLogsDroppedBanner,
+                );
+              },
+            ),
+          ],
         ),
-        SignalBuilder(
-          builder: (context) {
-            if (!_controller.dropped.value) return const SizedBox.shrink();
-            return _banner(
-              context,
-              icon: Icons.warning_amber_rounded,
-              text: l10n.runtimeLogsDroppedBanner,
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _banner(
-    BuildContext context, {
-    IconData? icon,
-    required String text,
-    Widget? action,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        spacing: 12,
-        children: [
-          if (icon != null) Icon(icon, size: 18, color: colors.tertiary),
-          Expanded(child: Text(text)),
-          ?action,
-        ],
       ),
     );
   }
 
-  Widget _filterChips() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-    child: Row(
-      spacing: 8,
-      children: [_chip(null), for (final level in _filterLevels) _chip(level)],
+  Widget _filterChips() => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppLayout.readableMaxWidth),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            spacing: 8,
+            children: [
+              _chip(null),
+              for (final level in _filterLevels) _chip(level),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 

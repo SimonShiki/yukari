@@ -1,6 +1,7 @@
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../utils/design_tokens.dart';
 import '../../../widgets/overflow_text/overflow_text.dart';
 import 'dashboard_card.dart';
 
@@ -26,7 +27,8 @@ class DashboardValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).emphasizedTextTheme.titleLarge;
+    final style = Theme.of(context).emphasizedTextTheme.titleLarge
+        ?.copyWith(fontFeatures: tabularFigures);
     // Both lines stay single-line: the four cards keep one height at any width.
     final lines = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

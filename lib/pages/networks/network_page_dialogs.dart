@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:yukari_core/backend/backend.dart';
@@ -21,7 +22,7 @@ Future<bool> confirmDeleteNetworks(
   final one = networks.length == 1;
   return showConfirmDialog(
     context,
-    icon: Icons.delete_outline,
+    icon: Icons.delete_outline_rounded,
     title: one
         ? context.l10n.networkDeleteTitle
         : context.l10n.networkDeleteSelectedTitle(networks.length),
@@ -57,13 +58,15 @@ Future<void> showTunPermissionWarningDialog(
             : reason,
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.commonCancel),
         ),
         if (serviceSupported)
-          TextButton(
+          M3EButton(
+            style: M3EButtonStyle.text,
             onPressed: () {
               Navigator.of(context).pop();
               context.go('/settings');
@@ -71,7 +74,8 @@ Future<void> showTunPermissionWarningDialog(
             child: Text(context.l10n.navSettings),
           ),
         if (backend.canElevate)
-          TextButton(
+          M3EButton(
+            style: M3EButtonStyle.text,
             onPressed: () async {
               Navigator.of(context).pop();
               await backend.elevate();

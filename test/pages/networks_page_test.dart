@@ -22,6 +22,7 @@ import 'package:yukari/share/share_routes.dart';
 import 'package:yukari/signals/networks.dart' as saved;
 import 'package:yukari/pages/networks/widgets/network_card/network_card.dart';
 import 'package:yukari/pages/networks/widgets/network_card/network_card_list.dart';
+import 'package:yukari/widgets/inline_banner/inline_banner.dart';
 import 'package:yukari/widgets/selection/selection_fab_menu.dart';
 
 import '../fake_backend.dart';
@@ -344,7 +345,9 @@ void main() {
     await tester.runAsync(controller.refresh);
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(find.byType(InlineBanner), findsOneWidget);
+    expect(find.byType(MaterialBanner), findsNothing);
+    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
     expect(find.textContaining('boom'), findsOneWidget);
 
     final before = backend.collects;
@@ -385,6 +388,8 @@ void main() {
     await tester.tap(find.byTooltip(strings.networkAdd));
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.file_open_rounded), findsOneWidget);
     expect(find.text(strings.networkCreateManually), findsOneWidget);
     expect(find.text(strings.networkImportFile), findsOneWidget);
     expect(find.text(strings.networkScanQr), findsOneWidget);

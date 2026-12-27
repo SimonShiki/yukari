@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../utils/design_tokens.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../widgets/overflow_text/overflow_text.dart';
 
@@ -62,12 +63,12 @@ class DnsZoneCard extends StatelessWidget {
                 onPressed: onAddRecord,
               ),
               IconButton(
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(Icons.edit_rounded),
                 tooltip: l10n.advancedDnsEditZone,
                 onPressed: onEditZone,
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Icons.delete_outline_rounded),
                 tooltip: l10n.advancedDnsDeleteZone,
                 onPressed: onDeleteZone,
               ),
@@ -123,7 +124,7 @@ class _DnsRecordRow extends StatelessWidget {
     final colors = theme.colorScheme;
     return Material(
       color: colors.surfaceContainerHigh,
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadii.medium)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -139,9 +140,7 @@ class _DnsRecordRow extends StatelessWidget {
                   children: [
                     OverflowText(
                       record.name,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: theme.emphasizedTextTheme.bodyMedium,
                     ),
                     OverflowText(
                       record.ttl == null

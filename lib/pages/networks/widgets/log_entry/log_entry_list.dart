@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/log_entry.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../../utils/design_tokens.dart';
 import '../../../../widgets/log_view/log_view_parts.dart';
 import 'log_entry_tile.dart';
 
@@ -113,34 +116,59 @@ class _LogEntryListState extends State<LogEntryList> {
               center: _center,
               slivers: [
                 // Grows upwards from the anchor, so it lists newest last.
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _tile(anchor - 1 - index),
-                      childCount: anchor,
-                      findChildIndexCallback: (key) {
-                        final index = _indexOf(key);
-                        return index < 0 || index >= anchor
-                            ? null
-                            : anchor - 1 - index;
-                      },
-                    ),
-                  ),
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final inset = math.max(
+                      0.0,
+                      (constraints.crossAxisExtent -
+                              AppLayout.readableMaxWidth) /
+                          2,
+                    );
+                    return SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: 16 + inset),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _tile(anchor - 1 - index),
+                          childCount: anchor,
+                          findChildIndexCallback: (key) {
+                            final index = _indexOf(key);
+                            return index < 0 || index >= anchor
+                                ? null
+                                : anchor - 1 - index;
+                          },
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                SliverPadding(
+                SliverLayoutBuilder(
                   key: _center,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => _tile(anchor + index),
-                      childCount: entries.length - anchor,
-                      findChildIndexCallback: (key) {
-                        final index = _indexOf(key);
-                        return index < anchor ? null : index - anchor;
-                      },
-                    ),
-                  ),
+                  builder: (context, constraints) {
+                    final inset = math.max(
+                      0.0,
+                      (constraints.crossAxisExtent -
+                              AppLayout.readableMaxWidth) /
+                          2,
+                    );
+                    return SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        16 + inset,
+                        0,
+                        16 + inset,
+                        96,
+                      ),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _tile(anchor + index),
+                          childCount: entries.length - anchor,
+                          findChildIndexCallback: (key) {
+                            final index = _indexOf(key);
+                            return index < anchor ? null : index - anchor;
+                          },
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -148,7 +176,7 @@ class _LogEntryListState extends State<LogEntryList> {
         ),
         Positioned(
           right: 16,
-          bottom: 88,
+          bottom: 16,
           child: BackToTopFab(
             visible: _showBackToTop,
             tooltip: context.l10n.logBackToTop,

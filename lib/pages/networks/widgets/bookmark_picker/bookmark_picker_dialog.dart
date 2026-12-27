@@ -71,46 +71,58 @@ class _BookmarkPickerDialogState extends State<_BookmarkPickerDialog> {
                     controller: _search,
                     elevation: WidgetStateProperty.all(0.0),
                     hintText: context.l10n.bookmarksSearchHint,
-                    leading: const Icon(Icons.search),
+                    leading: const Icon(Icons.search_rounded),
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: ListView.builder(
+                    child: M3ESegmentedList.builder(
                       itemCount: shown.length,
+                      listPadding: EdgeInsets.zero,
+                      padding: EdgeInsets.zero,
+                      onTap: (index) {
+                        final id = shown[index].id;
+                        setState(() {
+                          _selected.contains(id)
+                              ? _selected.remove(id)
+                              : _selected.add(id);
+                        });
+                      },
                       itemBuilder: (context, index) {
                         final bookmark = shown[index];
-                        return CheckboxListTile(
-                          value: _selected.contains(bookmark.id),
-                          onChanged: (checked) => setState(() {
-                            checked == true
-                                ? _selected.add(bookmark.id)
-                                : _selected.remove(bookmark.id);
-                          }),
-                          title: Text(
+                        final checked = _selected.contains(bookmark.id);
+                        return M3EListItem(
+                          leading: M3EContainer(
+                            Shapes.c4SidedCookie,
+                            width: 40,
+                            height: 40,
+                            color: theme.colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.dns_rounded,
+                              size: 20,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          headline: Text(
                             bookmark.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
+                          supportingText: Text(
                             bookmark.tags.isEmpty
                                 ? bookmark.address
                                 : '${bookmark.address} · ${bookmark.tags.join(', ')}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          secondary: M3EContainer(
-                            Shapes.c4SidedCookie,
-                            width: 40,
-                            height: 40,
-                            color: theme.colorScheme.primaryContainer,
-                            child: Icon(
-                              Icons.dns_outlined,
-                              size: 20,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
+                          trailing: Checkbox(
+                            value: checked,
+                            onChanged: (next) => setState(() {
+                              next == true
+                                  ? _selected.add(bookmark.id)
+                                  : _selected.remove(bookmark.id);
+                            }),
                           ),
-                          controlAffinity: ListTileControlAffinity.trailing,
                         );
                       },
                     ),
@@ -119,11 +131,13 @@ class _BookmarkPickerDialogState extends State<_BookmarkPickerDialog> {
               ),
       ),
       actions: [
-        TextButton(
+        M3EButton(
+          style: M3EButtonStyle.text,
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.commonCancel),
         ),
-        FilledButton(
+        M3EButton(
+          style: M3EButtonStyle.filled,
           onPressed: _selected.isEmpty
               ? null
               : () => Navigator.of(context).pop([

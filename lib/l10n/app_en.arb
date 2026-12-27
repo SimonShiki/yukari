@@ -2510,5 +2510,74 @@
         "type": "String"
       }
     }
+  },
+  "homeCopyIp": "Copy IP",
+  "@homeCopyIp": {
+    "description": "Tooltip for copying the displayed IP address on the Home dashboard"
+  },
+  "homeIpCopied": "Copied {address}",
+  "@homeIpCopied": {
+    "description": "Snackbar shown after copying an IP address from the Home dashboard",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBannerDismiss": "Dismiss update notice",
+  "@updateBannerDismiss": {
+    "description": "Tooltip for dismissing the update banner on Home"
+  },
+  "bookmarksAddMenu": "Add bookmark",
+  "@bookmarksAddMenu": {
+    "description": "Tooltip for opening the bookmarks FAB menu"
+  },
+  "bookmarksCloseMenu": "Close menu",
+  "@bookmarksCloseMenu": {
+    "description": "Tooltip for closing the bookmarks FAB menu"
+  },
+  "advancedFilterHint": "Filter advanced settings",
+  "@advancedFilterHint": {
+    "description": "Hint text for the search bar in the network editor Advanced tab"
+  },
+  "advancedFilterNoResults": "No matching settings",
+  "@advancedFilterNoResults": {
+    "description": "Empty-state title when the Advanced tab filter matches no sections"
+  },
+  "advancedCustomizedCount": "{count} customized",
+  "@advancedCustomizedCount": {
+    "description": "Badge showing how many settings in a section differ from defaults",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkCardPeers": "{count} peers",
+  "@networkCardPeers": {
+    "description": "Compact peer count shown on a running network card",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aclToggleChain": "Enable chain {name}",
+  "@aclToggleChain": {
+    "description": "Semantic label for toggling an ACL chain switch",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aclToggleRule": "Enable rule {name}",
+  "@aclToggleRule": {
+    "description": "Semantic label for toggling an ACL rule switch",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

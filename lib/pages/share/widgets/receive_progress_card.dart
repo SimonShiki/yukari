@@ -100,7 +100,7 @@ class ReceiveProgressCard extends StatelessWidget {
                   child: progress.total == 0
                       // The frame count is unknown until the first frame is
                       // examined; "frame 0 of 0" would be a lie.
-                      ? const LinearProgressIndicator(minHeight: 4)
+                      ? const M3ELinearWavyProgressIndicator()
                       : Text(
                           l10n.shareReceiveImageScanning(
                             progress.done,

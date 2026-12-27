@@ -1,3 +1,4 @@
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
@@ -81,9 +82,7 @@ class AclStatsRuleRow extends StatelessWidget {
           ),
           Text(
             formatAclRuleSummary(rule, l10n),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
+            style: theme.emphasizedTextTheme.bodyMedium,
           ),
           OverflowText(
             metaParts.join(' · '),

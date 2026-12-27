@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
+import '../../controllers/multi_selection.dart';
 import '../../controllers/networks/network_page_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../models/network_card_data.dart';
+import '../../utils/design_tokens.dart';
 import 'widgets/network_card/network_card_geometry.dart';
 import '../../widgets/selection/selection_chrome.dart';
 import '../../widgets/selection/selection_fab_menu.dart';
@@ -124,15 +126,16 @@ class _NetworksPageState extends State<NetworksPage>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= _wideBreakpoint;
+      final wide = constraints.maxWidth >= AppLayout.widePaneBreakpoint;
       _wide = wide;
-      return _scaffold(context, wide: wide);
+      return wide
+          ? _wideScaffold(context, constraints.maxWidth)
+          : _narrowScaffold(context);
     },
   );
 
-  /// The bars around the list follow selection mode, each in its own slot;
-  /// the list watches it itself.
-  Widget _scaffold(BuildContext context, {required bool wide}) {
+  /// Compact single-pane layout: one scaffold, bars swap in place on select.
+  Widget _narrowScaffold(BuildContext context) {
     final selection = _controller.selection;
     return SelectionScope(
       selection: selection,
@@ -141,48 +144,19 @@ class _NetworksPageState extends State<NetworksPage>
           selection: selection,
           bar: _appBar(context),
         ),
-        // Selecting replaces the create menu with the selection's own menu,
-        // even on wide windows, where the create menu has no FAB to replace.
         floatingActionButton: SelectionFabSwitch(
           selection: selection,
-          selecting: SelectionFabMenu(
-            selection: selection,
-            onShare: _controller.openSelectionShare,
-            onDelete: _controller.deleteSelection,
-          ),
-          menu: wide ? null : NetworkCreateMenu(controller: _controller),
+          selecting: _selectionFab(selection),
+          menu: NetworkCreateMenu(controller: _controller),
         ),
         body: NetworkDropZone(
           controller: _controller,
           child: SafeArea(
-            child: Row(
-              children: [
-                Expanded(
-                  child: NetworksListPane(
-                    controller: _controller,
-                    wide: wide,
-                    onSelect: (cards, index, {fromCard = false}) =>
-                        _select(cards, index, wide: wide, fromCard: fromCard),
-                  ),
-                ),
-                if (wide)
-                  SignalBuilder(
-                    builder: (context) {
-                      final id = _controller.selectedId.value;
-                      if (id == null) return const SizedBox.shrink();
-                      final running = _controller.selectionRunning.value;
-                      final showEditor =
-                          !running || _controller.editingRunningId.value == id;
-                      return _detailPane(
-                        id,
-                        showEditor: showEditor,
-                        onCloseEditor: running && showEditor
-                            ? () => unawaited(_controller.closeRunningEditor())
-                            : null,
-                      );
-                    },
-                  ),
-              ],
+            child: NetworksListPane(
+              controller: _controller,
+              wide: false,
+              onSelect: (cards, index, {fromCard = false}) =>
+                  _select(cards, index, wide: false, fromCard: fromCard),
             ),
           ),
         ),
@@ -190,9 +164,96 @@ class _NetworksPageState extends State<NetworksPage>
     );
   }
 
+  /// Wide list-detail layout: both panes sit on matching rounded `surface`
+  /// cards over the `surfaceContainer` backdrop shared with the rail, so
+  /// unselected list cards keep crisp contrast against their pane background.
+  Widget _wideScaffold(BuildContext context, double availableWidth) {
+    final selection = _controller.selection;
+    final colors = Theme.of(context).colorScheme;
+    final hinge = verticalHingeBoundsOf(context);
+    final listWidth = availableWidth < 960
+        ? AppLayout.compactListPaneWidth
+        : AppLayout.listPaneWidth;
+    final listPane = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+      child: Material(
+        color: colors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppRadii.segmentOuter),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Scaffold(
+          backgroundColor: colors.surface,
+          appBar: SelectionAppBarSwitch(
+            selection: selection,
+            bar: _appBar(context, surfaceColor: colors.surface),
+          ),
+          floatingActionButton: SelectionFabSwitch(
+            selection: selection,
+            selecting: _selectionFab(selection),
+            menu: NetworkCreateMenu(controller: _controller),
+          ),
+          body: NetworksListPane(
+            controller: _controller,
+            wide: true,
+            onSelect: (cards, index, {fromCard = false}) =>
+                _select(cards, index, wide: true, fromCard: fromCard),
+          ),
+        ),
+      ),
+    );
+    return SelectionScope(
+      selection: selection,
+      child: Scaffold(
+        backgroundColor: colors.surfaceContainer,
+        body: NetworkDropZone(
+          controller: _controller,
+          child: SafeArea(
+            child: SignalBuilder(
+              builder: (context) {
+                final id = _controller.selectedId.value;
+                if (id == null) return listPane;
+                final running = _controller.selectionRunning.value;
+                final showEditor =
+                    !running || _controller.editingRunningId.value == id;
+                final detail = _detailPane(
+                  context,
+                  id,
+                  showEditor: showEditor,
+                  onCloseEditor: running && showEditor
+                      ? () => unawaited(_controller.closeRunningEditor())
+                      : null,
+                );
+                return Row(
+                  children: [
+                    SizedBox(
+                      width: hinge == null ? listWidth : hinge.left,
+                      child: listPane,
+                    ),
+                    if (hinge != null) SizedBox(width: hinge.width),
+                    Expanded(child: detail),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  SelectionFabMenu _selectionFab(MultiSelection selection) => SelectionFabMenu(
+    selection: selection,
+    onShare: _controller.openSelectionShare,
+    onDelete: _controller.deleteSelection,
+  );
+
   /// The page's own app bar: the title, and the way into selection while there
   /// is a network to select.
-  AppBar _appBar(BuildContext context) => AppBar(
+  AppBar _appBar(BuildContext context, {Color? surfaceColor}) => AppBar(
+    backgroundColor: surfaceColor,
     title: Text(context.l10n.navNetworks),
     actions: [
       SignalBuilder(
@@ -204,17 +265,18 @@ class _NetworksPageState extends State<NetworksPage>
   );
 
   Widget _detailPane(
+    BuildContext context,
     String id, {
     required bool showEditor,
     VoidCallback? onCloseEditor,
-  }) => Expanded(
-    flex: 2,
-    child: Container(
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+    child: Material(
+      color: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppRadii.segmentOuter)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: showEditor
           ? NetworkEditorPage(
               key: ValueKey('editor-$id'),
@@ -230,6 +292,4 @@ class _NetworksPageState extends State<NetworksPage>
             ),
     ),
   );
-
-  static const _wideBreakpoint = 840.0;
 }

@@ -2,6 +2,7 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../widgets/form_section/form_segments.dart';
 
 import 'package:yukari_core/models/bookmark.dart';
 
@@ -15,57 +16,52 @@ Future<void> showBookmarkShareSheet(
   required VoidCallback onShowQr,
   required VoidCallback onCopyAddress,
   required VoidCallback onExportJson,
-}) => showModalBottomSheet<void>(
+}) => showM3EModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  builder: (context) => M3EBottomSheet(
-    title: Text(
-      context.l10n.bookmarksShareTitle(bookmark.displayName),
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _channel(
-          context,
-          icon: Icons.qr_code_2,
-          title: context.l10n.bookmarksShowQr,
-          subtitle: context.l10n.bookmarksShowQrSubtitle,
-          onTap: onShowQr,
+  builder: (sheetContext) {
+    final l10n = sheetContext.l10n;
+    final channels = [
+      (
+        icon: Icons.qr_code_2_rounded,
+        title: l10n.bookmarksShowQr,
+        subtitle: l10n.bookmarksShowQrSubtitle,
+        onTap: onShowQr,
+      ),
+      (
+        icon: Icons.content_copy_rounded,
+        title: l10n.bookmarksCopyAddress,
+        subtitle: bookmark.address,
+        onTap: onCopyAddress,
+      ),
+      (
+        icon: Icons.file_download_rounded,
+        title: l10n.bookmarksExportJson,
+        subtitle: l10n.bookmarksExportJsonSubtitle,
+        onTap: onExportJson,
+      ),
+    ];
+    return M3EBottomSheet(
+      title: Text(
+        l10n.bookmarksShareTitle(bookmark.displayName),
+        style: Theme.of(sheetContext).textTheme.titleMedium,
+      ),
+      child: SingleChildScrollView(
+        child: FormSegments(
+          onTap: (index) {
+            Navigator.of(sheetContext).pop();
+            channels[index].onTap();
+          },
+          children: [
+            for (final channel in channels)
+              M3EListItem(
+                leading: Icon(channel.icon),
+                headline: Text(channel.title),
+                supportingText: Text(channel.subtitle),
+              ),
+          ],
         ),
-        _channel(
-          context,
-          icon: Icons.content_copy,
-          title: context.l10n.bookmarksCopyAddress,
-          subtitle: bookmark.address,
-          onTap: onCopyAddress,
-        ),
-        _channel(
-          context,
-          icon: Icons.file_download_outlined,
-          title: context.l10n.bookmarksExportJson,
-          subtitle: context.l10n.bookmarksExportJsonSubtitle,
-          onTap: onExportJson,
-        ),
-      ],
-    ),
-  ),
-);
-
-Widget _channel(
-  BuildContext context, {
-  required IconData icon,
-  required String title,
-  required String subtitle,
-  required VoidCallback onTap,
-}) => InkWell(
-  onTap: () {
-    Navigator.of(context).pop();
-    onTap();
+      ),
+    );
   },
-  child: M3EListItem(
-    leading: Icon(icon),
-    headline: Text(title),
-    supportingText: Text(subtitle),
-  ),
 );

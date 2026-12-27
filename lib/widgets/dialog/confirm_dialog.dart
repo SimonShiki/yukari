@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -34,14 +35,16 @@ Future<bool> showConfirmDialog(
           title: Text(title),
           content: Text(message),
           actions: [
-            TextButton(
+            M3EButton(
+              style: M3EButtonStyle.text,
               autofocus: true,
               onPressed: () => Navigator.of(context).pop(false),
               child: Text(cancelLabel ?? context.l10n.commonCancel),
             ),
-            FilledButton(
-              style: destructive
-                  ? FilledButton.styleFrom(
+            M3EButton(
+              style: M3EButtonStyle.filled,
+              decoration: destructive
+                  ? M3EButtonDecoration.styleFrom(
                       backgroundColor: scheme.error,
                       foregroundColor: scheme.onError,
                     )
