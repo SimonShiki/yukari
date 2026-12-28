@@ -842,6 +842,191 @@ void main() {
     );
     await expectLater(malformedDrain.drainRuntimeLogs(), throwsFormatException);
   });
+
+  group('background policy and drop resilience', () {
+    test('background socket drop stays ready until resume reconnects', () async {
+      final sockets = <Socket>[];
+      final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      listener.listen((socket) {
+        sockets.add(socket);
+        IpcServer(
+          _SingleSocketServer(socket),
+          methods: {'collect': (_) => {'n1': {'running': true}}},
+        );
+      });
+      addTearDown(() async {
+        await listener.close();
+        for (final socket in sockets) {
+          socket.destroy();
+        }
+      });
+      final endpoint = IpcEndpoint(listener.address, listener.port);
+      final backend = ServiceBackend(() async => endpoint);
+      final transitions = <BackendStatus>[];
+      final stop = backend.status.subscribe(transitions.add);
+      addTearDown(() async {
+        stop();
+        await backend.dispose();
+      });
+
+      await backend.collectInfos();
+      expect(backend.status.value, BackendStatus.ready);
+      transitions.clear();
+
+      // Drop socket while backgrounded: must NOT report unavailable.
+      backend.setAppForeground(false);
+      for (final socket in sockets) {
+        socket.destroy();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(backend.status.value, BackendStatus.ready);
+      expect(transitions, isNot(contains(BackendStatus.unavailable)));
+
+      // Returning to foreground reconnects cleanly without flickering.
+      backend.setAppForeground(true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(backend.status.value, BackendStatus.ready);
+      expect(transitions, isNot(contains(BackendStatus.unavailable)));
+      expect(sockets.length, greaterThanOrEqualTo(2));
+
+      // If the daemon genuinely stopped while backgrounded, resume detects it.
+      backend.setAppForeground(false);
+      await listener.close();
+      for (final socket in sockets) {
+        socket.destroy();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(backend.status.value, BackendStatus.ready);
+
+      backend.setAppForeground(true);
+      for (var i = 0; backend.status.value != BackendStatus.unavailable; i++) {
+        if (i == 100) fail('Status stayed ${backend.status.value}');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(backend.status.value, BackendStatus.unavailable);
+    });
+
+    test('foreground drop reconnects once without unavailable flicker', () async {
+      final sockets = <Socket>[];
+      final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      listener.listen((socket) {
+        sockets.add(socket);
+        IpcServer(
+          _SingleSocketServer(socket),
+          methods: {'collect': (_) => {'n1': {'running': true}}},
+        );
+      });
+      addTearDown(() async {
+        await listener.close();
+        for (final s in sockets) {
+          s.destroy();
+        }
+      });
+
+      var locates = 0;
+      final backend = ServiceBackend(() async {
+        locates++;
+        return IpcEndpoint(listener.address, listener.port);
+      });
+      final transitions = <BackendStatus>[];
+      final stop = backend.status.subscribe(transitions.add);
+      addTearDown(() async {
+        stop();
+        await backend.dispose();
+      });
+
+      await backend.collectInfos();
+      expect(backend.status.value, BackendStatus.ready);
+      final locatesBefore = locates;
+      transitions.clear();
+      final beforeDrop = sockets.length;
+
+      // Drop the live socket while in the foreground.
+      sockets.last.destroy();
+      for (var i = 0; sockets.length <= beforeDrop; i++) {
+        if (i == 100) fail('Did not silently reconnect');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(backend.status.value, BackendStatus.ready);
+      expect(transitions, isNot(contains(BackendStatus.unavailable)));
+      expect(locates, greaterThan(locatesBefore));
+    });
+
+    test('read request retries once when reused socket drops mid-flight', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final ipc = IpcServer(
+        server,
+        methods: {'collect': (_) => {'n1': {'running': true}}},
+      );
+      addTearDown(ipc.close);
+
+      var dropNextCollect = false;
+      final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(proxy.close);
+      proxy.listen((clientSocket) async {
+        final upstream = await Socket.connect(server.address, server.port);
+        var forwarded = 0;
+        clientSocket.listen(
+          (data) {
+            forwarded++;
+            // Frame 1 is hello; frame 2 is first collect; frame 3 is second collect.
+            if (dropNextCollect && forwarded >= 1) {
+              dropNextCollect = false;
+              clientSocket.destroy();
+              upstream.destroy();
+              return;
+            }
+            upstream.add(data);
+          },
+          onDone: upstream.destroy,
+          onError: (_) => upstream.destroy(),
+        );
+        upstream.listen(
+          clientSocket.add,
+          onDone: clientSocket.destroy,
+          onError: (_) => clientSocket.destroy(),
+        );
+      });
+
+      final backend = ServiceBackend(
+        () async => IpcEndpoint(proxy.address, proxy.port),
+      );
+      addTearDown(backend.dispose);
+
+      expect((await backend.collectInfos()).keys, ['n1']);
+      dropNextCollect = true;
+      expect((await backend.collectInfos()).keys, ['n1']);
+      expect(backend.status.value, BackendStatus.ready);
+    });
+
+    test('foreground drop stops after one failed immediate disconnect without looping', () async {
+      var connections = 0;
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((socket) {
+        connections++;
+        final ipc = IpcServer(
+          _SingleSocketServer(socket),
+          methods: {'collect': (_) => <String, Object?>{}},
+        );
+        // Drop immediately after a tiny window once hello is answered.
+        Timer(const Duration(milliseconds: 30), () => unawaited(ipc.close()));
+      });
+
+      final backend = ServiceBackend(
+        () async => IpcEndpoint(server.address, server.port),
+      );
+      addTearDown(backend.dispose);
+
+      await backend.collectInfos();
+      for (var i = 0; backend.status.value != BackendStatus.unavailable; i++) {
+        if (i == 100) fail('Status stayed ${backend.status.value} (connections: $connections)');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(connections, 2);
+      expect(backend.status.value, BackendStatus.unavailable);
+    });
+  });
 }
 
 /// A network with Magic DNS on.
@@ -930,4 +1115,44 @@ final class _FakeAppProxyRouting implements AppProxyRouting {
 
   @override
   Future<void> revert() async => reverted++;
+}
+
+final class _SingleSocketServer extends Stream<Socket> implements ServerSocket {
+  _SingleSocketServer(this._socket);
+
+  final Socket _socket;
+  final _controller = StreamController<Socket>();
+  bool _emitted = false;
+
+  @override
+  InternetAddress get address => _socket.address;
+
+  @override
+  int get port => _socket.port;
+
+  @override
+  Future<ServerSocket> close() async {
+    if (!_controller.isClosed) await _controller.close();
+    _socket.destroy();
+    return this;
+  }
+
+  @override
+  StreamSubscription<Socket> listen(
+    void Function(Socket event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    if (!_emitted) {
+      _emitted = true;
+      _controller.add(_socket);
+    }
+    return _controller.stream.listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
 }

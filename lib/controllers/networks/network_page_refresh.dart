@@ -48,6 +48,7 @@ extension NetworkPageRefresh on NetworkPageController {
   /// Collects every running instance into the shared store and drains events.
   Future<void> refresh() async {
     if (_disposed || refreshing.peek()) return;
+    final startedActive = _active;
     refreshing.value = true;
     try {
       final collected = await running.refreshInstances(activeBackend);
@@ -58,8 +59,9 @@ extension NetworkPageRefresh on NetworkPageController {
       });
     } catch (error) {
       // The backend's own status tells the user it is unreachable; the last
-      // known state stays on screen.
-      if (!_disposed) {
+      // known state stays on screen. Suppress errors for refreshes interrupted
+      // as the page left the foreground so returning never flashes a stale card.
+      if (!_disposed && (!startedActive || _active)) {
         refreshError.value = l10n.value.controllerRefresh('$error');
       }
     } finally {

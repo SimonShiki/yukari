@@ -51,6 +51,7 @@ Future<void> main() async {
       backendKind: backendKind,
       backendStatus: backendStatus,
       serviceControl: serviceControl,
+      navigate: appRouter.go,
     ).start();
   }
   launchSystemTray();
@@ -72,6 +73,11 @@ class _YukariState extends State<Yukari> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      backend.peek().setAppForeground(false);
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -84,7 +90,11 @@ class _YukariState extends State<Yukari> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      backend.peek().setAppForeground(true);
       unawaited(initSystemColorSchemes());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      backend.peek().setAppForeground(false);
     }
   }
 

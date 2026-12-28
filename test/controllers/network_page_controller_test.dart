@@ -1494,6 +1494,27 @@ void main() {
       expect(messages.single, contains('1 KiB'));
     });
   });
+
+  test(
+    'a refresh interrupted by leaving foreground sets no stale refreshError',
+    () async {
+      await seedNetworks();
+      final backend = _GatedCollectBackend(fail: true);
+      final controller = build(backend: backend, messages: <String>[]);
+      addTearDown(controller.dispose);
+
+      controller.setActive(true);
+      await pumpEventQueue();
+      expect(controller.refreshing.value, isTrue);
+
+      controller.setActive(false);
+      backend.gate.complete();
+      await pumpEventQueue();
+
+      expect(controller.refreshing.value, isFalse);
+      expect(controller.refreshError.value, isNull);
+    },
+  );
 }
 
 /// A backend whose collection waits for the test, then can fail.

@@ -50,6 +50,8 @@ class ServiceBackend extends NetworkBackend {
   final _changes = StreamController<void>.broadcast();
   Peer? _client;
   Future<Peer>? _connecting;
+  bool _foreground = true;
+  bool _allowDropReconnect = false;
   bool _disposed = false;
 
   @override
@@ -69,6 +71,13 @@ class ServiceBackend extends NetworkBackend {
     } catch (_) {
       // The check reported its answer through [status].
     }
+  }
+
+  @override
+  void setAppForeground(bool foreground) {
+    if (_disposed || _foreground == foreground) return;
+    _foreground = foreground;
+    if (foreground) _reconnectOnResume();
   }
 
   @override
@@ -107,11 +116,11 @@ class ServiceBackend extends NetworkBackend {
 
   @override
   Future<void> start(String id, Network network) =>
-      _request('start', {'id': id});
+      _request('start', {'id': id}, null, false);
 
   @override
   Future<void> patchConfig(String id, Network previous, Network next) =>
-      _request('patch', {'id': id});
+      _request('patch', {'id': id}, null, false);
 
   @override
   Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
@@ -210,9 +219,50 @@ class ServiceBackend extends NetworkBackend {
     String method, [
     Object? params,
     Duration? timeout,
-  ]) async => (await _connect())
-      .sendRequest(method, params)
-      .timeout(timeout ?? requestTimeout);
+    bool retryOnDisconnect = true,
+  ]) async {
+    final reused = _client != null && !_client!.isClosed;
+    final client = await _connect();
+    try {
+      return await _send(client, method, params, timeout);
+    } on RpcException {
+      _allowDropReconnect = true;
+      rethrow;
+    } catch (error) {
+      if (!reused ||
+          !retryOnDisconnect ||
+          _disposed ||
+          error is TimeoutException) {
+        rethrow;
+      }
+      _dropClient(client);
+      return _send(await _connect(), method, params, timeout);
+    }
+  }
+
+  Future<Object?> _send(
+    Peer client,
+    String method,
+    Object? params,
+    Duration? timeout,
+  ) async {
+    final result = await client
+        .sendRequest(method, params)
+        .timeout(timeout ?? requestTimeout);
+    _allowDropReconnect = true;
+    return result;
+  }
+
+  void _dropClient(Peer? client) {
+    if (client == null) return;
+    if (identical(_client, client)) _client = null;
+    if (!client.isClosed) unawaited(client.close());
+  }
+
+  void _reconnectOnResume() {
+    _dropClient(_client);
+    _connect().ignore();
+  }
 
   Future<Peer> _connect() {
     if (_disposed) return Future.error(StateError('Backend disposed'));
@@ -222,7 +272,7 @@ class ServiceBackend extends NetworkBackend {
     return _connecting ??= _open().whenComplete(() => _connecting = null);
   }
 
-  Future<Peer> _open() async {
+  Future<Peer> _open({bool fromDropReconnect = false}) async {
     final Peer client;
     try {
       final endpoint = await _locate();
@@ -241,10 +291,25 @@ class ServiceBackend extends NetworkBackend {
       await client.close();
       throw StateError('Backend disposed');
     }
+    _allowDropReconnect = !fromDropReconnect;
     client.done.whenComplete(() {
-      if (!_disposed && identical(_client, client)) {
-        _status.value = BackendStatus.unavailable;
+      if (_disposed || !identical(_client, client)) return;
+      _client = null;
+      if (!_foreground) {
+        // Aggressive background policies (e.g. ColorOS) may close idle
+        // sockets while frozen/backgrounded; reconnect on foreground instead
+        // of falsely reporting the service unavailable.
+        return;
       }
+      if (_allowDropReconnect) {
+        _allowDropReconnect = false;
+        _connecting ??= _open(
+          fromDropReconnect: true,
+        ).whenComplete(() => _connecting = null);
+        _connecting!.ignore();
+        return;
+      }
+      _status.value = BackendStatus.unavailable;
     }).ignore();
     _status.value = BackendStatus.ready;
     return _client = client;

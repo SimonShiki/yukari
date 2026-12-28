@@ -18,6 +18,9 @@ abstract class NetworkBackend {
   /// Checks again whether the backend can take requests.
   Future<void> retry() async {}
 
+  /// Notifies the backend whether the host app is in the foreground.
+  void setAppForeground(bool foreground) {}
+
   /// Fires when any instance starts, stops, or emits a runtime event.
   Stream<void> get instanceChanges => const Stream<void>.empty();
 
