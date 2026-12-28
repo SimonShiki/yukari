@@ -43,6 +43,7 @@ final GoRouter appRouter = GoRouter(
           transitions: settings.interface.pageTransitions,
           swipeEnabled: isTopPage,
           showBottomBar: isTopPage,
+          padPagesForBottomBar: false,
           onDestinationSelected: (index) => navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
@@ -54,7 +55,8 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/',
-              builder: (context, state) => const HomePage(),
+              builder: (context, state) =>
+                  const ShellBottomBarPadding(child: HomePage()),
               routes: [
                 GoRoute(
                   path: 'about',
@@ -68,7 +70,8 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/networks',
-              builder: (context, state) => const NetworksPage(),
+              builder: (context, state) =>
+                  const ShellBottomBarPadding(child: NetworksPage()),
               onExit: (context, state) =>
                   confirmLeavingPage(context, state.pageKey),
               routes: [
@@ -105,7 +108,8 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/bookmarks',
-              builder: (context, state) => const BookmarksPage(),
+              builder: (context, state) =>
+                  const ShellBottomBarPadding(child: BookmarksPage()),
             ),
           ],
         ),
@@ -113,7 +117,8 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/settings',
-              builder: (context, state) => const SettingsPage(),
+              builder: (context, state) =>
+                  const ShellBottomBarPadding(child: SettingsPage()),
               routes: [
                 // Kept inside the settings branch so desktop retains the
                 // NavigationRail while compact layouts hide the bottom bar.

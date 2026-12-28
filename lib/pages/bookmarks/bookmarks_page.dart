@@ -12,6 +12,7 @@ import '../../share/share_routes.dart';
 import 'package:yukari_core/models/bookmark.dart';
 
 import '../../widgets/empty_state/empty_state.dart';
+import '../../widgets/navigation/app_shell_scope.dart';
 import '../../widgets/selection/selection_chrome.dart';
 import '../../widgets/selection/selection_fab_menu.dart';
 import '../../widgets/selection/selection_switch.dart';
@@ -115,7 +116,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
             selection: selection,
             bar: _appBar(context, selection, _controller.hasBookmarks.value),
           ),
-          floatingActionButton: fab,
+          floatingActionButton: ShellFabTransition(child: fab),
           body: body,
         ),
       ),

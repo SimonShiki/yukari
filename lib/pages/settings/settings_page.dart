@@ -7,6 +7,7 @@ import '../../controllers/settings/backend_settings_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../signals/backend.dart' as backend_signals;
 import '../../widgets/form_section/section_list.dart';
+import '../../widgets/navigation/app_shell_scope.dart';
 import '../../widgets/restart_bar/restart_bar.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/app_proxy_restart_bar.dart';
@@ -91,11 +92,13 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
     floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-    floatingActionButton: AppProxyRestartBar(
-      visible: () => _controller.showAppProxyRestartBar,
-      applying: () => _controller.appProxyApplying.value,
-      onDiscard: _controller.discardAppProxyChanges,
-      onSaveAndRestart: _controller.saveAndRestartAppProxy,
+    floatingActionButton: ShellFabTransition(
+      child: AppProxyRestartBar(
+        visible: () => _controller.showAppProxyRestartBar,
+        applying: () => _controller.appProxyApplying.value,
+        onDiscard: _controller.discardAppProxyChanges,
+        onSaveAndRestart: _controller.saveAndRestartAppProxy,
+      ),
     ),
   );
 }

@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../models/network_card_data.dart';
 import '../../utils/design_tokens.dart';
 import 'widgets/network_card/network_card_geometry.dart';
+import '../../widgets/navigation/app_shell_scope.dart';
 import '../../widgets/selection/selection_chrome.dart';
 import '../../widgets/selection/selection_fab_menu.dart';
 import '../../widgets/selection/selection_switch.dart';
@@ -144,10 +145,12 @@ class _NetworksPageState extends State<NetworksPage>
           selection: selection,
           bar: _appBar(context),
         ),
-        floatingActionButton: SelectionFabSwitch(
-          selection: selection,
-          selecting: _selectionFab(selection),
-          menu: NetworkCreateMenu(controller: _controller),
+        floatingActionButton: ShellFabTransition(
+          child: SelectionFabSwitch(
+            selection: selection,
+            selecting: _selectionFab(selection),
+            menu: NetworkCreateMenu(controller: _controller),
+          ),
         ),
         body: NetworkDropZone(
           controller: _controller,
