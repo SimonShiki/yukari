@@ -20,7 +20,30 @@ extension _AndroidSystemUiActions on AndroidSystemUi {
         await _toggle(fromTile: fromTile);
       case 'stop':
         await _stop();
+      case 'open':
+        await _open();
     }
+  }
+
+  /// Opens the connected network's page (or the networks list when several
+  /// run), falling back to Home when nothing is connected or unreachable.
+  Future<void> _open() async {
+    final navigate = _navigate;
+    if (navigate == null) return;
+    await _refresh();
+    if (_disposed) return;
+    if (_kind == BackendKind.service &&
+        backendStatus.peek() != BackendStatus.ready) {
+      navigate('/');
+      return;
+    }
+    final entries = _runningEntries(running.instances.peek());
+    final route = switch (entries.length) {
+      0 => '/',
+      1 => '/networks/instance/${Uri.encodeComponent(entries.single.key)}',
+      _ => '/networks',
+    };
+    navigate(route);
   }
 
   /// Stops every running network, else boots the network [_bootLast] picks.

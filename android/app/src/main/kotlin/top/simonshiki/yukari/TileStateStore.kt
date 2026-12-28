@@ -14,16 +14,31 @@ object TileStateStore {
     private const val PREFS = "yukari_tile"
     private const val ACTIVE = "active"
     private const val LABEL = "label"
+    private const val APP_MODE = "app_mode"
 
-    data class State(val active: Boolean, val label: String)
+    data class State(
+        val active: Boolean,
+        val label: String,
+        val appMode: Boolean = true,
+    )
 
     /** Writes the state, or answers false when it is already that. */
-    fun write(context: Context, active: Boolean, label: String): Boolean {
+    fun write(
+        context: Context,
+        active: Boolean,
+        label: String,
+        appMode: Boolean = true,
+    ): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val unchanged = prefs.getBoolean(ACTIVE, false) == active &&
-            prefs.getString(LABEL, null) == label
+            prefs.getString(LABEL, null) == label &&
+            prefs.getBoolean(APP_MODE, true) == appMode
         if (unchanged) return false
-        prefs.edit().putBoolean(ACTIVE, active).putString(LABEL, label).apply()
+        prefs.edit()
+            .putBoolean(ACTIVE, active)
+            .putString(LABEL, label)
+            .putBoolean(APP_MODE, appMode)
+            .apply()
         return true
     }
 
@@ -32,6 +47,7 @@ object TileStateStore {
         return State(
             active = prefs.getBoolean(ACTIVE, false),
             label = prefs.getString(LABEL, null) ?: context.getString(R.string.tile_label),
+            appMode = prefs.getBoolean(APP_MODE, true),
         )
     }
 

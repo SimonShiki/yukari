@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -58,19 +59,27 @@ class YukariVpnService : VpnService() {
             ?.toTypedArray()
             ?: arrayOf()
 
-        YukariNotifications.createChannel(this)
-        startForeground(
-            YukariNotifications.VPN_NOTIFICATION_ID,
-            YukariNotifications.build(
+        val previousInterface = vpnInterface
+        try {
+            YukariNotifications.createChannel(this)
+            val initialNotification = YukariNotifications.build(
                 this,
                 getString(R.string.tile_label),
                 getString(R.string.notification_connected, networkName),
                 getString(R.string.notification_stop),
-            ),
-        )
-
-        val previousInterface = vpnInterface
-        try {
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    YukariNotifications.VPN_NOTIFICATION_ID,
+                    initialNotification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(
+                    YukariNotifications.VPN_NOTIFICATION_ID,
+                    initialNotification,
+                )
+            }
             val nextInterface = createVpnInterface(
                 addresses,
                 mtu,
@@ -217,19 +226,25 @@ class YukariVpnService : VpnService() {
             ?: throw IllegalStateException("Failed to establish VPN")
     }
 
-    override fun onDestroy() {
-        teardownVpn()
-        super.onDestroy()
-    }
-
-    override fun onRevoke() {
-        teardownVpn()
+    private fun notifyUnexpectedStop() {
         val revokeHandler = onVpnRevoked
         if (revokeHandler != null) {
             revokeHandler.invoke()
         } else if (TileStateStore.write(this, false, getString(R.string.tile_label))) {
             TileStateStore.requestUpdate(this)
         }
+    }
+
+    override fun onDestroy() {
+        val unexpectedStop = instance === this || vpnInterface != null
+        teardownVpn()
+        if (unexpectedStop) notifyUnexpectedStop()
+        super.onDestroy()
+    }
+
+    override fun onRevoke() {
+        teardownVpn()
+        notifyUnexpectedStop()
         stopSelf()
         super.onRevoke()
     }

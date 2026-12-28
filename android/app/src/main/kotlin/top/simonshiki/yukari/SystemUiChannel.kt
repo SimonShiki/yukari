@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.service.quicksettings.TileService
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -53,6 +54,9 @@ class SystemUiChannel(
         @Volatile
         private var dartReady = false
 
+        val isReady: Boolean
+            get() = current != null && dartReady
+
         /** Runs [action] in Flutter, or answers false when no engine can. */
         fun dispatch(action: String, source: String): Boolean {
             val channel = current?.channel ?: return false
@@ -88,7 +92,11 @@ class SystemUiChannel(
     /** Runs the action an intent brought the activity to the front with. */
     fun handleIntent(intent: Intent?) {
         val action = actionOf(intent) ?: return
-        if (!dispatch(action, SOURCE_INTENT)) pendingAction = pendingOf(intent)
+        if (!dispatch(action, SOURCE_INTENT)) {
+            pendingAction = pendingOf(intent)
+        } else {
+            consumeAction(intent)
+        }
     }
 
     fun detach() {
@@ -113,7 +121,8 @@ class SystemUiChannel(
             "setTileState" -> {
                 val active = call.argument<Boolean>("active") ?: false
                 val label = call.argument<String>("label").orEmpty()
-                if (TileStateStore.write(activity, active, label)) {
+                val appMode = call.argument<Boolean>("appMode") ?: true
+                if (TileStateStore.write(activity, active, label, appMode)) {
                     TileStateStore.requestUpdate(activity)
                 }
                 result.success(null)
@@ -169,18 +178,35 @@ class SystemUiChannel(
 
     private fun actionOf(intent: Intent?): String? = when {
         intent == null -> null
+        (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 -> null
         intent.action == STOP_ACTION -> "stop"
+        intent.action == TileService.ACTION_QS_TILE_PREFERENCES -> "open"
         else -> intent.getStringExtra(EXTRA_ACTION)
+    }
+
+    private fun consumeAction(intent: Intent?) {
+        if (intent == null) return
+        intent.removeExtra(EXTRA_ACTION)
+        if (intent.action == STOP_ACTION ||
+            intent.action == TileService.ACTION_QS_TILE_PREFERENCES
+        ) {
+            intent.action = null
+        }
     }
 
     /** The pending action Flutter runs, and when the system was asked for it. */
     private fun pendingOf(intent: Intent?): Map<String, Any?>? {
+        val isTilePrefs = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
         val action = actionOf(intent) ?: return null
-        intent?.removeExtra(EXTRA_ACTION)
+        consumeAction(intent)
         return mapOf(
             "action" to action,
             "source" to SOURCE_INTENT,
-            "at" to (intent?.getLongExtra(EXTRA_ACTION_AT, 0L) ?: 0L),
+            "at" to if (isTilePrefs) {
+                System.currentTimeMillis()
+            } else {
+                (intent?.getLongExtra(EXTRA_ACTION_AT, 0L) ?: 0L)
+            },
         )
     }
 

@@ -39,7 +39,16 @@ class YukariTileService : TileService() {
     /** Draws the state Flutter last wrote; the store calls this when bound. */
     fun render() {
         val tile = qsTile ?: return
-        val state = TileStateStore.read(this)
+        var state = TileStateStore.read(this)
+        if (state.appMode &&
+            state.active &&
+            !SystemUiChannel.isReady &&
+            YukariVpnService.instance == null
+        ) {
+            val idleLabel = getString(R.string.tile_label)
+            TileStateStore.write(this, false, idleLabel, appMode = true)
+            state = TileStateStore.State(active = false, label = idleLabel, appMode = true)
+        }
         tile.state = if (state.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = state.label
         tile.contentDescription = state.label

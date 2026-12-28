@@ -39,6 +39,7 @@ class AndroidSystemUi {
     required this.backendStatus,
     required this.serviceControl,
     Future<bool> Function()? vpnPermissionGranted,
+    this._navigate,
   }) : _vpnPermissionGranted =
            vpnPermissionGranted ?? AndroidVpnService.hasVpnPermission;
 
@@ -64,6 +65,9 @@ class AndroidSystemUi {
   /// dialog, as a tile tap in the background must.
   final Future<bool> Function() _vpnPermissionGranted;
 
+  /// Navigates the app router when the user long-presses the tile.
+  final void Function(String location)? _navigate;
+
   final MethodChannel _channel = const MethodChannel(channelName);
   final List<EffectCleanup> _effects = [];
 
@@ -77,7 +81,7 @@ class AndroidSystemUi {
     at: null,
   );
   Map<String, Instance>? _sampled;
-  ({bool active, String label})? _tile;
+  ({bool active, String label, bool appMode})? _tile;
   ({String title, String text})? _notification;
   bool _permissionRequested = false;
   bool _started = false;
@@ -130,7 +134,9 @@ class AndroidSystemUi {
   void _runPending(Map<Object?, Object?> pending) {
     final action = pending['action'];
     if (action is! String) return;
-    if (action == 'toggle' && !_isFresh(pending['at'])) return;
+    if ((action == 'toggle' || action == 'open') && !_isFresh(pending['at'])) {
+      return;
+    }
     unawaited(_handleAction(action, fromTile: false));
   }
 
@@ -192,12 +198,13 @@ class AndroidSystemUi {
       ),
       _ => _idleLabel,
     };
-    final next = (active: active, label: label);
+    final next = (active: active, label: label, appMode: kind == BackendKind.ffi);
     if (next == _tile) return;
     _tile = next;
     _channel.invokeMethod<void>('setTileState', {
       'active': next.active,
       'label': next.label,
+      'appMode': next.appMode,
     }).ignore();
   }
 }

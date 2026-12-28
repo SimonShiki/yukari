@@ -125,7 +125,11 @@ void main() {
     await sendAction('toggle');
 
     expect(backend.started.keys, ['n1']);
-    expect(lastArguments('setTileState'), {'active': true, 'label': 'alpha'});
+    expect(lastArguments('setTileState'), {
+      'active': true,
+      'label': 'alpha',
+      'appMode': true,
+    });
     final notification = lastArguments('updateNotification');
     expect(notification['title'], 'alpha');
     // One reported peer, plus this device.
@@ -232,6 +236,7 @@ void main() {
       expect(lastArguments('setTileState'), {
         'active': false,
         'label': 'Yukari',
+        'appMode': true,
       });
       expect(lastArguments('updateNotification'), {'active': false});
     },
@@ -246,7 +251,11 @@ void main() {
     await sendAction('toggle');
 
     expect(backend.stopped, contains('n1'));
-    expect(lastArguments('setTileState'), {'active': false, 'label': 'Yukari'});
+    expect(lastArguments('setTileState'), {
+      'active': false,
+      'label': 'Yukari',
+      'appMode': true,
+    });
   });
 
   test('remembers the network it booted for the next tile tap', () async {
@@ -263,7 +272,11 @@ void main() {
     await pumpEventQueue();
 
     expect(backend.started.keys, ['n1']);
-    expect(lastArguments('setTileState'), {'active': true, 'label': 'alpha'});
+    expect(lastArguments('setTileState'), {
+      'active': true,
+      'label': 'alpha',
+      'appMode': true,
+    });
   });
 
   test('a cold app boots the network booted last', () async {
@@ -441,6 +454,7 @@ void main() {
     expect(lastArguments('setTileState'), {
       'active': true,
       'label': '2 networks',
+      'appMode': true,
     });
     final notification = lastArguments('updateNotification');
     expect(notification['title'], '2 networks');
@@ -448,14 +462,22 @@ void main() {
 
     await sendAction('stop');
     expect(backend.stopped, unorderedEquals(['n1', 'n2']));
-    expect(lastArguments('setTileState'), {'active': false, 'label': 'Yukari'});
+    expect(lastArguments('setTileState'), {
+      'active': false,
+      'label': 'Yukari',
+      'appMode': true,
+    });
   });
 
   test('the tile turns the background service off', () async {
     kinds.value = BackendKind.service;
     control.current = ServiceState.running;
     await startUi();
-    expect(lastArguments('setTileState'), {'active': true, 'label': 'Yukari'});
+    expect(lastArguments('setTileState'), {
+      'active': true,
+      'label': 'Yukari',
+      'appMode': false,
+    });
 
     await sendAction('toggle');
 
@@ -463,7 +485,11 @@ void main() {
     // The backend's view of the service is what the tile follows.
     statuses.value = BackendStatus.unavailable;
     await pumpEventQueue();
-    expect(lastArguments('setTileState'), {'active': false, 'label': 'Yukari'});
+    expect(lastArguments('setTileState'), {
+      'active': false,
+      'label': 'Yukari',
+      'appMode': false,
+    });
     // Only the startup clear; a service-mode run shows no notification.
     final notifications = methodCalls('updateNotification').toList();
     expect(notifications, hasLength(1));
@@ -492,6 +518,82 @@ void main() {
     await sendAction('toggle');
 
     expect(control.calls, isEmpty);
+  });
+
+  group('tile long-press open', () {
+    Future<List<String>> startWithNavigate() async {
+      final routes = <String>[];
+      final ui = AndroidSystemUi(
+        backend: backends,
+        backendKind: kinds,
+        backendStatus: statuses,
+        serviceControl: control,
+        navigate: routes.add,
+      );
+      addTearDown(ui.dispose);
+      await ui.start();
+      await pumpEventQueue();
+      return routes;
+    }
+
+    test('navigates to Home when no networks are running', () async {
+      final routes = await startWithNavigate();
+      await sendAction('open', source: 'intent');
+      expect(routes, ['/']);
+    });
+
+    test('navigates to the connected network page when one runs', () async {
+      backend.started['n1'] = saved.networks.value['n1']!;
+      final routes = await startWithNavigate();
+      await sendAction('open', source: 'intent');
+      expect(routes, ['/networks/instance/n1']);
+    });
+
+    test('navigates to /networks when multiple networks run', () async {
+      backend.started['n1'] = saved.networks.value['n1']!;
+      backend.started['n2'] = saved.networks.value['n2']!;
+      final routes = await startWithNavigate();
+      await sendAction('open', source: 'intent');
+      expect(routes, ['/networks']);
+    });
+
+    test('cold start pending open navigates after refreshing', () async {
+      backend.started['n1'] = saved.networks.value['n1']!;
+      pendingAction = 'open';
+      final routes = await startWithNavigate();
+      expect(routes, ['/networks/instance/n1']);
+    });
+
+    test('service mode opens running network when reachable', () async {
+      kinds.value = BackendKind.service;
+      statuses.value = BackendStatus.ready;
+      backend.started['n1'] = saved.networks.value['n1']!;
+      final routes = await startWithNavigate();
+      await sendAction('open', source: 'intent');
+      expect(routes, ['/networks/instance/n1']);
+    });
+
+    test(
+      'service mode falls back to Home when service is unavailable',
+      () async {
+        kinds.value = BackendKind.service;
+        statuses.value = BackendStatus.unavailable;
+        backend.started['n1'] = saved.networks.value['n1']!;
+        final routes = await startWithNavigate();
+        await sendAction('open', source: 'intent');
+        expect(routes, ['/']);
+      },
+    );
+
+    test('ignores stale pending open intent', () async {
+      backend.started['n1'] = saved.networks.value['n1']!;
+      pendingAction = 'open';
+      pendingActionAt = DateTime.now()
+          .subtract(const Duration(minutes: 5))
+          .millisecondsSinceEpoch;
+      final routes = await startWithNavigate();
+      expect(routes, isEmpty);
+    });
   });
 }
 
