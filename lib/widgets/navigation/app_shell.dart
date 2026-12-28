@@ -177,20 +177,25 @@ class _AppShellState extends State<AppShell>
                         child: ClipRect(
                           child: FractionalTranslation(
                             translation: Offset(0, 1 - t),
-                            child: NavigationBar(
-                              height: AppShell.bottomBarHeight,
-                              selectedIndex: widget.currentIndex,
-                              onDestinationSelected:
-                                  widget.onDestinationSelected,
-                              destinations: [
-                                for (final (icon, selectedIcon, label)
-                                    in destinations)
-                                  NavigationDestination(
-                                    icon: Icon(icon),
-                                    selectedIcon: Icon(selectedIcon),
-                                    label: label,
-                                  ),
-                              ],
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeTop: true,
+                              child: NavigationBar(
+                                height: AppShell.bottomBarHeight,
+                                maintainBottomViewPadding: true,
+                                selectedIndex: widget.currentIndex,
+                                onDestinationSelected:
+                                    widget.onDestinationSelected,
+                                destinations: [
+                                  for (final (icon, selectedIcon, label)
+                                      in destinations)
+                                    NavigationDestination(
+                                      icon: Icon(icon),
+                                      selectedIcon: Icon(selectedIcon),
+                                      label: label,
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
