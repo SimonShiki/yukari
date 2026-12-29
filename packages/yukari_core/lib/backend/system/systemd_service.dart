@@ -109,9 +109,18 @@ SystemCallArchitectures=native
 WantedBy=multi-user.target
 ''';
 
+  static final _controlChars = RegExp(r'[\x00-\x1F\x7F]');
+
   /// Quotes [argument] for ExecStart, which expands `%` and `$` even inside
   /// quotes.
   static String _quote(String argument) {
+    if (_controlChars.hasMatch(argument)) {
+      throw ArgumentError.value(
+        argument,
+        'argument',
+        'Systemd unit arguments must not contain control characters',
+      );
+    }
     final escaped = argument
         .replaceAll(r'\', r'\\')
         .replaceAll('"', r'\"')

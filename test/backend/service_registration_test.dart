@@ -45,6 +45,34 @@ void main() {
     expect(capabilities, isNot(contains('CAP_SETUID')));
   });
 
+  test(
+    'systemd unit rejects control characters in executable and arguments',
+    () {
+      for (final bad in [
+        '/tmp/x\nExecStartPre=/bin/sh -c id',
+        '/tmp/x\r\nProtectSystem=no',
+        '/tmp/x\x00y',
+        '/tmp/x\ty',
+        '/tmp/x\x7fy',
+      ]) {
+        expect(
+          () => SystemdService.unit(bad, ['run']),
+          throwsArgumentError,
+          reason: 'executable=${bad.codeUnits}',
+        );
+        expect(
+          () => SystemdService.unit('/opt/yukari/service/bin/yukari_service', [
+            'run',
+            '--data-dir',
+            bad,
+          ]),
+          throwsArgumentError,
+          reason: 'argument=${bad.codeUnits}',
+        );
+      }
+    },
+  );
+
   test('systemd unit registers the copy, not the app', () {
     expect(SystemdService.defaultRoot, '/opt/yukari/service');
   });

@@ -6,6 +6,7 @@ import 'package:yukari_core/models/backend.dart';
 import 'package:yukari_core/backend/privilege.dart';
 import 'package:yukari_core/backend/security_windows.dart';
 import 'package:yukari_core/backend/system/system_service.dart';
+import 'package:yukari_core/daemon/service_cli.dart';
 
 /// Installs and controls the background service from the unprivileged app.
 abstract interface class ServiceControl {
@@ -65,15 +66,17 @@ final class SystemServiceControl implements ServiceControl {
 
   /// Registers the bundled executable, so there is nothing to download.
   @override
-  Future<void> install({void Function(double? progress)? onProgress}) =>
-      runElevated(executable, [
-        'install',
-        '--data-dir',
-        dataDir,
-        if (effectiveUid() case final uid?) ...['--owner-uid', '$uid'],
-        if (Platform.isWindows)
-          if (currentUserSid() case final sid?) ...['--owner-sid', sid],
-      ]);
+  Future<void> install({void Function(double? progress)? onProgress}) async {
+    final normalizedDataDir = normalizeServiceDataDir(dataDir);
+    await runElevated(executable, [
+      'install',
+      '--data-dir',
+      normalizedDataDir,
+      if (effectiveUid() case final uid?) ...['--owner-uid', '$uid'],
+      if (Platform.isWindows)
+        if (currentUserSid() case final sid?) ...['--owner-sid', sid],
+    ]);
+  }
 
   @override
   Future<void> uninstall() => runElevated(executable, ['uninstall']);

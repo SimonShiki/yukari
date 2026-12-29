@@ -100,8 +100,17 @@ int _runElevated(String executable, String parameters) => using((arena) {
   }
 });
 
+final _controlChars = RegExp(r'[\x00-\x1F\x7F]');
+
 /// Quotes [argument] so CommandLineToArgvW reads it back unchanged.
 String quoteArgument(String argument) {
+  if (_controlChars.hasMatch(argument)) {
+    throw ArgumentError.value(
+      argument,
+      'argument',
+      'Process arguments must not contain control characters',
+    );
+  }
   if (argument.isNotEmpty && !argument.contains(RegExp(r'[\s"]'))) {
     return argument;
   }

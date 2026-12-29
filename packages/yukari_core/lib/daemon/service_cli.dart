@@ -75,16 +75,52 @@ Future<int> runServiceCli(List<String> arguments) async {
   }
 }
 
+final _controlChars = RegExp(r'[\x00-\x1F\x7F]');
+final _unsignedInt = RegExp(r'^\d+$');
+
+/// Validates and returns a clean, normalized absolute directory path for
+/// `--data-dir`. Throws [ArgumentError] on empty paths, control characters
+/// (including CR/LF/NUL), filesystem roots, or paths pointing to an existing
+/// regular file.
+String normalizeServiceDataDir(String raw) {
+  if (raw.trim().isEmpty) {
+    throw ArgumentError.value(raw, 'dataDir', 'Must not be empty');
+  }
+  if (_controlChars.hasMatch(raw)) {
+    throw ArgumentError.value(
+      raw,
+      'dataDir',
+      'Must not contain control characters',
+    );
+  }
+  final normalized = p.normalize(p.absolute(raw));
+  if (p.rootPrefix(normalized) == normalized) {
+    throw ArgumentError.value(raw, 'dataDir', 'Must not be a filesystem root');
+  }
+  if (FileSystemEntity.typeSync(normalized, followLinks: false) ==
+      FileSystemEntityType.file) {
+    throw ArgumentError.value(
+      raw,
+      'dataDir',
+      'Must be a directory path, not an existing file',
+    );
+  }
+  return normalized;
+}
+
 /// Registers the service from the copy [SystemService.prepare] answers, so the
 /// registration never points into the app's own files.
 Future<void> _install(_Command command) async {
+  final dataDir = command.dataDir;
+  final ownerUid = command.ownerUid;
+  final ownerSid = command.ownerSid;
   final executable = await _system.prepare(Platform.resolvedExecutable);
   await _system.install(executable, [
     'run',
     '--data-dir',
-    p.absolute(command.dataDir),
-    if (command.ownerUid case final uid?) ...['--owner-uid', '$uid'],
-    if (command.ownerSid case final sid?) ...['--owner-sid', sid],
+    dataDir,
+    if (ownerUid != null) ...['--owner-uid', '$ownerUid'],
+    if (ownerSid != null) ...['--owner-sid', ownerSid],
   ]);
 }
 
@@ -119,12 +155,23 @@ final class _Command extends Command<void> {
 
   final Future<void> Function(_Command command) _action;
 
-  String get dataDir =>
-      argResults!.option('data-dir') ?? usageException('Missing --data-dir');
+  String get dataDir {
+    final raw =
+        argResults!.option('data-dir') ?? usageException('Missing --data-dir');
+    try {
+      return normalizeServiceDataDir(raw);
+    } on ArgumentError catch (error) {
+      usageException('Bad --data-dir: ${error.message}');
+    }
+  }
 
   int? get ownerUid => switch (argResults!.option('owner-uid')) {
     null => null,
-    final uid => int.tryParse(uid) ?? usageException('Bad --owner-uid: $uid'),
+    final uid when _unsignedInt.hasMatch(uid) => switch (int.tryParse(uid)) {
+      final parsed? when parsed >= 0 && parsed <= 0xFFFFFFFE => parsed,
+      _ => usageException('Bad --owner-uid: $uid'),
+    },
+    final uid => usageException('Bad --owner-uid: $uid'),
   };
 
   String? get ownerSid => switch (argResults!.option('owner-sid')) {
