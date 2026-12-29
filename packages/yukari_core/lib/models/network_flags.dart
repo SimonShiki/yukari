@@ -5,9 +5,48 @@ import '../utils/dns_name.dart';
 
 part 'network_flags.g.dart';
 
-enum CompressionAlgorithm { none, zstd, lzo }
+enum CompressionAlgorithm {
+  none('None', 1),
+  zstd('Zstd', 2),
+  lzo('Lzo', 3);
 
-enum EncryptionAlgorithm { xor, aesGcm, aes256Gcm, chacha20 }
+  const CompressionAlgorithm(this.wireName, this.protoValue);
+  final String wireName;
+  final int protoValue;
+
+  static CompressionAlgorithm? tryParse(Object? value) {
+    final lower = value is String ? value.toLowerCase() : null;
+    for (final v in values) {
+      if (v.protoValue == value || v.wireName.toLowerCase() == lower) {
+        return v;
+      }
+    }
+    return null;
+  }
+}
+
+enum EncryptionAlgorithm {
+  xor('xor'),
+  aesGcm('aes-gcm'),
+  aes256Gcm('aes-256-gcm'),
+  chacha20('chacha20');
+
+  const EncryptionAlgorithm(this.wireName);
+  final String wireName;
+
+  static EncryptionAlgorithm? tryParse(String value) {
+    final lower = value.toLowerCase();
+    for (final v in values) {
+      if (v.wireName == lower) return v;
+    }
+    return switch (lower) {
+      'openssl-aes-gcm' => aesGcm,
+      'openssl-aes-256-gcm' => aes256Gcm,
+      'chacha20-poly1305' || 'openssl-chacha20' => chacha20,
+      _ => null,
+    };
+  }
+}
 
 @JsonSerializable()
 class NetworkFlags {

@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
@@ -62,7 +60,7 @@ bool canSynthesizeIpv6Host(Network network) {
       ? wildcards
       : dialableListenersOf(network);
   return templates.any((t) {
-    final addr = InternetAddress.tryParse(_stripBrackets(t.host));
+    final addr = InternetAddress.tryParse(stripIpBrackets(t.host));
     return addr?.type != InternetAddressType.IPv4;
   });
 }
@@ -87,7 +85,7 @@ List<Uri> synthesizeListenersForHost(Network network, String host) {
   final result = <Uri>[];
   for (final template in templates) {
     final templateAddr = InternetAddress.tryParse(
-      _stripBrackets(template.host),
+      stripIpBrackets(template.host),
     );
     if (isIpv6 && templateAddr?.type == InternetAddressType.IPv4) continue;
     if (isIpv4 && templateAddr?.type == InternetAddressType.IPv6) continue;
@@ -169,60 +167,23 @@ String? _normalizeHostInput(String raw) {
   return trimmed;
 }
 
-String _stripBrackets(String host) => host.startsWith('[') && host.endsWith(']')
-    ? host.substring(1, host.length - 1)
-    : host;
-
-bool _isZeroAddress(InternetAddress address) =>
-    address.rawAddress.every((b) => b == 0);
-
-InternetAddress? _embeddedIpv4(InternetAddress address) {
-  if (address.type != InternetAddressType.IPv6) return null;
-  final bytes = address.rawAddress;
-  for (var i = 0; i < 10; i++) {
-    if (bytes[i] != 0) return null;
-  }
-  if (bytes[10] != 0xff || bytes[11] != 0xff) return null;
-  return InternetAddress.fromRawAddress(Uint8List.sublistView(bytes, 12, 16));
-}
-
 bool _isWildcardHost(String host) {
-  final clean = _stripBrackets(host.trim());
+  final clean = stripIpBrackets(host);
   if (clean.isEmpty) return true;
   final addr = InternetAddress.tryParse(clean);
-  if (addr == null) return false;
-  if (_isZeroAddress(addr)) return true;
-  if (_embeddedIpv4(addr) case final ipv4?) return _isZeroAddress(ipv4);
-  return false;
-}
-
-bool _isUndialableAddress(InternetAddress addr) {
-  if (_isZeroAddress(addr) ||
-      addr.isLoopback ||
-      addr.isLinkLocal ||
-      addr.isMulticast) {
-    return true;
-  }
-  if (_embeddedIpv4(addr) case final ipv4?) {
-    return _isUndialableAddress(ipv4);
-  }
-  return false;
+  return addr != null && isAllZeroIp(unwrapIpv4Mapped(addr));
 }
 
 bool _undialable(String host) {
-  final clean = _stripBrackets(host.trim());
+  final clean = stripIpBrackets(host);
   if (clean.isEmpty) return true;
   if (clean.toLowerCase() == 'localhost') return true;
   final addr = InternetAddress.tryParse(clean);
-  return addr != null && _isUndialableAddress(addr);
+  return addr != null && isUndialableIp(addr);
 }
 
 String? _validBase64Key(String? raw) {
   final key = raw?.trim();
   if (key == null || key.isEmpty) return null;
-  try {
-    return base64.decode(key).length == 32 ? key : null;
-  } on FormatException {
-    return null;
-  }
+  return isValidPrivateKey(key) ? key : null;
 }

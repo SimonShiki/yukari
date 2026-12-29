@@ -526,7 +526,9 @@ network_name = "alpha"
     );
     expect(code, CliExitCode.ok);
     expect(out.toString(), isNot(contains('STDIN_SECRET')));
-    final saved = (await NetworkStore.inDirectory(dataDir).load()).values.single;
+    final saved = (await NetworkStore.inDirectory(
+      dataDir,
+    ).load()).values.single;
     expect(saved.networkSecret, 'STDIN_SECRET');
 
     for (final empty in ['', '\n', '\r\n']) {
@@ -587,5 +589,31 @@ network_name = "alpha"
       readSecretStdin: () async => 'y\n',
     );
     expect(conflictEnvCode, CliExitCode.usageError);
+  });
+
+  test('create and update validate listener and peer URLs', () async {
+    Future<int> run(String cmd) => runYukariCli(
+      ['--data-dir', dataDir, '--json', 'network', ...cmd.split(' ')],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+    );
+
+    expect(
+      await run('create ok --listener tcp://0.0.0.0:0 --peer wss://a.test/ws'),
+      CliExitCode.ok,
+    );
+    for (final cmd in [
+      'create bad --listener http://0.0.0.0:11010',
+      'create bad --listener tcp://0.0.0.0',
+      'create bad --listener tcp://0.0.0.0:70000',
+      'create bad --peer tcp://example.com:0',
+      'create bad --peer tcp://example.com',
+      'create bad --peer tcp://example.com:11010#frag',
+      'update ok --add-listener tcp://0.0.0.0',
+      'update ok --add-peer tcp://example.com:0',
+    ]) {
+      expect(await run(cmd), CliExitCode.validationError, reason: cmd);
+    }
   });
 }

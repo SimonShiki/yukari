@@ -14,7 +14,7 @@ import 'acl_chain_dialog.dart';
 import 'acl_rule_dialog.dart';
 
 /// Chains tab of [AclEditorPage] with empty-state onboarding and chain cards.
-class AclChainsTab extends StatelessWidget {
+class AclChainsTab extends StatefulWidget {
   const AclChainsTab({
     super.key,
     required this.controller,
@@ -28,54 +28,101 @@ class AclChainsTab extends StatelessWidget {
   final VoidCallback onAddChain;
   final ReadonlySignal<List<AclRuleStat>>? ruleStats;
 
-  Future<void> _editChain(
-    BuildContext context,
-    int index,
-    AclChain chain,
-  ) async {
-    final updated = await showAclChainDialog(context, chain: chain);
-    if (updated != null) controller.updateChain(index, updated);
+  @override
+  State<AclChainsTab> createState() => _AclChainsTabState();
+}
+
+class _AclChainsTabState extends State<AclChainsTab> {
+  AclEditorController get _c => widget.controller;
+  Computed<AclStatsMatch>? _matchedStats;
+  final _slotHits = <(int, int), Computed<AclRuleHitCount?>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _bindStats();
   }
 
-  Future<void> _deleteChain(
-    BuildContext context,
-    int index,
-    AclChain chain,
-  ) async {
-    final l10n = context.l10n;
-    final confirmed = await showConfirmDialog(
-      context,
+  @override
+  void didUpdateWidget(covariant AclChainsTab old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, _c) ||
+        !identical(old.ruleStats, widget.ruleStats)) {
+      _unbindStats();
+      _bindStats();
+    }
+  }
+
+  @override
+  void dispose() {
+    _unbindStats();
+    super.dispose();
+  }
+
+  void _bindStats() {
+    final stats = widget.ruleStats;
+    if (stats == null) return;
+    _matchedStats = computed(
+      () => matchAclRuleStats(_c.chains.value, stats.value),
+    );
+  }
+
+  void _unbindStats() {
+    for (final slot in _slotHits.values) {
+      slot.dispose();
+    }
+    _slotHits.clear();
+    _matchedStats?.dispose();
+    _matchedStats = null;
+  }
+
+  ReadonlySignal<AclRuleHitCount?> _hitCountAt(int c, int r) =>
+      _slotHits.putIfAbsent(
+        (c, r),
+        () => computed(() {
+          final s = _matchedStats!.value.statAt(c, r);
+          return s == null
+              ? null
+              : (packetCount: s.packetCount, byteCount: s.byteCount);
+        })..peek(),
+      );
+
+  Future<void> _editChain(BuildContext ctx, int i, AclChain chain) async {
+    final updated = await showAclChainDialog(ctx, chain: chain);
+    if (updated != null) _c.updateChain(i, updated);
+  }
+
+  Future<void> _deleteChain(BuildContext ctx, int i, AclChain chain) async {
+    final l10n = ctx.l10n;
+    if (await showConfirmDialog(
+      ctx,
       icon: Icons.delete_outline_rounded,
       title: l10n.aclDeleteChainTitle(chain.name),
       message: l10n.aclDeleteChainDescription,
       confirmLabel: l10n.aclDeleteChain,
       destructive: true,
-    );
-    if (confirmed) controller.removeChain(index);
+    )) {
+      _c.removeChain(i);
+    }
   }
 
-  Future<void> _addRule(BuildContext context, int chainIndex) async {
+  Future<void> _addRule(BuildContext ctx, int i) async {
     final created = await showAclRuleDialog(
-      context,
-      defaultPriority: controller.suggestedNextPriority(chainIndex),
-      declaredGroups: controller.declaredGroupNames.peek(),
+      ctx,
+      defaultPriority: _c.suggestedNextPriority(i),
+      declaredGroups: _c.declaredGroupNames.peek(),
     );
-    if (created != null) controller.addRule(chainIndex, created);
+    if (created != null) _c.addRule(i, created);
   }
 
-  Future<void> _editRule(
-    BuildContext context,
-    int chainIndex,
-    int ruleIndex,
-    AclRule rule,
-  ) async {
+  Future<void> _editRule(BuildContext ctx, int c, int r, AclRule rule) async {
     final updated = await showAclRuleDialog(
-      context,
+      ctx,
       rule: rule,
       defaultPriority: rule.priority,
-      declaredGroups: controller.declaredGroupNames.peek(),
+      declaredGroups: _c.declaredGroupNames.peek(),
     );
-    if (updated != null) controller.updateRule(chainIndex, ruleIndex, updated);
+    if (updated != null) _c.updateRule(c, r, updated);
   }
 
   @override
@@ -83,7 +130,7 @@ class AclChainsTab extends StatelessWidget {
     final l10n = context.l10n;
     return SignalBuilder(
       builder: (context) {
-        final chains = controller.chains.value;
+        final chains = _c.chains.value;
         if (chains.isEmpty) {
           return EmptyState(
             icon: Icons.policy_outlined,
@@ -95,13 +142,13 @@ class AclChainsTab extends StatelessWidget {
               runSpacing: 8,
               children: [
                 M3EButton.icon(
-                  onPressed: onPickTemplate,
+                  onPressed: widget.onPickTemplate,
                   icon: const Icon(Icons.auto_awesome_outlined),
                   label: Text(l10n.aclMenuFromTemplate),
                   style: M3EButtonStyle.tonal,
                 ),
                 M3EButton.icon(
-                  onPressed: onAddChain,
+                  onPressed: widget.onAddChain,
                   icon: const Icon(Icons.add),
                   label: Text(l10n.aclAddChain),
                 ),
@@ -109,7 +156,6 @@ class AclChainsTab extends StatelessWidget {
             ),
           );
         }
-        final occurrences = ruleOccurrencesByChain(chains);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 96),
           child: Center(
@@ -119,36 +165,27 @@ class AclChainsTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 32,
                 children: [
-                  for (var index = 0; index < chains.length; index++)
+                  for (var i = 0; i < chains.length; i++)
                     AclChainCard(
-                      key: ValueKey('acl-chain-$index-${chains[index].name}'),
-                      chainIndex: index,
-                      chain: chains[index],
-                      ruleKeyBuilder: (ruleIndex) =>
-                          controller.ruleKey(index, ruleIndex),
-                      ruleOccurrences: occurrences[index],
-                      onToggleChainEnabled: (enabled) =>
-                          controller.toggleChainEnabled(index, enabled),
-                      onEditChain: () =>
-                          _editChain(context, index, chains[index]),
-                      onDeleteChain: () =>
-                          _deleteChain(context, index, chains[index]),
-                      onAddRule: () => _addRule(context, index),
-                      onEditRule: (ruleIndex) => _editRule(
-                        context,
-                        index,
-                        ruleIndex,
-                        chains[index].rules[ruleIndex],
-                      ),
-                      onDuplicateRule: (ruleIndex) =>
-                          controller.duplicateRule(index, ruleIndex),
-                      onDeleteRule: (ruleIndex) =>
-                          controller.removeRule(index, ruleIndex),
-                      onToggleRuleEnabled: (ruleIndex, enabled) => controller
-                          .toggleRuleEnabled(index, ruleIndex, enabled),
-                      onReorderRule: (oldIndex, newIndex) =>
-                          controller.reorderRule(index, oldIndex, newIndex),
-                      ruleStats: ruleStats,
+                      key: ValueKey('acl-chain-$i-${chains[i].name}'),
+                      chainIndex: i,
+                      chain: chains[i],
+                      ruleKeyBuilder: (r) => _c.ruleKey(i, r),
+                      onToggleChainEnabled: (on) =>
+                          _c.toggleChainEnabled(i, on),
+                      onEditChain: () => _editChain(context, i, chains[i]),
+                      onDeleteChain: () => _deleteChain(context, i, chains[i]),
+                      onAddRule: () => _addRule(context, i),
+                      onEditRule: (r) =>
+                          _editRule(context, i, r, chains[i].rules[r]),
+                      onDuplicateRule: (r) => _c.duplicateRule(i, r),
+                      onDeleteRule: (r) => _c.removeRule(i, r),
+                      onToggleRuleEnabled: (r, on) =>
+                          _c.toggleRuleEnabled(i, r, on),
+                      onReorderRule: (a, b) => _c.reorderRule(i, a, b),
+                      hitCountBuilder: _matchedStats == null
+                          ? null
+                          : (r) => _hitCountAt(i, r),
                     ),
                 ],
               ),

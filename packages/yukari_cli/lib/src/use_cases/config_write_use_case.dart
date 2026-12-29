@@ -2,6 +2,7 @@ import 'package:uuid/uuid.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari_core/diagnostics/listener_conflicts.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/storage/network_store.dart';
 import 'package:yukari_core/views/network_resolver.dart';
@@ -304,9 +305,7 @@ Future<T> _withBackendOrOffline<T>(
   required T offlineValue,
 }) async {
   try {
-    return backend != null
-        ? await action(backend)
-        : await env.withBackend(action);
+    return await env.useBackend(backend, action);
   } on ServiceUnavailableException {
     return offlineValue;
   }
@@ -395,20 +394,18 @@ void _assertValid(
 }
 
 String _parseListener(String raw) {
-  _parseUri(raw, 'listener');
-  return raw.trim();
-}
-
-Uri _parseUri(String raw, String kind) {
   final trimmed = raw.trim();
-  final uri = Uri.tryParse(trimmed);
-  if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-    throw ConfigInputException('Invalid $kind URI: "$raw".');
+  if (!isValidListenerString(trimmed)) {
+    throw ConfigInputException('Invalid listener URI: "$raw".');
   }
-  return uri;
+  return trimmed;
 }
 
 Node _parseNode(String raw) {
-  final uri = _parseUri(raw, 'peer');
+  final trimmed = raw.trim();
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || !isValidNodeUrl(trimmed, uri)) {
+    throw ConfigInputException('Invalid peer URI: "$raw".');
+  }
   return Node(name: uri.toString(), url: uri);
 }

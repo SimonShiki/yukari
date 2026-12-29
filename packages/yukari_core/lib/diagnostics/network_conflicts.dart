@@ -37,89 +37,66 @@ final class NetworkPortConflict {
   };
 }
 
+typedef _NetworkBindings = (String?, Network, List<LocalBinding>);
+
+NetworkPortConflict _conflict(
+  String? networkId,
+  Network network,
+  LocalBinding a,
+  String? otherId,
+  Network other,
+  LocalBinding b,
+) => NetworkPortConflict(
+  networkId: networkId,
+  networkName: network.networkName,
+  source: a.source,
+  binding: a.formatted,
+  conflictWithNetworkId: otherId,
+  conflictWithNetworkName: other.networkName,
+  conflictWithSource: b.source,
+);
+
+List<NetworkPortConflict> _auditBindings(
+  _NetworkBindings current,
+  Iterable<_NetworkBindings> others,
+) {
+  final (id, net, bindings) = current;
+  return [
+    for (var i = 0; i < bindings.length; i++)
+      for (var j = i + 1; j < bindings.length; j++)
+        if (bindingsConflict(bindings[i], bindings[j]))
+          _conflict(id, net, bindings[i], id, net, bindings[j]),
+    for (final (otherId, other, otherBindings) in others)
+      for (final a in bindings)
+        for (final b in otherBindings)
+          if (bindingsConflict(a, b)) _conflict(id, net, a, otherId, other, b),
+  ];
+}
+
 /// Audits all local bindings of [network] for self-conflicts and conflicts
 /// against [otherNetworks] (skipping [networkId] if present).
 List<NetworkPortConflict> auditNetworkPortConflicts(
   Network network, {
   String? networkId,
   Map<String, Network> otherNetworks = const {},
-}) {
-  final conflicts = <NetworkPortConflict>[];
-  final bindings = localBindingsOf(network);
-
-  for (var i = 0; i < bindings.length; i++) {
-    for (var j = i + 1; j < bindings.length; j++) {
-      final a = bindings[i];
-      final b = bindings[j];
-      if (bindingsConflict(a, b)) {
-        conflicts.add(
-          NetworkPortConflict(
-            networkId: networkId,
-            networkName: network.networkName,
-            source: a.source,
-            binding: a.formatted,
-            conflictWithNetworkId: networkId,
-            conflictWithNetworkName: network.networkName,
-            conflictWithSource: b.source,
-          ),
-        );
-      }
-    }
-  }
-
-  for (final entry in otherNetworks.entries) {
-    if (networkId != null && entry.key == networkId) continue;
-    final otherBindings = localBindingsOf(entry.value);
-    for (final a in bindings) {
-      for (final b in otherBindings) {
-        if (bindingsConflict(a, b)) {
-          conflicts.add(
-            NetworkPortConflict(
-              networkId: networkId,
-              networkName: network.networkName,
-              source: a.source,
-              binding: a.formatted,
-              conflictWithNetworkId: entry.key,
-              conflictWithNetworkName: entry.value.networkName,
-              conflictWithSource: b.source,
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  return conflicts;
-}
+}) => _auditBindings(
+  (networkId, network, localBindingsOf(network)),
+  [
+    for (final e in otherNetworks.entries)
+      if (networkId == null || e.key != networkId)
+        (e.key, e.value, localBindingsOf(e.value)),
+  ],
+);
 
 /// Audits all [networks] for self-conflicts and cross-network conflicts,
 /// deduplicating symmetric cross-network pairs.
 List<NetworkPortConflict> auditAllPortConflicts(Map<String, Network> networks) {
-  final conflicts = <NetworkPortConflict>[];
-  final entries = networks.entries.toList(growable: false);
-
-  for (var i = 0; i < entries.length; i++) {
-    final current = entries[i];
-    final self = auditNetworkPortConflicts(
-      current.value,
-      networkId: current.key,
-    );
-    conflicts.addAll(self);
-
-    final remaining = <String, Network>{
-      for (var j = i + 1; j < entries.length; j++)
-        entries[j].key: entries[j].value,
-    };
-    if (remaining.isNotEmpty) {
-      conflicts.addAll(
-        auditNetworkPortConflicts(
-          current.value,
-          networkId: current.key,
-          otherNetworks: remaining,
-        ).where((c) => c.conflictWithNetworkId != current.key),
-      );
-    }
-  }
-
-  return conflicts;
+  final entries = [
+    for (final e in networks.entries)
+      (e.key, e.value, localBindingsOf(e.value)),
+  ];
+  return [
+    for (var i = 0; i < entries.length; i++)
+      ..._auditBindings(entries[i], entries.skip(i + 1)),
+  ];
 }

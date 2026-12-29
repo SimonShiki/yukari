@@ -155,20 +155,43 @@ void main() {
     expect(relay.active, isEmpty);
   });
 
-  test('cancels a relay that finishes setting up after the RPC stop', () async {
-    await store.save({
-      'rpc': Network()
-        ..networkName = 'rpc'
-        ..flags.enableUdpBroadcastRelay = true,
+  Future<ServiceBackend> connectHandlers(
+    Map<String, Object? Function()> handlers,
+  ) async {
+    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final server = IpcServer(
+      socket,
+      methods: {
+        for (final MapEntry(:key, :value) in handlers.entries)
+          key: (_) => value(),
+      },
+    );
+    addTearDown(server.close);
+    final endpoint = IpcEndpoint(socket.address, socket.port);
+    final custom = ServiceBackend(() async => endpoint);
+    addTearDown(custom.dispose);
+    return custom;
+  }
+
+  for (final (label, cancel) in [
+    ('the RPC stop', () => client.stop(['rpc'])),
+    ('daemon stop', () => daemon.stop()),
+  ]) {
+    test('cancels a relay that finishes setting up after $label', () async {
+      await store.save({
+        'rpc': Network()
+          ..networkName = 'rpc'
+          ..flags.enableUdpBroadcastRelay = true,
+      });
+      relay.gate = Completer<void>();
+      await serve();
+      await client.start('rpc', Network());
+      await cancel();
+      relay.gate!.complete();
+      await pumpEventQueue();
+      expect(relay.active, isEmpty);
     });
-    relay.gate = Completer<void>();
-    await serve();
-    await client.start('rpc', Network());
-    await client.stop(['rpc']);
-    relay.gate!.complete();
-    await pumpEventQueue();
-    expect(relay.active, isEmpty);
-  });
+  }
 
   test(
     'an older relay start cannot remove a newer start tracking entry',
@@ -721,36 +744,58 @@ void main() {
   test(
     'new IPC methods fall back on legacy daemon and reject malformed payloads',
     () async {
-      Future<ServiceBackend> connectMethod(
-        String name,
-        Object? Function() handler,
-      ) async {
-        final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-        final server = IpcServer(socket, methods: {name: (_) => handler()});
-        addTearDown(server.close);
-        final endpoint = IpcEndpoint(socket.address, socket.port);
-        final custom = ServiceBackend(() async => endpoint);
-        addTearDown(custom.dispose);
-        return custom;
-      }
-
-      final legacyDrain = await connectMethod(
-        'drainInstanceEvents',
-        () => throw RpcException.methodNotFound('drainInstanceEvents'),
-      );
+      final legacyDrain = await connectHandlers({
+        'drainInstanceEvents': () =>
+            throw RpcException.methodNotFound('drainInstanceEvents'),
+      });
       expect(await legacyDrain.drainInstanceEvents('n1'), isNull);
-
-      final badInfo = await connectMethod('collectInstanceInfo', () => 42);
       await expectLater(
-        badInfo.collectInstanceInfo('n1'),
+        (await connectHandlers({'collectInstanceInfo': () => 42}))
+            .collectInstanceInfo('n1'),
+        throwsFormatException,
+      );
+      await expectLater(
+        (await connectHandlers({'drainInstanceEvents': () => 'bad'}))
+            .drainInstanceEvents('n1'),
         throwsFormatException,
       );
 
-      final badDrain = await connectMethod('drainInstanceEvents', () => 'bad');
+      final legacyInfo = await connectHandlers({
+        'collectInstanceInfo': () =>
+            throw RpcException.methodNotFound('collectInstanceInfo'),
+        'collect': () => {
+          'n1': {'running': true},
+        },
+      });
+      expect(await legacyInfo.collectInstanceInfo('n1'), {'running': true});
+
+      var collects = 0;
+      final modernNull = await connectHandlers({
+        'collectInstanceInfo': () => null,
+        'collect': () {
+          collects++;
+          return {
+            'n1': {'running': true},
+          };
+        },
+      });
+      expect(await modernNull.collectInstanceInfo('n1'), isNull);
+      expect(collects, 0);
+
+      expect(
+        (await (await connectHandlers({
+          'probeNat': () => throw RpcException.methodNotFound('probeNat'),
+        })).probeNat()).natType,
+        NatType.unknown,
+      );
       await expectLater(
-        badDrain.drainInstanceEvents('n1'),
+        (await connectHandlers({'probeNat': () => null})).probeNat(),
         throwsFormatException,
       );
+      await (await connectHandlers({
+        'reloadAppProxy': () =>
+            throw RpcException.methodNotFound('reloadAppProxy'),
+      })).applyAppProxy(const AppProxyConfig());
     },
   );
 
@@ -808,38 +853,23 @@ void main() {
       throwsA(isA<RpcException>().having((e) => e.code, 'code', -32602)),
     );
 
-    Future<ServiceBackend> connectMethod(
-      String name,
-      Object? Function() handler,
-    ) async {
-      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final server = IpcServer(socket, methods: {name: (_) => handler()});
-      addTearDown(server.close);
-      final endpoint = IpcEndpoint(socket.address, socket.port);
-      final custom = ServiceBackend(() async => endpoint);
-      addTearDown(custom.dispose);
-      return custom;
-    }
-
-    final legacySet = await connectMethod(
-      'setLogLevel',
-      () => throw RpcException.methodNotFound('setLogLevel'),
-    );
+    final legacySet = await connectHandlers({
+      'setLogLevel': () => throw RpcException.methodNotFound('setLogLevel'),
+    });
     await legacySet.setLogLevel(RuntimeLogLevel.trace);
 
-    final legacyDrain = await connectMethod(
-      'drainRuntimeLogs',
-      () => throw RpcException.methodNotFound('drainRuntimeLogs'),
-    );
+    final legacyDrain = await connectHandlers({
+      'drainRuntimeLogs': () =>
+          throw RpcException.methodNotFound('drainRuntimeLogs'),
+    });
     final empty = await legacyDrain.drainRuntimeLogs();
     expect(empty.latestSeq, 0);
     expect(empty.dropped, isFalse);
     expect(empty.entries, isEmpty);
 
-    final malformedDrain = await connectMethod(
-      'drainRuntimeLogs',
-      () => 'not-an-object',
-    );
+    final malformedDrain = await connectHandlers({
+      'drainRuntimeLogs': () => 'not-an-object',
+    });
     await expectLater(malformedDrain.drainRuntimeLogs(), throwsFormatException);
   });
 
@@ -851,7 +881,11 @@ void main() {
         sockets.add(socket);
         IpcServer(
           _SingleSocketServer(socket),
-          methods: {'collect': (_) => {'n1': {'running': true}}},
+          methods: {
+            'collect': (_) => {
+              'n1': {'running': true},
+            },
+          },
         );
       });
       addTearDown(() async {
@@ -906,98 +940,115 @@ void main() {
       expect(backend.status.value, BackendStatus.unavailable);
     });
 
-    test('foreground drop reconnects once without unavailable flicker', () async {
-      final sockets = <Socket>[];
-      final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      listener.listen((socket) {
-        sockets.add(socket);
-        IpcServer(
-          _SingleSocketServer(socket),
-          methods: {'collect': (_) => {'n1': {'running': true}}},
+    test(
+      'foreground drop reconnects once without unavailable flicker',
+      () async {
+        final sockets = <Socket>[];
+        final listener = await ServerSocket.bind(
+          InternetAddress.loopbackIPv4,
+          0,
         );
-      });
-      addTearDown(() async {
-        await listener.close();
-        for (final s in sockets) {
-          s.destroy();
+        listener.listen((socket) {
+          sockets.add(socket);
+          IpcServer(
+            _SingleSocketServer(socket),
+            methods: {
+              'collect': (_) => {
+                'n1': {'running': true},
+              },
+            },
+          );
+        });
+        addTearDown(() async {
+          await listener.close();
+          for (final s in sockets) {
+            s.destroy();
+          }
+        });
+
+        var locates = 0;
+        final backend = ServiceBackend(() async {
+          locates++;
+          return IpcEndpoint(listener.address, listener.port);
+        });
+        final transitions = <BackendStatus>[];
+        final stop = backend.status.subscribe(transitions.add);
+        addTearDown(() async {
+          stop();
+          await backend.dispose();
+        });
+
+        await backend.collectInfos();
+        expect(backend.status.value, BackendStatus.ready);
+        final locatesBefore = locates;
+        transitions.clear();
+        final beforeDrop = sockets.length;
+
+        // Drop the live socket while in the foreground.
+        sockets.last.destroy();
+        for (var i = 0; sockets.length <= beforeDrop; i++) {
+          if (i == 100) fail('Did not silently reconnect');
+          await Future<void>.delayed(const Duration(milliseconds: 10));
         }
-      });
+        expect(backend.status.value, BackendStatus.ready);
+        expect(transitions, isNot(contains(BackendStatus.unavailable)));
+        expect(locates, greaterThan(locatesBefore));
+      },
+    );
 
-      var locates = 0;
-      final backend = ServiceBackend(() async {
-        locates++;
-        return IpcEndpoint(listener.address, listener.port);
-      });
-      final transitions = <BackendStatus>[];
-      final stop = backend.status.subscribe(transitions.add);
-      addTearDown(() async {
-        stop();
-        await backend.dispose();
-      });
-
-      await backend.collectInfos();
-      expect(backend.status.value, BackendStatus.ready);
-      final locatesBefore = locates;
-      transitions.clear();
-      final beforeDrop = sockets.length;
-
-      // Drop the live socket while in the foreground.
-      sockets.last.destroy();
-      for (var i = 0; sockets.length <= beforeDrop; i++) {
-        if (i == 100) fail('Did not silently reconnect');
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(backend.status.value, BackendStatus.ready);
-      expect(transitions, isNot(contains(BackendStatus.unavailable)));
-      expect(locates, greaterThan(locatesBefore));
-    });
-
-    test('read request retries once when reused socket drops mid-flight', () async {
-      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final ipc = IpcServer(
-        server,
-        methods: {'collect': (_) => {'n1': {'running': true}}},
-      );
-      addTearDown(ipc.close);
-
-      var dropNextCollect = false;
-      final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(proxy.close);
-      proxy.listen((clientSocket) async {
-        final upstream = await Socket.connect(server.address, server.port);
-        var forwarded = 0;
-        clientSocket.listen(
-          (data) {
-            forwarded++;
-            // Frame 1 is hello; frame 2 is first collect; frame 3 is second collect.
-            if (dropNextCollect && forwarded >= 1) {
-              dropNextCollect = false;
-              clientSocket.destroy();
-              upstream.destroy();
-              return;
-            }
-            upstream.add(data);
+    test(
+      'read request retries once when reused socket drops mid-flight',
+      () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final ipc = IpcServer(
+          server,
+          methods: {
+            'collect': (_) => {
+              'n1': {'running': true},
+            },
           },
-          onDone: upstream.destroy,
-          onError: (_) => upstream.destroy(),
         );
-        upstream.listen(
-          clientSocket.add,
-          onDone: clientSocket.destroy,
-          onError: (_) => clientSocket.destroy(),
+        addTearDown(ipc.close);
+
+        var dropNextCollect = false;
+        final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(proxy.close);
+        proxy.listen((clientSocket) async {
+          final upstream = await Socket.connect(server.address, server.port);
+          var forwarded = 0;
+          clientSocket.listen(
+            (data) {
+              forwarded++;
+              // Frame 1 is hello; frame 2 is first collect; frame 3 is second collect.
+              if (dropNextCollect && forwarded >= 1) {
+                dropNextCollect = false;
+                clientSocket.destroy();
+                upstream.destroy();
+                return;
+              }
+              upstream.add(data);
+            },
+            onDone: upstream.destroy,
+            onError: (_) => upstream.destroy(),
+          );
+          upstream.listen(
+            clientSocket.add,
+            onDone: clientSocket.destroy,
+            onError: (_) => clientSocket.destroy(),
+          );
+        });
+
+        final backend = ServiceBackend(
+          () async => IpcEndpoint(proxy.address, proxy.port),
         );
-      });
+        addTearDown(backend.dispose);
 
-      final backend = ServiceBackend(
-        () async => IpcEndpoint(proxy.address, proxy.port),
-      );
-      addTearDown(backend.dispose);
-
-      expect((await backend.collectInfos()).keys, ['n1']);
-      dropNextCollect = true;
-      expect((await backend.collectInfos()).keys, ['n1']);
-      expect(backend.status.value, BackendStatus.ready);
-    });
+        expect((await backend.collectInfos()).keys, ['n1']);
+        dropNextCollect = true;
+        expect((await backend.collectInfos()).keys, ['n1']);
+        expect(backend.status.value, BackendStatus.ready);
+      },
+    );
 
     test('foreground drop stops after one failed immediate disconnect without looping', () async {
       var connections = 0;
@@ -1020,7 +1071,11 @@ void main() {
 
       await backend.collectInfos();
       for (var i = 0; backend.status.value != BackendStatus.unavailable; i++) {
-        if (i == 100) fail('Status stayed ${backend.status.value} (connections: $connections)');
+        if (i == 100) {
+          fail(
+            'Status stayed ${backend.status.value} (connections: $connections)',
+          );
+        }
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       expect(connections, 2);

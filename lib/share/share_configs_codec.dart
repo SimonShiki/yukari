@@ -1,18 +1,5 @@
 part of 'share_configs.dart';
 
-String _encryptionName(EncryptionAlgorithm algorithm) => switch (algorithm) {
-  EncryptionAlgorithm.xor => 'xor',
-  EncryptionAlgorithm.aesGcm => 'aes-gcm',
-  EncryptionAlgorithm.aes256Gcm => 'aes-256-gcm',
-  EncryptionAlgorithm.chacha20 => 'chacha20',
-};
-
-String _compressionName(CompressionAlgorithm algorithm) => switch (algorithm) {
-  CompressionAlgorithm.none => 'none',
-  CompressionAlgorithm.zstd => 'zstd',
-  CompressionAlgorithm.lzo => 'lzo',
-};
-
 Map<String, Object?> _configsToJson(SharedConfigs c) => {
   if (!c.dhcp) 'dhcp': false,
   if (c.dhcpIpv4Cidr != null) 'dhcpIpv4Cidr': c.dhcpIpv4Cidr,
@@ -21,7 +8,7 @@ Map<String, Object?> _configsToJson(SharedConfigs c) => {
   if (!c.enableIpv6) 'enableIpv6': false,
   if (!c.enableEncryption) 'enableEncryption': false,
   if (c.encryptionAlgorithm != EncryptionAlgorithm.aesGcm)
-    'encryptionAlgorithm': _encryptionName(c.encryptionAlgorithm),
+    'encryptionAlgorithm': c.encryptionAlgorithm.wireName,
   if (c.secureMode) 'secureMode': true,
   if (c.privateMode) 'privateMode': true,
   if (c.acceptDns) 'acceptDns': true,
@@ -29,7 +16,7 @@ Map<String, Object?> _configsToJson(SharedConfigs c) => {
   if (c.noTun) 'noTun': true,
   if (c.mtu != null) 'mtu': c.mtu,
   if (c.compressionAlgorithm != CompressionAlgorithm.none)
-    'compressionAlgorithm': _compressionName(c.compressionAlgorithm),
+    'compressionAlgorithm': c.compressionAlgorithm.wireName.toLowerCase(),
   if (c.defaultProtocol != NodeProtocol.tcp)
     'defaultProtocol': c.defaultProtocol.name,
   if (c.latencyFirst) 'latencyFirst': true,
@@ -128,21 +115,23 @@ int? _mtu(Object? value) {
   return value == _defaultMtu ? null : value;
 }
 
-EncryptionAlgorithm _encryption(Object? value) {
-  if (value == null) return EncryptionAlgorithm.aesGcm;
-  for (final algorithm in EncryptionAlgorithm.values) {
-    if (_encryptionName(algorithm) == value) return algorithm;
-  }
-  throw FormatException('Share config encryptionAlgorithm is invalid: $value');
-}
+EncryptionAlgorithm _encryption(Object? value) => value == null
+    ? EncryptionAlgorithm.aesGcm
+    : EncryptionAlgorithm.values
+              .where((a) => a.wireName == value)
+              .firstOrNull ??
+          (throw FormatException(
+            'Share config encryptionAlgorithm is invalid: $value',
+          ));
 
-CompressionAlgorithm _compression(Object? value) {
-  if (value == null) return CompressionAlgorithm.none;
-  for (final algorithm in CompressionAlgorithm.values) {
-    if (_compressionName(algorithm) == value) return algorithm;
-  }
-  throw FormatException('Share config compressionAlgorithm is invalid: $value');
-}
+CompressionAlgorithm _compression(Object? value) => value == null
+    ? CompressionAlgorithm.none
+    : CompressionAlgorithm.values
+              .where((a) => a.wireName.toLowerCase() == value)
+              .firstOrNull ??
+          (throw FormatException(
+            'Share config compressionAlgorithm is invalid: $value',
+          ));
 
 NodeProtocol _protocol(Object? value) {
   if (value == null) return NodeProtocol.tcp;

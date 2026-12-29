@@ -70,49 +70,50 @@ void main() {
     },
   );
 
-  test('validates tuning bounds, managed credentials, and reserved optional keys', () {
-    final base = Network()
-      ..flags = (NetworkFlags()
-        ..foreignRelayBpsLimit = 0
-        ..instanceReceiveBpsLimit = 0
-        ..socketMark = -1)
-      ..socks5Proxy = Uri.parse('socks5://bad_host:1080/path')
-      ..nodes = [
-        Node(name: 'p1', url: Uri.parse('tcp://127.0.0.1:0')),
-      ]
-      ..listeners = ['tcp://:11010']
-      ..mappedListeners = [Uri.parse('tcp://1.2.3.4:0')]
-      ..managedCredentials = [
-        ManagedCredential(
-          id: ' ',
-          secret: '',
-          expiryUnix: -5,
-          allowedProxyCidrs: ['', 'bad-cidr'],
-        ),
-      ]
-      ..additionalConfiguration = {'ipv4': '10.0.0.1/24'};
+  test(
+    'validates tuning bounds, managed credentials, and reserved optional keys',
+    () {
+      final base = Network()
+        ..flags = (NetworkFlags()
+          ..foreignRelayBpsLimit = 0
+          ..instanceReceiveBpsLimit = 0
+          ..socketMark = -1)
+        ..socks5Proxy = Uri.parse('socks5://bad_host:1080/path')
+        ..nodes = [Node(name: 'p1', url: Uri.parse('tcp://127.0.0.1:0'))]
+        ..listeners = ['tcp://:11010']
+        ..mappedListeners = [Uri.parse('tcp://1.2.3.4:0')]
+        ..managedCredentials = [
+          ManagedCredential(
+            id: ' ',
+            secret: '',
+            expiryUnix: -5,
+            allowedProxyCidrs: ['', 'bad-cidr'],
+          ),
+        ]
+        ..additionalConfiguration = {'ipv4': '10.0.0.1/24'};
 
-    final issues = validateNetworkFields(base);
-    final fields = issues.map((e) => e.field).toSet();
+      final issues = validateNetworkFields(base);
+      final fields = issues.map((e) => e.field).toSet();
 
-    expect(
-      fields,
-      containsAll([
-        'socks5Proxy',
-        'flags.foreignRelayBpsLimit',
-        'flags.instanceReceiveBpsLimit',
-        'flags.socketMark',
-        'nodes',
-        'listeners',
-        'mappedListeners',
-        'managedCredentials.id',
-        'managedCredentials.secret',
-        'managedCredentials.expiryUnix',
-        'managedCredentials.allowedProxyCidrs',
-        'additionalConfiguration',
-      ]),
-    );
-  });
+      expect(
+        fields,
+        containsAll([
+          'socks5Proxy',
+          'flags.foreignRelayBpsLimit',
+          'flags.instanceReceiveBpsLimit',
+          'flags.socketMark',
+          'nodes',
+          'listeners',
+          'mappedListeners',
+          'managedCredentials.id',
+          'managedCredentials.secret',
+          'managedCredentials.expiryUnix',
+          'managedCredentials.allowedProxyCidrs',
+          'additionalConfiguration',
+        ]),
+      );
+    },
+  );
 
   test('validates ACL config and accepts valid full ACL', () {
     final valid = Network()

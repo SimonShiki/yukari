@@ -28,26 +28,6 @@ final class AclStatsMatch {
 String formatAclHitCount(int packets, int bytes, AppLocalizations l10n) =>
     l10n.aclStatsRuleHits(packets, formatBytes(bytes));
 
-/// Computes for each rule in [chains] how many earlier rules across all chains
-/// have identical normalized matching fields.
-List<List<int>> ruleOccurrencesByChain(List<AclChain> chains) {
-  final prior = <AclRule>[];
-  final result = <List<int>>[];
-  for (final chain in chains) {
-    final chainOccurrences = <int>[];
-    for (final rule in chain.rules) {
-      var count = 0;
-      for (final seen in prior) {
-        if (_rulesEqualNormalized(seen, rule)) count++;
-      }
-      chainOccurrences.add(count);
-      prior.add(rule);
-    }
-    result.add(chainOccurrences);
-  }
-  return result;
-}
-
 /// Matches configured [chains] against runtime [stats] 1-to-1 without letting
 /// identical rules steal the same hit counter entry.
 AclStatsMatch matchAclRuleStats(
@@ -65,8 +45,10 @@ AclStatsMatch matchAclRuleStats(
 
   // Pass 1: exact normalized match.
   for (var c = 0; c < chains.length; c++) {
+    if (!chains[c].enabled) continue;
     final rules = chains[c].rules;
     for (var r = 0; r < rules.length; r++) {
+      if (!rules[r].enabled) continue;
       for (var i = 0; i < stats.length; i++) {
         if (consumed.contains(i)) continue;
         if (_rulesEqualNormalized(rules[r], stats[i].rule)) {
@@ -80,9 +62,10 @@ AclStatsMatch matchAclRuleStats(
 
   // Pass 2: name + priority + action match.
   for (var c = 0; c < chains.length; c++) {
+    if (!chains[c].enabled) continue;
     final rules = chains[c].rules;
     for (var r = 0; r < rules.length; r++) {
-      if (byChain[c][r] != null) continue;
+      if (!rules[r].enabled || byChain[c][r] != null) continue;
       final rule = rules[r];
       final name = rule.name.trim();
       if (name.isEmpty) continue;
@@ -103,9 +86,10 @@ AclStatsMatch matchAclRuleStats(
   // Pass 3: unique remaining name match.
   final remainingRuleNames = <String, int>{};
   for (var c = 0; c < chains.length; c++) {
+    if (!chains[c].enabled) continue;
     final rules = chains[c].rules;
     for (var r = 0; r < rules.length; r++) {
-      if (byChain[c][r] != null) continue;
+      if (!rules[r].enabled || byChain[c][r] != null) continue;
       final name = rules[r].name.trim();
       if (name.isNotEmpty) {
         remainingRuleNames[name] = (remainingRuleNames[name] ?? 0) + 1;
@@ -124,9 +108,10 @@ AclStatsMatch matchAclRuleStats(
     }
   }
   for (var c = 0; c < chains.length; c++) {
+    if (!chains[c].enabled) continue;
     final rules = chains[c].rules;
     for (var r = 0; r < rules.length; r++) {
-      if (byChain[c][r] != null) continue;
+      if (!rules[r].enabled || byChain[c][r] != null) continue;
       final name = rules[r].name.trim();
       if (name.isEmpty || remainingRuleNames[name] != 1) continue;
       final index = remainingStatIndex[name];
@@ -143,44 +128,6 @@ AclStatsMatch matchAclRuleStats(
             if (!consumed.contains(i)) stats[i],
         ];
   return AclStatsMatch(byChain: byChain, unmatched: unmatched);
-}
-
-/// Matches a configured [AclRule] against runtime [stats] returned by
-/// `GetAclStats`, selecting the [occurrence]-th duplicate when identical rules
-/// exist.
-AclRuleStat? matchRuleStat(
-  AclRule rule,
-  List<AclRuleStat> stats, {
-  int occurrence = 0,
-}) {
-  if (stats.isEmpty || occurrence < 0) return null;
-  var exactSeen = 0;
-  for (var i = 0; i < stats.length; i++) {
-    if (!_rulesEqualNormalized(rule, stats[i].rule)) continue;
-    if (exactSeen == occurrence) return stats[i];
-    exactSeen++;
-  }
-  if (exactSeen > 0) return null;
-  final name = rule.name.trim();
-  if (name.isEmpty) return null;
-  var fallbackSeen = 0;
-  for (var i = 0; i < stats.length; i++) {
-    final candidate = stats[i].rule;
-    if (candidate.name.trim() == name &&
-        candidate.priority == rule.priority &&
-        candidate.action == rule.action) {
-      if (fallbackSeen == occurrence) return stats[i];
-      fallbackSeen++;
-    }
-  }
-  if (fallbackSeen > 0 || occurrence != 0) return null;
-  int? singleNameMatch;
-  for (var i = 0; i < stats.length; i++) {
-    if (stats[i].rule.name.trim() != name) continue;
-    if (singleNameMatch != null) return null;
-    singleNameMatch = i;
-  }
-  return singleNameMatch == null ? null : stats[singleNameMatch];
 }
 
 bool _rulesEqualNormalized(AclRule a, AclRule b) =>

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:json_rpc_2/error_code.dart' as error_code;
 import 'package:json_rpc_2/json_rpc_2.dart';
 import 'package:signals/signals.dart';
 
@@ -86,13 +87,10 @@ class ServiceBackend extends NetworkBackend {
 
   @override
   Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
-    try {
-      final raw = await _request('collectInstanceInfo', {'id': id});
-      return decodeOptionalJsonObject(raw, 'collectInstanceInfo');
-    } on RpcException catch (error) {
-      if (error.code == -32601) return (await collectInfos())[id];
-      rethrow;
-    }
+    final res = await _callOptional('collectInstanceInfo', {
+      'id': id,
+    }, (raw) => (info: decodeOptionalJsonObject(raw, 'collectInstanceInfo')));
+    return res == null ? (await collectInfos())[id] : res.info;
   }
 
   @override
@@ -100,19 +98,11 @@ class ServiceBackend extends NetworkBackend {
     String id, {
     int afterSeq = 0,
     int limit = 200,
-  }) async {
-    try {
-      final raw = await _request('drainInstanceEvents', {
-        'id': id,
-        'afterSeq': afterSeq,
-        'limit': limit,
-      });
-      return decodeEventBatch(raw);
-    } on RpcException catch (error) {
-      if (error.code == -32601) return null;
-      rethrow;
-    }
-  }
+  }) => _callOptional<InstanceEventBatch?>('drainInstanceEvents', {
+    'id': id,
+    'afterSeq': afterSeq,
+    'limit': limit,
+  }, decodeEventBatch);
 
   @override
   Future<void> start(String id, Network network) =>
@@ -126,55 +116,35 @@ class ServiceBackend extends NetworkBackend {
   Future<void> stop(List<String> ids) => _request('stop', {'ids': ids});
 
   @override
-  Future<AclStats?> getAclStats(String id) async {
-    try {
-      final map = decodeOptionalJsonObject(
-        await _request('getAclStats', {'id': id}),
-        'getAclStats',
-      );
-      return map == null ? null : AclStats.fromJson(map);
-    } on RpcException catch (error) {
-      if (error.code == -32601) return null;
-      rethrow;
-    }
-  }
+  Future<AclStats?> getAclStats(String id) =>
+      _callOptional<AclStats?>('getAclStats', {'id': id}, (raw) {
+        final map = decodeOptionalJsonObject(raw, 'getAclStats');
+        return map == null ? null : AclStats.fromJson(map);
+      });
 
   @override
   Future<void> applyAppProxy(AppProxyConfig config) async {
     try {
-      await _request('reloadAppProxy');
+      await _callOptional<void>('reloadAppProxy');
     } on ServiceUnavailableException {
-      // The config is saved on disk and will be applied when the service starts.
-    } on RpcException catch (error) {
-      if (error.code != -32601) rethrow;
+      // Saved on disk; applied when the service starts.
     }
   }
 
   @override
-  Future<void> setLogLevel(RuntimeLogLevel level) async {
-    try {
-      await _request('setLogLevel', {'level': level.name});
-    } on RpcException catch (error) {
-      if (error.code != -32601) rethrow;
-    }
-  }
+  Future<void> setLogLevel(RuntimeLogLevel level) =>
+      _callOptional<void>('setLogLevel', {'level': level.name});
 
   @override
   Future<RuntimeLogBatch> drainRuntimeLogs({
     int afterSeq = 0,
     int limit = 200,
-  }) async {
-    try {
-      final raw = await _request('drainRuntimeLogs', {
+  }) async =>
+      await _callOptional('drainRuntimeLogs', {
         'afterSeq': afterSeq,
         'limit': limit,
-      });
-      return decodeRuntimeLogBatch(raw);
-    } on RpcException catch (error) {
-      if (error.code == -32601) return RuntimeLogBatch.empty;
-      rethrow;
-    }
-  }
+      }, decodeRuntimeLogBatch) ??
+      RuntimeLogBatch.empty;
 
   @override
   Future<NatProbe> probeNat({
@@ -183,17 +153,17 @@ class ServiceBackend extends NetworkBackend {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     final rpcTimeout = timeout + const Duration(seconds: 2);
-    try {
-      final raw = await _request('probeNat', {
-        if (udpServers.isNotEmpty) 'udpServers': udpServers,
-        if (tcpServers.isNotEmpty) 'tcpServers': tcpServers,
-        'timeoutMs': timeout.inMilliseconds,
-      }, rpcTimeout > requestTimeout ? rpcTimeout : requestTimeout);
-      return decodeNatProbe(raw);
-    } on RpcException catch (error) {
-      if (error.code == -32601) return const NatProbe();
-      rethrow;
-    }
+    return await _callOptional(
+          'probeNat',
+          {
+            if (udpServers.isNotEmpty) 'udpServers': udpServers,
+            if (tcpServers.isNotEmpty) 'tcpServers': tcpServers,
+            'timeoutMs': timeout.inMilliseconds,
+          },
+          decodeNatProbe,
+          rpcTimeout > requestTimeout ? rpcTimeout : requestTimeout,
+        ) ??
+        const NatProbe();
   }
 
   /// The service runs privileged, so every network may create its TUN.
@@ -212,6 +182,21 @@ class ServiceBackend extends NetworkBackend {
   void _emitChange() {
     if (!_disposed && !_changes.isClosed && _changes.hasListener) {
       _changes.add(null);
+    }
+  }
+
+  Future<T?> _callOptional<T>(
+    String method, [
+    Object? params,
+    T Function(Object? raw)? decode,
+    Duration? timeout,
+  ]) async {
+    try {
+      final raw = await _request(method, params, timeout);
+      return decode == null ? null : decode(raw);
+    } on RpcException catch (error) {
+      if (error.code == error_code.METHOD_NOT_FOUND) return null;
+      rethrow;
     }
   }
 
@@ -303,9 +288,8 @@ class ServiceBackend extends NetworkBackend {
       }
       if (_allowDropReconnect) {
         _allowDropReconnect = false;
-        _connecting ??= _open(
-          fromDropReconnect: true,
-        ).whenComplete(() => _connecting = null);
+        _connecting ??= _open(fromDropReconnect: true)
+            .whenComplete(() => _connecting = null);
         _connecting!.ignore();
         return;
       }

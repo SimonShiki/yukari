@@ -68,6 +68,13 @@ final class YukariEnvironment {
     }
   }
 
+  /// Runs [action] against [override] without disposing it, or opens and
+  /// disposes a fresh [NetworkBackend] when [override] is null.
+  Future<T> useBackend<T>(
+    NetworkBackend? override,
+    Future<T> Function(NetworkBackend backend) action,
+  ) => override != null ? action(override) : withBackend(action);
+
   static NetworkStore _defaultReadOnlyStore(String dataDir) =>
       NetworkStore.inDirectory(dataDir, readOnly: true);
 

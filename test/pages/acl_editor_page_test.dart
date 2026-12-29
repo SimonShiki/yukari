@@ -616,7 +616,7 @@ void main() {
             name: 'inbound_web',
             chainType: AclChainType.inbound,
             defaultAction: AclAction.drop,
-            rules: [rule],
+            rules: [rule, rule.copy()],
           ),
         ],
       );
@@ -625,7 +625,10 @@ void main() {
 
       final backend = FakeBackend();
       backend.aclStats['n1'] = AclStats(
-        rules: [AclRuleStat(rule: rule, packetCount: 12, byteCount: 2048)],
+        rules: [
+          AclRuleStat(rule: rule, packetCount: 12, byteCount: 2048),
+          AclRuleStat(rule: rule.copy(), packetCount: 22, byteCount: 200),
+        ],
       );
       final runningInstances = signal<Map<String, Instance>>({
         'n1': Instance.fromJsonAndNetwork({'running': true}, net),
@@ -651,11 +654,27 @@ void main() {
       await tester.runAsync(statsController.refresh);
       await tester.pumpAndSettle();
 
+      Badge badgeOf(String text) => tester.widget<Badge>(
+        find.ancestor(of: find.text(text), matching: find.byType(Badge)),
+      );
       expect(find.text('12 pkts · 2.0 KB'), findsOneWidget);
+      expect(find.text('22 pkts · 200 B'), findsOneWidget);
+      final badge2 = badgeOf('22 pkts · 200 B');
+      backend.aclStats['n1'] = AclStats(
+        rules: [
+          AclRuleStat(rule: rule, packetCount: 55, byteCount: 500),
+          AclRuleStat(rule: rule.copy(), packetCount: 22, byteCount: 200),
+        ],
+      );
+      await tester.runAsync(statsController.refresh);
+      await tester.pump();
+      expect(find.text('55 pkts · 500 B'), findsOneWidget);
+      expect(identical(badge2, badgeOf('22 pkts · 200 B')), isTrue);
 
       runningInstances.value = const {};
       await tester.pumpAndSettle();
-      expect(find.text('12 pkts · 2.0 KB'), findsNothing);
+      expect(find.text('55 pkts · 500 B'), findsNothing);
+      expect(find.text('22 pkts · 200 B'), findsNothing);
     },
   );
 

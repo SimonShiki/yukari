@@ -136,32 +136,9 @@ List<LocalBinding> localBindingsOf(
   return result;
 }
 
-String _stripBrackets(String host) {
-  final trimmed = host.trim();
-  if (trimmed.startsWith('[') && trimmed.endsWith(']') && trimmed.length >= 2) {
-    return trimmed.substring(1, trimmed.length - 1);
-  }
-  return trimmed;
-}
-
-bool _isAllZero(InternetAddress ip) => ip.rawAddress.every((b) => b == 0);
-
 InternetAddress? _parseConflictAddress(String raw) {
   final ip = InternetAddress.tryParse(raw);
-  if (ip == null) return null;
-  if (ip.type == InternetAddressType.IPv6) {
-    final bytes = ip.rawAddress;
-    // Unwrap IPv4-mapped IPv6 (`::ffff:a.b.c.d`) so it matches IPv4 bindings.
-    final isV4Mapped =
-        bytes.length == 16 &&
-        bytes.take(10).every((b) => b == 0) &&
-        bytes[10] == 0xff &&
-        bytes[11] == 0xff;
-    if (isV4Mapped) {
-      return InternetAddress.fromRawAddress(bytes.sublist(12));
-    }
-  }
-  return ip;
+  return ip == null ? null : unwrapIpv4Mapped(ip);
 }
 
 String _normalizeHostName(String host) {
@@ -175,21 +152,21 @@ bool _isLocalhost(String host, InternetAddress? ip) {
 }
 
 bool _hostsConflict(String a, String b) {
-  final normA = _stripBrackets(a);
-  final normB = _stripBrackets(b);
+  final normA = stripIpBrackets(a);
+  final normB = stripIpBrackets(b);
   final ipA = _parseConflictAddress(normA);
   final ipB = _parseConflictAddress(normB);
 
   final v6WildA =
-      ipA != null && ipA.type == InternetAddressType.IPv6 && _isAllZero(ipA);
+      ipA != null && ipA.type == InternetAddressType.IPv6 && isAllZeroIp(ipA);
   final v6WildB =
-      ipB != null && ipB.type == InternetAddressType.IPv6 && _isAllZero(ipB);
+      ipB != null && ipB.type == InternetAddressType.IPv6 && isAllZeroIp(ipB);
   if (v6WildA || v6WildB) return true;
 
   final v4WildA =
-      ipA != null && ipA.type == InternetAddressType.IPv4 && _isAllZero(ipA);
+      ipA != null && ipA.type == InternetAddressType.IPv4 && isAllZeroIp(ipA);
   final v4WildB =
-      ipB != null && ipB.type == InternetAddressType.IPv4 && _isAllZero(ipB);
+      ipB != null && ipB.type == InternetAddressType.IPv4 && isAllZeroIp(ipB);
   if (v4WildA) return ipB == null || ipB.type != InternetAddressType.IPv6;
   if (v4WildB) return ipA == null || ipA.type != InternetAddressType.IPv6;
 

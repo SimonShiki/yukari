@@ -33,7 +33,7 @@ void main() {
     expect(formatAclHitCount(12, 2048, strings), '12 pkts · 2.0 KB');
   });
 
-  test('matchRuleStat supports exact, unnamed, and fallback matching', () {
+  test('matchAclRuleStats supports exact, unnamed, fallback, and unmatched matching', () {
     final exactRule = AclRule(
       name: 'allow_web',
       priority: 200,
@@ -48,11 +48,18 @@ void main() {
       protocol: AclProtocol.icmp,
       action: AclAction.allow,
     );
-    final renamedCopy = AclRule(
+    final fallbackRule = AclRule(
       name: 'allow_ssh',
       priority: 300,
       protocol: AclProtocol.tcp,
       ports: ['22'],
+      action: AclAction.allow,
+    );
+    final uniqueNameRule = AclRule(
+      name: 'renamed_only',
+      priority: 400,
+      protocol: AclProtocol.udp,
+      ports: ['53'],
       action: AclAction.allow,
     );
     final whitelistRule = AclRule(
@@ -70,71 +77,90 @@ void main() {
         byteCount: 1024,
       ),
       AclRuleStat(rule: unnamedRule, packetCount: 3, byteCount: 256),
+      // Pass 2 fallback: same name + priority + action, different protocol/ports.
       AclRuleStat(
-        rule: renamedCopy.copyWith(description: 'runtime normalized'),
+        rule: fallbackRule.copyWith(protocol: AclProtocol.udp, ports: ['2222']),
         packetCount: 7,
         byteCount: 512,
       ),
+      // Pass 3 fallback: unique remaining name despite different priority/action.
+      AclRuleStat(
+        rule: uniqueNameRule.copyWith(priority: 999, action: AclAction.drop),
+        packetCount: 9,
+        byteCount: 768,
+      ),
       AclRuleStat(rule: whitelistRule, packetCount: 2, byteCount: 128),
     ];
-
-    expect(matchRuleStat(exactRule, stats)?.packetCount, 10);
-    expect(matchRuleStat(unnamedRule, stats)?.packetCount, 3);
-    expect(matchRuleStat(renamedCopy, stats)?.packetCount, 7);
 
     final acl = AclConfig(
       chains: [
         AclChain(
           name: 'in1',
           chainType: AclChainType.inbound,
-          rules: [exactRule, unnamedRule, renamedCopy],
+          rules: [exactRule, unnamedRule, fallbackRule, uniqueNameRule],
         ),
       ],
     );
-    final unmatched = matchAclRuleStats(acl.chains, stats).unmatched;
-    expect(unmatched.map((e) => e.rule.name), ['tcp_whitelist']);
+    final match = matchAclRuleStats(acl.chains, stats);
+    expect(match.statAt(0, 0)?.packetCount, 10);
+    expect(match.statAt(0, 1)?.packetCount, 3);
+    expect(match.statAt(0, 2)?.packetCount, 7);
+    expect(match.statAt(0, 3)?.packetCount, 9);
+    expect(match.unmatched.map((e) => e.rule.name), ['tcp_whitelist']);
   });
 
-  test('matchAclRuleStats and occurrence match duplicate rules 1-to-1', () {
-    final dupUnnamed = AclRule(
-      priority: 100,
-      protocol: AclProtocol.tcp,
-      ports: ['443'],
-      action: AclAction.allow,
-    );
-    final dupNamed = AclRule(
-      name: 'dup',
-      priority: 200,
-      protocol: AclProtocol.udp,
-      ports: ['53'],
-      action: AclAction.allow,
-    );
-    final chain = AclChain(
-      name: 'in1',
-      chainType: AclChainType.inbound,
-      rules: [dupUnnamed, dupUnnamed.copy(), dupNamed, dupNamed.copy()],
-    );
-    final stats = [
-      AclRuleStat(rule: dupUnnamed.copy(), packetCount: 11, byteCount: 100),
-      AclRuleStat(rule: dupUnnamed.copy(), packetCount: 22, byteCount: 200),
-      AclRuleStat(rule: dupNamed.copy(), packetCount: 33, byteCount: 300),
-      AclRuleStat(rule: dupNamed.copy(), packetCount: 44, byteCount: 400),
-    ];
+  test(
+    'matchAclRuleStats matches duplicate rules 1-to-1 and leaves extras null',
+    () {
+      final dupUnnamed = AclRule(
+        priority: 100,
+        protocol: AclProtocol.tcp,
+        ports: ['443'],
+        action: AclAction.allow,
+      );
+      final dupNamed = AclRule(
+        name: 'dup',
+        priority: 200,
+        protocol: AclProtocol.udp,
+        ports: ['53'],
+        action: AclAction.allow,
+      );
+      final chain = AclChain(
+        name: 'in1',
+        chainType: AclChainType.inbound,
+        rules: [
+          dupUnnamed,
+          dupUnnamed.copy(),
+          dupUnnamed.copy(),
+          dupNamed,
+          dupNamed.copy(),
+          dupNamed.copyWith(enabled: false),
+        ],
+      );
+      final disabled = AclChain(
+        name: 'off',
+        chainType: AclChainType.inbound,
+        enabled: false,
+        rules: [dupNamed.copy()],
+      );
+      final stats = [
+        AclRuleStat(rule: dupUnnamed.copy(), packetCount: 11, byteCount: 100),
+        AclRuleStat(rule: dupUnnamed.copy(), packetCount: 22, byteCount: 200),
+        AclRuleStat(rule: dupNamed.copy(), packetCount: 33, byteCount: 300),
+        AclRuleStat(rule: dupNamed.copy(), packetCount: 44, byteCount: 400),
+      ];
 
-    final match = matchAclRuleStats([chain], stats);
-    expect(match.statAt(0, 0)?.packetCount, 11);
-    expect(match.statAt(0, 1)?.packetCount, 22);
-    expect(match.statAt(0, 2)?.packetCount, 33);
-    expect(match.statAt(0, 3)?.packetCount, 44);
-    expect(match.unmatched, isEmpty);
-
-    expect(ruleOccurrencesByChain([chain]), [
-      [0, 1, 0, 1],
-    ]);
-    expect(matchRuleStat(dupUnnamed, stats, occurrence: 0)?.packetCount, 11);
-    expect(matchRuleStat(dupUnnamed, stats, occurrence: 1)?.packetCount, 22);
-    expect(matchRuleStat(dupUnnamed, stats, occurrence: 2), isNull);
-  });
+      final match = matchAclRuleStats([disabled, chain], stats);
+      expect(match.statAt(0, 0), isNull);
+      expect(match.statAt(1, 0)?.packetCount, 11);
+      expect(match.statAt(1, 1)?.packetCount, 22);
+      expect(match.statAt(1, 2), isNull);
+      expect(match.statAt(1, 3)?.packetCount, 33);
+      expect(match.statAt(1, 4)?.packetCount, 44);
+      expect(match.statAt(1, 5), isNull);
+      expect(match.unmatched, isEmpty);
+    },
+  );
 
   test('AclStatsController polls while active, handles errors/unavailable, and clears on stop', () async {
     final net = Network()..networkName = 'mesh';

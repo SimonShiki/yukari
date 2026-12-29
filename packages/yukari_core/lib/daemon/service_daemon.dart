@@ -329,7 +329,15 @@ final class ServiceDaemon {
     await backend.start(id, network);
     _runningConfigs[id] = network.copy();
     _startDns(id, network);
-    unawaited(_startBroadcastRelay(id, network));
+    _startAux(
+      id,
+      network,
+      _relayStarts,
+      udpBroadcastRelay.appliesTo,
+      udpBroadcastRelay.start,
+      _stopBroadcastRelays,
+      'UDP broadcast relay',
+    );
     log('Started ${network.networkName}');
   }
 
@@ -348,34 +356,6 @@ final class ServiceDaemon {
     }
   });
 
-  Future<void> _startBroadcastRelay(String id, Network network) async {
-    if (_shuttingDown || !udpBroadcastRelay.appliesTo(network)) {
-      _relayStarts.remove(id);
-      await _stopBroadcastRelays(id);
-      return;
-    }
-    final token = _relayStarts[id] = Object();
-    try {
-      final interface = await udpBroadcastRelay.start(id, network);
-      if (_relayStarts[id] == token) {
-        if (interface != null) {
-          log(
-            'UDP broadcast relay set up for ${network.networkName} on $interface',
-          );
-        } else {
-          _relayStarts.remove(id);
-        }
-      } else if (!_relayStarts.containsKey(id)) {
-        await _stopBroadcastRelays(id);
-      }
-    } catch (error) {
-      if (_relayStarts[id] == token) _relayStarts.remove(id);
-      log(
-        'Could not start UDP broadcast relay for ${network.networkName}: $error',
-      );
-    }
-  }
-
   Future<void> _stopBroadcastRelays([String? id]) async {
     try {
       if (id == null) {
@@ -388,35 +368,48 @@ final class ServiceDaemon {
     }
   }
 
-  /// Sets the DNS up in the background: waiting for a TUN device that is still
-  /// coming up (or never comes) must not hold up the app's start request or
-  /// the networks started after it.
-  void _startDns(String id, Network network) {
-    if (_shuttingDown || !magicDns.appliesTo(network)) {
-      if (_dnsStarts.remove(id) != null) unawaited(_revertDns(id));
+  /// Sets the DNS up in the background so waiting for a TUN never blocks start.
+  void _startDns(String id, Network network) => _startAux(
+    id,
+    network,
+    _dnsStarts,
+    magicDns.appliesTo,
+    magicDns.start,
+    _revertDns,
+    'Magic DNS',
+  );
+
+  void _startAux(
+    String id,
+    Network network,
+    Map<String, Object> tokens,
+    bool Function(Network) appliesTo,
+    Future<String?> Function(String, Network) start,
+    Future<void> Function(String) stop,
+    String label,
+  ) {
+    if (_shuttingDown || !appliesTo(network)) {
+      if (tokens.remove(id) != null) unawaited(stop(id));
       return;
     }
-    final token = _dnsStarts[id] = Object();
-    unawaited(_applyDns(id, network, token));
-  }
-
-  Future<void> _applyDns(String id, Network network, Object token) async {
-    try {
-      final interface = await magicDns.start(id, network);
-      if (_dnsStarts[id] == token && !_shuttingDown) {
-        if (interface != null) {
-          log('Magic DNS set up for ${network.networkName} on $interface');
-        } else {
-          _dnsStarts.remove(id);
+    final token = tokens[id] = Object();
+    unawaited(() async {
+      try {
+        final iface = await start(id, network);
+        if (tokens[id] == token && !_shuttingDown) {
+          if (iface != null) {
+            log('$label set up for ${network.networkName} on $iface');
+          } else {
+            tokens.remove(id);
+          }
+        } else if (!tokens.containsKey(id) || _shuttingDown) {
+          await stop(id);
         }
-      } else if (!_dnsStarts.containsKey(id) || _shuttingDown) {
-        // The network or service stopped while its interface was coming up.
-        await _revertDns(id);
+      } catch (error) {
+        if (tokens[id] == token) tokens.remove(id);
+        log('Could not set $label up for ${network.networkName}: $error');
       }
-    } catch (error) {
-      if (_dnsStarts[id] == token) _dnsStarts.remove(id);
-      log('Could not set Magic DNS up for ${network.networkName}: $error');
-    }
+    }());
   }
 
   Future<void> _revertDns(String id) async {

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../signals/backend.dart' as active;
@@ -28,7 +29,7 @@ Future<List<HostCandidate>> detectLocalHostCandidates() async {
   for (final iface in interfaces) {
     if (_isVirtualInterface(iface.name)) continue;
     for (final addr in iface.addresses) {
-      if (addr.isLoopback || addr.isLinkLocal) continue;
+      if (isUndialableIp(addr)) continue;
       final host = addr.address.split('%').first;
       if (!shareableHost(host) || !seen.add(host)) continue;
       final candidate = (host: host, kind: HostCandidateKind.lan);

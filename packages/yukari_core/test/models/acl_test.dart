@@ -2,6 +2,7 @@ import 'package:test/test.dart';
 import 'package:toml/toml.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/utils/easytier_acl_parser.dart';
+import 'package:yukari_core/utils/toml_table_reader.dart';
 
 void main() {
   group('AclConfig and sub-models', () {
@@ -335,6 +336,49 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test(
+      'parseEasyTierAcl accepts string uint32s; fromJson and optInt are strict',
+      () {
+        final rule = parseEasyTierAcl({
+          'acl_v1': {
+            'chains': [
+              {
+                'name': 'c',
+                'chain_type': 'Inbound',
+                'rules': [
+                  {
+                    'name': 'r',
+                    'priority': '42',
+                    'rate_limit': '100',
+                    'burst_limit': '250',
+                  },
+                ],
+              },
+            ],
+          },
+        }).chains.single.rules.single;
+        expect(
+          (rule.priority, rule.rateLimit, rule.burstLimit),
+          (42, 100, 250),
+        );
+        expect(
+          () => AclRule.fromJson({'name': 's', 'priority': '42'}),
+          throwsFormatException,
+        );
+        expect(optInt('42', 'field', allowStringInt: true), 42);
+        for (final (raw, allow) in [
+          ('42', false),
+          ('0x10', true),
+          ('-1', true),
+        ]) {
+          expect(
+            () => optInt(raw, 'field', allowStringInt: allow),
+            throwsFormatException,
+          );
+        }
+      },
+    );
   });
 
   group('AclStats', () {

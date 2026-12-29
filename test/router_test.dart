@@ -251,51 +251,52 @@ void main() {
     expect(find.byType(AboutPage, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('expanding a network card on mobile animates bar and FAB cleanly', (
-    tester,
-  ) async {
-    await tester.runAsync(seedNetworks);
-    appRouter.go('/networks');
-    // Stay within the compact NavigationBar breakpoint (< 600) while leaving
-    // room for the editor's pre-existing narrow-row overflow.
-    await pumpApp(tester, size: const Size(599, 780));
+  testWidgets(
+    'expanding a network card on mobile animates bar and FAB cleanly',
+    (tester) async {
+      await tester.runAsync(seedNetworks);
+      appRouter.go('/networks');
+      // Stay within the compact NavigationBar breakpoint (< 600) while leaving
+      // room for the editor's pre-existing narrow-row overflow.
+      await pumpApp(tester, size: const Size(599, 780));
 
-    final fabFinder = find.descendant(
-      of: find.byType(NetworksPage, skipOffstage: false),
-      matching: find.byType(NetworkCreateMenu, skipOffstage: false),
-    );
-    final barBefore = tester.getRect(find.byType(NavigationBar));
-    final fabBefore = tester.getRect(fabFinder);
+      final fabFinder = find.descendant(
+        of: find.byType(NetworksPage, skipOffstage: false),
+        matching: find.byType(NetworkCreateMenu, skipOffstage: false),
+      );
+      final barBefore = tester.getRect(find.byType(NavigationBar));
+      final fabBefore = tester.getRect(fabFinder);
 
-    await tester.tap(find.text('alpha'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('alpha'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    // Mid-transition the bottom bar is still mounted and sliding down, while
-    // the list page's FAB stays anchored at its original vertical position.
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(
-      tester.getRect(find.byType(NavigationBar)).top,
-      greaterThan(barBefore.top),
-    );
-    expect(
-      tester.getRect(fabFinder).center.dy,
-      closeTo(fabBefore.center.dy, 0.5),
-    );
+      // Mid-transition the bottom bar is still mounted and sliding down, while
+      // the list page's FAB stays anchored at its original vertical position.
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(NavigationBar)).top,
+        greaterThan(barBefore.top),
+      );
+      expect(
+        tester.getRect(fabFinder).center.dy,
+        closeTo(fabBefore.center.dy, 0.5),
+      );
 
-    await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
 
-    await tester.tap(find.byType(BackButton));
-    await tester.pump();
-    expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(find.byType(NavigationBar)), barBefore);
-    expect(
-      tester.getRect(fabFinder).center.dy,
-      closeTo(fabBefore.center.dy, 0.5),
-    );
-  });
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(NavigationBar)), barBefore);
+      expect(
+        tester.getRect(fabFinder).center.dy,
+        closeTo(fabBefore.center.dy, 0.5),
+      );
+    },
+  );
 
   testWidgets('the page transitions setting reaches the shell', (tester) async {
     // A branch root page, where swiping is allowed while transitions are on.

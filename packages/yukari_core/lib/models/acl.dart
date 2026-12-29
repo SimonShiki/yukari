@@ -1,10 +1,13 @@
+import '../utils/toml_table_reader.dart';
 import 'acl_enums.dart';
 
 export 'acl_enums.dart';
 
 part 'acl_group.dart';
-part 'acl_json_helpers.dart';
 part 'acl_rule.dart';
+
+Object? _pick(Map<String, Object?> json, String snake, String camel) =>
+    json.containsKey(snake) ? json[snake] : json[camel];
 
 /// Ordered list of [AclRule]s evaluated for one chain direction.
 final class AclChain {
@@ -43,19 +46,19 @@ final class AclChain {
   AclChain copy() => copyWith();
 
   factory AclChain.fromJson(Map<String, Object?> json) {
-    final rawRules = _optList(json['rules'], 'rules');
+    final rawRules = optList(json['rules'], 'rules');
     return AclChain(
-      name: _optString(json['name'], 'name') ?? '',
-      chainType: _optEnum(
+      name: optString(json['name'], 'name') ?? '',
+      chainType: optEnum(
         _pick(json, 'chain_type', 'chainType'),
         'chain_type',
         AclChainType.tryParse,
         AclChainType.inbound,
       ),
-      description: _optString(json['description'], 'description') ?? '',
+      description: optString(json['description'], 'description') ?? '',
       // Proto3 omits false booleans; EasyTier treats omitted enabled as false.
-      enabled: _optBool(json['enabled'], 'enabled') ?? false,
-      defaultAction: _optEnum(
+      enabled: optBool(json['enabled'], 'enabled') ?? false,
+      defaultAction: optEnum(
         _pick(json, 'default_action', 'defaultAction'),
         'default_action',
         AclAction.tryParse,
@@ -63,7 +66,7 @@ final class AclChain {
       ),
       rules: [
         for (final item in rawRules ?? const <Object?>[])
-          AclRule.fromJson(_reqMap(item, 'rules[]')),
+          AclRule.fromJson(reqStringMap(item, 'rules[]')),
       ],
     );
   }
@@ -105,20 +108,20 @@ final class AclConfig {
     if (hasWrapper) {
       final raw = _pick(json, 'acl_v1', 'aclV1');
       if (raw == null) return AclConfig();
-      v1 = _reqMap(raw, 'acl_v1');
+      v1 = reqStringMap(raw, 'acl_v1');
     } else {
       v1 = json;
     }
-    final rawChains = _optList(v1['chains'], 'chains');
+    final rawChains = optList(v1['chains'], 'chains');
     final rawGroup = v1['group'];
     return AclConfig(
       chains: [
         for (final item in rawChains ?? const <Object?>[])
-          AclChain.fromJson(_reqMap(item, 'chains[]')),
+          AclChain.fromJson(reqStringMap(item, 'chains[]')),
       ],
       group: rawGroup == null
           ? null
-          : AclGroupInfo.fromJson(_reqMap(rawGroup, 'group')),
+          : AclGroupInfo.fromJson(reqStringMap(rawGroup, 'group')),
     );
   }
 

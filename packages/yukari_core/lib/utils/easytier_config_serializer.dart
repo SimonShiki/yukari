@@ -196,7 +196,7 @@ Map<String, Object?> _flags(
     'disable_tcp_hole_punching': flags.disableTcpHolePunching,
     'disable_udp_hole_punching': flags.disableUdpHolePunching,
     'multi_thread': flags.multiThread,
-    'data_compress_algo': _compressionAlgorithm(flags.compressionAlgorithm),
+    'data_compress_algo': flags.compressionAlgorithm.wireName,
     'bind_device': flags.bindDevice,
     'enable_kcp_proxy': flags.enableKcpProxy,
     'disable_kcp_input': flags.disableKcpInput,
@@ -209,7 +209,7 @@ Map<String, Object?> _flags(
     'disable_relay_quic': flags.disableRelayQuic,
     'enable_relay_foreign_network_quic': flags.enableRelayForeignNetworkQuic,
     'multi_thread_count': flags.multiThreadCount,
-    'encryption_algorithm': _encryptionAlgorithm(flags.encryptionAlgorithm),
+    'encryption_algorithm': flags.encryptionAlgorithm.wireName,
     'disable_sym_hole_punching': flags.disableSymmetricHolePunching,
     if (!omitTldDnsZone) 'tld_dns_zone': flags.dnsZone,
     'need_p2p': flags.needP2p,
@@ -256,19 +256,6 @@ Map<String, Object?> _secureMode(
   if (includeSecrets && mode.localPrivateKey != null)
     'local_private_key': mode.localPrivateKey,
   if (mode.localPublicKey != null) 'local_public_key': mode.localPublicKey,
-};
-
-String _compressionAlgorithm(CompressionAlgorithm value) => switch (value) {
-  CompressionAlgorithm.none => 'None',
-  CompressionAlgorithm.zstd => 'Zstd',
-  CompressionAlgorithm.lzo => 'Lzo',
-};
-
-String _encryptionAlgorithm(EncryptionAlgorithm value) => switch (value) {
-  EncryptionAlgorithm.xor => 'xor',
-  EncryptionAlgorithm.aesGcm => 'aes-gcm',
-  EncryptionAlgorithm.aes256Gcm => 'aes-256-gcm',
-  EncryptionAlgorithm.chacha20 => 'chacha20',
 };
 
 extension EasyTierNetworkSerialization on Network {

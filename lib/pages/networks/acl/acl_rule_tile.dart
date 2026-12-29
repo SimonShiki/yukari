@@ -2,9 +2,9 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
-import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../utils/acl_stats_matcher.dart';
 import '../../../widgets/context_menu/m3e_context_menu.dart';
 import '../../../widgets/metadata_chip/metadata_chip.dart';
 import '../../../widgets/overflow_text/overflow_text.dart';
@@ -20,17 +20,15 @@ class AclRuleTile extends StatelessWidget {
     required this.onDuplicate,
     required this.onDelete,
     required this.onToggleEnabled,
-    this.ruleOccurrence = 0,
-    this.ruleStats,
+    this.hitCount,
   });
 
   final AclRule rule;
-  final int ruleOccurrence;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
   final ValueChanged<bool> onToggleEnabled;
-  final ReadonlySignal<List<AclRuleStat>>? ruleStats;
+  final ReadonlySignal<AclRuleHitCount?>? hitCount;
 
   @override
   Widget build(BuildContext context) {
@@ -108,12 +106,8 @@ class AclRuleTile extends StatelessWidget {
                         MetadataChip.protocol(
                           aclProtocolLabel(rule.protocol, l10n),
                         ),
-                      if (ruleStats case final stats?)
-                        AclRuleHitBadge.live(
-                          rule: rule,
-                          ruleStats: stats,
-                          occurrence: ruleOccurrence,
-                        ),
+                      if (hitCount case final count?)
+                        AclRuleHitBadge.matched(hitCount: count),
                     ],
                   ),
                   Text(

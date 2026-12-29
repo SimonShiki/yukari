@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:yukari_core/diagnostics/validation_rules.dart';
 
@@ -76,5 +78,33 @@ void main() {
       expect(parseListenerUri('tcp://0.0.0.0:70000'), isNull);
       expect(parseListenerUri('   '), isNull);
     });
+  });
+
+  test('shared IP helpers handle brackets, wildcards, and mapped IPv4', () {
+    expect(stripIpBrackets(' [::1] '), '::1');
+    expect(stripIpBrackets('127.0.0.1'), '127.0.0.1');
+    expect(isAllZeroIp(InternetAddress('0.0.0.0')), isTrue);
+    expect(isAllZeroIp(InternetAddress('::')), isTrue);
+    expect(isAllZeroIp(InternetAddress('10.0.0.1')), isFalse);
+    final mapped = unwrapIpv4Mapped(InternetAddress('::ffff:127.0.0.1'));
+    expect(
+      (mapped.type, mapped.address),
+      (InternetAddressType.IPv4, '127.0.0.1'),
+    );
+    expect(
+      unwrapIpv4Mapped(InternetAddress('2001:db8::1')).address,
+      '2001:db8::1',
+    );
+    for (final ip in [
+      '::ffff:0.0.0.0',
+      '::ffff:127.0.0.1',
+      '169.254.1.2',
+      '224.0.0.1',
+    ]) {
+      expect(isUndialableIp(InternetAddress(ip)), isTrue, reason: ip);
+    }
+    for (final ip in ['198.51.100.10', '2001:db8::1']) {
+      expect(isUndialableIp(InternetAddress(ip)), isFalse, reason: ip);
+    }
   });
 }

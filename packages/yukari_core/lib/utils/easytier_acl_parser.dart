@@ -113,10 +113,13 @@ AclChain _parseChain(Map<dynamic, dynamic> source) {
 AclRule _parseRule(Map<dynamic, dynamic> source) {
   const prefix = 'acl.acl_v1.chains[].rules[]';
   final data = TomlTrackingMap(source);
+  String str(String k) => optString(data[k], '$prefix.$k') ?? '';
+  int u32(String k) => optInt(data[k], '$prefix.$k', allowStringInt: true) ?? 0;
+  List<String> strs(String k) => optStringList(data[k], '$prefix.$k');
   final rule = AclRule(
-    name: optString(data['name'], '$prefix.name') ?? '',
-    description: optString(data['description'], '$prefix.description') ?? '',
-    priority: optInt(data['priority'], '$prefix.priority') ?? 0,
+    name: str('name'),
+    description: str('description'),
+    priority: u32('priority'),
     // Proto3 defaults omitted booleans to false in EasyTier.
     enabled: optBool(data['enabled'], '$prefix.enabled') ?? false,
     protocol: optEnum(
@@ -125,27 +128,21 @@ AclRule _parseRule(Map<dynamic, dynamic> source) {
       AclProtocol.tryParse,
       AclProtocol.unspecified,
     ),
-    ports: optStringList(data['ports'], '$prefix.ports'),
-    sourceIps: optStringList(data['source_ips'], '$prefix.source_ips'),
-    destinationIps: optStringList(
-      data['destination_ips'],
-      '$prefix.destination_ips',
-    ),
-    sourcePorts: optStringList(data['source_ports'], '$prefix.source_ports'),
+    ports: strs('ports'),
+    sourceIps: strs('source_ips'),
+    destinationIps: strs('destination_ips'),
+    sourcePorts: strs('source_ports'),
     action: optEnum(
       data['action'],
       '$prefix.action',
       AclAction.tryParse,
       AclAction.noop,
     ),
-    rateLimit: optInt(data['rate_limit'], '$prefix.rate_limit') ?? 0,
-    burstLimit: optInt(data['burst_limit'], '$prefix.burst_limit') ?? 0,
+    rateLimit: u32('rate_limit'),
+    burstLimit: u32('burst_limit'),
     stateful: optBool(data['stateful'], '$prefix.stateful') ?? false,
-    sourceGroups: optStringList(data['source_groups'], '$prefix.source_groups'),
-    destinationGroups: optStringList(
-      data['destination_groups'],
-      '$prefix.destination_groups',
-    ),
+    sourceGroups: strs('source_groups'),
+    destinationGroups: strs('destination_groups'),
   );
   if (data.unread.isNotEmpty) {
     throw FormatException(

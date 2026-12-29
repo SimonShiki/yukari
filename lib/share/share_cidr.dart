@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/network.dart';
@@ -8,53 +7,18 @@ import 'package:yukari_core/models/network.dart';
 /// for DHCP pool derivation, returning null when invalid or prefix > 30.
 String? deriveIpv4SubnetCidr(String? hostCidr) {
   final trimmed = hostCidr?.trim() ?? '';
-  if (trimmed.isEmpty) return null;
-  final parts = trimmed.split('/');
-  if (parts.length != 2) return null;
-  final address = InternetAddress.tryParse(parts[0]);
-  final prefix = parseDecimalInt(parts[1]);
-  if (address?.type != InternetAddressType.IPv4 ||
-      prefix == null ||
-      prefix < 0 ||
-      prefix > 30) {
-    return null;
-  }
-  if (prefix == 0) return '0.0.0.0/0';
-  final bits = ByteData.sublistView(address!.rawAddress).getUint32(0);
-  final hostMask = (1 << (32 - prefix)) - 1;
-  final networkBits = bits & (~hostMask & 0xFFFFFFFF);
-  final out = Uint8List(4)..buffer.asByteData().setUint32(0, networkBits);
-  return '${InternetAddress.fromRawAddress(out).address}/$prefix';
+  return trimmed.isEmpty
+      ? null
+      : maskCidrSubnet(trimmed, InternetAddressType.IPv4, maxPrefix: 30);
 }
 
 /// Masks host bits off an IPv6 CIDR (e.g. `fd00::1/64` -> `fd00::/64`) for
 /// DHCPv6 pool derivation, returning null when invalid or prefix > 126.
 String? deriveIpv6SubnetCidr(String? hostCidr) {
   final trimmed = hostCidr?.trim() ?? '';
-  if (trimmed.isEmpty) return null;
-  final parts = trimmed.split('/');
-  if (parts.length != 2) return null;
-  final address = InternetAddress.tryParse(parts[0]);
-  final prefix = parseDecimalInt(parts[1]);
-  if (address?.type != InternetAddressType.IPv6 ||
-      prefix == null ||
-      prefix < 0 ||
-      prefix > 126) {
-    return null;
-  }
-  if (prefix == 0) return '::/0';
-  var bits = address!.rawAddress.fold(
-    BigInt.zero,
-    (acc, byte) => (acc << 8) | BigInt.from(byte),
-  );
-  final shift = 128 - prefix;
-  bits = (bits >> shift) << shift;
-  final out = Uint8List(16);
-  for (var i = 15; i >= 0; i--) {
-    out[i] = (bits & BigInt.from(0xFF)).toInt();
-    bits = bits >> 8;
-  }
-  return '${InternetAddress.fromRawAddress(out).address}/$prefix';
+  return trimmed.isEmpty
+      ? null
+      : maskCidrSubnet(trimmed, InternetAddressType.IPv6, maxPrefix: 126);
 }
 
 /// Computes the receiver's DHCP / DHCPv6 address family settings from [network]

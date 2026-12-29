@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/node.dart';
 
 import 'share_configs.dart';
@@ -217,14 +218,8 @@ SharedGuestCredential? _guestFromJson(Object? value) {
     _maxKeyLength,
   );
   if (privateKey == null) _reject('Share guest.privateKey is missing');
-  final List<int> decodedKey;
-  try {
-    decodedKey = base64.decode(privateKey);
-  } on FormatException {
-    _reject('Share guest.privateKey is not valid base64');
-  }
-  if (decodedKey.length != 32) {
-    _reject('Share guest.privateKey must be 32 bytes');
+  if (!isValidPrivateKey(privateKey)) {
+    _reject('Share guest.privateKey must be a 32-byte base64 key');
   }
   final expiryUnix = value['expiryUnix'];
   if (expiryUnix is! int || expiryUnix < 0) {

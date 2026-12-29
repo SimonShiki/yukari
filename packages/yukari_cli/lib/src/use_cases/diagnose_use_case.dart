@@ -85,130 +85,125 @@ Future<DiagnoseReport> diagnoseConnectivity(
   String? networkQuery,
   bool probeNat = false,
   NetworkBackend? backend,
-}) async {
-  Future<DiagnoseReport> run(NetworkBackend activeBackend) async {
-    final allNetworks = await env.store().load();
-    final Map<String, Network> targets;
-    final String scope;
-    if (networkQuery != null && networkQuery.trim().isNotEmpty) {
-      final resolved = resolveNetwork(allNetworks, networkQuery.trim());
-      targets = {resolved.id: resolved.network};
-      scope = resolved.id;
-    } else {
-      targets = allNetworks;
-      scope = 'all';
-    }
-
-    var reachable = true;
-    int? runningVersion;
-    String? serviceError;
-    Map<String, Instance> instances = const {};
-    try {
-      instances = await activeBackend.collect(targets);
-      runningVersion = await env.readServiceVersion(env.dataDir);
-    } on ServiceUnavailableException catch (error) {
-      reachable = false;
-      serviceError = error.toString();
-    }
-
-    final conflicts = scope == 'all'
-        ? auditAllPortConflicts(allNetworks)
-        : auditNetworkPortConflicts(
-            targets.values.single,
-            networkId: targets.keys.single,
-            otherNetworks: allNetworks,
-          );
-
-    final policyViolations = <Map<String, String>>[
-      for (final entry in targets.entries)
-        if (privilegedSetting(entry.value) case final reason?)
-          {
-            'networkId': entry.key,
-            'networkName': entry.value.networkName,
-            'reason': reason,
-          },
-    ];
-
-    final failedInstances = <Map<String, String>>[
-      for (final entry in instances.entries)
-        if (entry.value.status == InstanceStatus.failed)
-          {
-            'networkId': entry.key,
-            'networkName': entry.value.network.networkName,
-            'error': entry.value.errorMessage ?? 'unknown error',
-          },
-    ];
-
-    var directPeers = 0;
-    var relayPeers = 0;
-    var runningCount = 0;
-    for (final instance in instances.values) {
-      if (instance.status == InstanceStatus.running) runningCount++;
-      for (final peer in instance.peers) {
-        if (peer.connectionType == PeerConnectionType.direct) {
-          directPeers++;
-        } else if (peer.connectionType == PeerConnectionType.relay) {
-          relayPeers++;
-        }
-      }
-    }
-    final totalRemote = directPeers + relayPeers;
-    final relayRatio = totalRemote == 0
-        ? 0.0
-        : double.parse((relayPeers / totalRemote).toStringAsFixed(3));
-
-    String? natPublicAddress;
-    String? natType;
-    String? natProbeError;
-    if (probeNat) {
-      try {
-        final probe = await env.probeNat();
-        natPublicAddress = probe.publicAddress;
-        natType = probe.natType.name;
-      } catch (error) {
-        natProbeError = error.toString();
-      }
-    }
-
-    final findings = <String>[
-      if (!reachable) 'Background service is unreachable.',
-      if (conflicts.isNotEmpty)
-        'Detected ${conflicts.length} local port conflict(s).',
-      if (policyViolations.isNotEmpty)
-        'Detected ${policyViolations.length} privileged policy violation(s).',
-      if (failedInstances.isNotEmpty)
-        'Detected ${failedInstances.length} failed instance(s).',
-      if (relayPeers > 0)
-        '$relayPeers of $totalRemote remote peer(s) are using relay.',
-      if (natProbeError != null) 'STUN NAT probe failed: $natProbeError',
-    ];
-
-    return DiagnoseReport(
-      healthy:
-          reachable &&
-          conflicts.isEmpty &&
-          policyViolations.isEmpty &&
-          failedInstances.isEmpty,
-      scope: scope,
-      serviceReachable: reachable,
-      serviceVersion: runningVersion,
-      expectedServiceVersion: serviceVersion,
-      serviceError: serviceError,
-      savedNetworkCount: targets.length,
-      runningInstanceCount: runningCount,
-      portConflicts: conflicts,
-      policyViolations: policyViolations,
-      failedInstances: failedInstances,
-      totalRemotePeers: totalRemote,
-      directPeers: directPeers,
-      relayPeers: relayPeers,
-      relayRatio: relayRatio,
-      natPublicAddress: natPublicAddress,
-      natType: natType,
-      findings: findings,
-    );
+}) => env.useBackend(backend, (activeBackend) async {
+  final allNetworks = await env.store().load();
+  final Map<String, Network> targets;
+  final String scope;
+  if (networkQuery != null && networkQuery.trim().isNotEmpty) {
+    final resolved = resolveNetwork(allNetworks, networkQuery.trim());
+    targets = {resolved.id: resolved.network};
+    scope = resolved.id;
+  } else {
+    targets = allNetworks;
+    scope = 'all';
   }
 
-  if (backend != null) return run(backend);
-  return env.withBackend(run);
-}
+  var reachable = true;
+  int? runningVersion;
+  String? serviceError;
+  Map<String, Instance> instances = const {};
+  try {
+    instances = await activeBackend.collect(targets);
+    runningVersion = await env.readServiceVersion(env.dataDir);
+  } on ServiceUnavailableException catch (error) {
+    reachable = false;
+    serviceError = error.toString();
+  }
+
+  final conflicts = scope == 'all'
+      ? auditAllPortConflicts(allNetworks)
+      : auditNetworkPortConflicts(
+          targets.values.single,
+          networkId: targets.keys.single,
+          otherNetworks: allNetworks,
+        );
+
+  final policyViolations = <Map<String, String>>[
+    for (final entry in targets.entries)
+      if (privilegedSetting(entry.value) case final reason?)
+        {
+          'networkId': entry.key,
+          'networkName': entry.value.networkName,
+          'reason': reason,
+        },
+  ];
+
+  final failedInstances = <Map<String, String>>[
+    for (final entry in instances.entries)
+      if (entry.value.status == InstanceStatus.failed)
+        {
+          'networkId': entry.key,
+          'networkName': entry.value.network.networkName,
+          'error': entry.value.errorMessage ?? 'unknown error',
+        },
+  ];
+
+  var directPeers = 0;
+  var relayPeers = 0;
+  var runningCount = 0;
+  for (final instance in instances.values) {
+    if (instance.status == InstanceStatus.running) runningCount++;
+    for (final peer in instance.peers) {
+      if (peer.connectionType == PeerConnectionType.direct) {
+        directPeers++;
+      } else if (peer.connectionType == PeerConnectionType.relay) {
+        relayPeers++;
+      }
+    }
+  }
+  final totalRemote = directPeers + relayPeers;
+  final relayRatio = totalRemote == 0
+      ? 0.0
+      : double.parse((relayPeers / totalRemote).toStringAsFixed(3));
+
+  String? natPublicAddress;
+  String? natType;
+  String? natProbeError;
+  if (probeNat) {
+    try {
+      final probe = await env.probeNat();
+      natPublicAddress = probe.publicAddress;
+      natType = probe.natType.name;
+    } catch (error) {
+      natProbeError = error.toString();
+    }
+  }
+
+  final findings = <String>[
+    if (!reachable) 'Background service is unreachable.',
+    if (conflicts.isNotEmpty)
+      'Detected ${conflicts.length} local port conflict(s).',
+    if (policyViolations.isNotEmpty)
+      'Detected ${policyViolations.length} privileged policy violation(s).',
+    if (failedInstances.isNotEmpty)
+      'Detected ${failedInstances.length} failed instance(s).',
+    if (relayPeers > 0)
+      '$relayPeers of $totalRemote remote peer(s) are using relay.',
+    if (natProbeError != null) 'STUN NAT probe failed: $natProbeError',
+  ];
+
+  return DiagnoseReport(
+    healthy:
+        reachable &&
+        conflicts.isEmpty &&
+        policyViolations.isEmpty &&
+        failedInstances.isEmpty,
+    scope: scope,
+    serviceReachable: reachable,
+    serviceVersion: runningVersion,
+    expectedServiceVersion: serviceVersion,
+    serviceError: serviceError,
+    savedNetworkCount: targets.length,
+    runningInstanceCount: runningCount,
+    portConflicts: conflicts,
+    policyViolations: policyViolations,
+    failedInstances: failedInstances,
+    totalRemotePeers: totalRemote,
+    directPeers: directPeers,
+    relayPeers: relayPeers,
+    relayRatio: relayRatio,
+    natPublicAddress: natPublicAddress,
+    natType: natType,
+    findings: findings,
+  );
+});

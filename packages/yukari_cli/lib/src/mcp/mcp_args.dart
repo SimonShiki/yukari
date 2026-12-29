@@ -1,11 +1,17 @@
+import 'package:yukari_core/utils/toml_table_reader.dart';
+
 import '../errors.dart';
 
-String requireString(Object? value, String field) {
-  if (value is! String) {
-    throw ConfigInputException('$field must be a string.');
+T _read<T>(T Function() reader) {
+  try {
+    return reader();
+  } on FormatException catch (error) {
+    throw ConfigInputException('${error.message}.');
   }
-  return value;
 }
+
+String requireString(Object? value, String field) =>
+    _read(() => reqString(value, field));
 
 String requireNonEmptyString(Object? value, String field) {
   final text = requireString(value, field).trim();
@@ -15,29 +21,14 @@ String requireNonEmptyString(Object? value, String field) {
   return text;
 }
 
-String? optionalString(Object? value, String field) {
-  if (value == null) return null;
-  if (value is! String) {
-    throw ConfigInputException('$field must be a string.');
-  }
-  return value;
-}
+String? optionalString(Object? value, String field) =>
+    _read(() => optString(value, field));
 
-bool optionalBool(Object? value, String field, {required bool defaultValue}) {
-  if (value == null) return defaultValue;
-  if (value is! bool) {
-    throw ConfigInputException('$field must be a boolean.');
-  }
-  return value;
-}
+bool optionalBool(Object? value, String field, {required bool defaultValue}) =>
+    optionalNullableBool(value, field) ?? defaultValue;
 
-bool? optionalNullableBool(Object? value, String field) {
-  if (value == null) return null;
-  if (value is! bool) {
-    throw ConfigInputException('$field must be a boolean.');
-  }
-  return value;
-}
+bool? optionalNullableBool(Object? value, String field) =>
+    _read(() => optBool(value, field));
 
 int optionalInt(
   Object? value,
@@ -46,13 +37,14 @@ int optionalInt(
   required int min,
   required int max,
 }) {
-  if (value == null) return defaultValue;
-  if (value is! int || value < min || value > max) {
+  final parsed = _read(() => optInt(value, field));
+  if (parsed == null) return defaultValue;
+  if (parsed < min || parsed > max) {
     throw ConfigInputException(
       '$field must be an integer between $min and $max.',
     );
   }
-  return value;
+  return parsed;
 }
 
 int? optionalNullableInt(
@@ -65,16 +57,5 @@ int? optionalNullableInt(
   return optionalInt(value, field, defaultValue: min, min: min, max: max);
 }
 
-List<String> optionalStringList(Object? value, String field) {
-  if (value == null) return const [];
-  if (value is! List) {
-    throw ConfigInputException('$field must be an array of strings.');
-  }
-  return [
-    for (final item in value)
-      if (item is String)
-        item
-      else
-        throw ConfigInputException('$field entries must be strings.'),
-  ];
-}
+List<String> optionalStringList(Object? value, String field) =>
+    _read(() => optStringList(value, field));

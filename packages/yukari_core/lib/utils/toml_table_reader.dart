@@ -35,6 +35,12 @@ final class TomlTrackingMap extends MapBase<dynamic, dynamic> {
 Map<dynamic, dynamic> reqMap(Object? value, String field) =>
     value is Map ? value : throw FormatException('$field must be a table');
 
+Map<String, Object?> reqStringMap(Object? value, String field) {
+  if (value is Map<String, Object?>) return value;
+  if (value is Map) return Map<String, Object?>.from(value);
+  throw FormatException('$field must be an object');
+}
+
 Map<dynamic, dynamic>? optMap(Object? value, String field) =>
     value == null ? null : reqMap(value, field);
 
@@ -57,11 +63,19 @@ bool? optBool(Object? value, String field) => value == null
           ? value
           : throw FormatException('$field must be a boolean'));
 
-int? optInt(Object? value, String field) => value == null
-    ? null
-    : (value is int
-          ? value
-          : throw FormatException('$field must be an integer'));
+final _unsignedDecimalPattern = RegExp(r'^\d+$');
+
+int? optInt(Object? value, String field, {bool allowStringInt = false}) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (allowStringInt &&
+      value is String &&
+      _unsignedDecimalPattern.hasMatch(value)) {
+    final parsed = int.tryParse(value);
+    if (parsed != null) return parsed;
+  }
+  throw FormatException('$field must be an integer');
+}
 
 int reqInt(Object? value, String field) =>
     value is int ? value : throw FormatException('$field must be an integer');

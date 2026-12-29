@@ -78,46 +78,46 @@ final class AclRule {
   AclRule copy() => copyWith();
 
   factory AclRule.fromJson(Map<String, Object?> json) => AclRule(
-    name: _optString(json['name'], 'name') ?? '',
-    description: _optString(json['description'], 'description') ?? '',
-    priority: _optInt(json['priority'], 'priority') ?? 0,
+    name: optString(json['name'], 'name') ?? '',
+    description: optString(json['description'], 'description') ?? '',
+    priority: optInt(json['priority'], 'priority') ?? 0,
     // Proto3 omits false booleans; EasyTier treats omitted enabled as false.
-    enabled: _optBool(json['enabled'], 'enabled') ?? false,
-    protocol: _optEnum(
+    enabled: optBool(json['enabled'], 'enabled') ?? false,
+    protocol: optEnum(
       json['protocol'],
       'protocol',
       AclProtocol.tryParse,
       AclProtocol.unspecified,
     ),
-    ports: _optStringList(json['ports'], 'ports'),
-    sourceIps: _optStringList(
+    ports: optStringList(json['ports'], 'ports'),
+    sourceIps: optStringList(
       _pick(json, 'source_ips', 'sourceIps'),
       'source_ips',
     ),
-    destinationIps: _optStringList(
+    destinationIps: optStringList(
       _pick(json, 'destination_ips', 'destinationIps'),
       'destination_ips',
     ),
-    sourcePorts: _optStringList(
+    sourcePorts: optStringList(
       _pick(json, 'source_ports', 'sourcePorts'),
       'source_ports',
     ),
-    action: _optEnum(
+    action: optEnum(
       json['action'],
       'action',
       AclAction.tryParse,
       AclAction.noop,
     ),
     rateLimit:
-        _optInt(_pick(json, 'rate_limit', 'rateLimit'), 'rate_limit') ?? 0,
+        optInt(_pick(json, 'rate_limit', 'rateLimit'), 'rate_limit') ?? 0,
     burstLimit:
-        _optInt(_pick(json, 'burst_limit', 'burstLimit'), 'burst_limit') ?? 0,
-    stateful: _optBool(json['stateful'], 'stateful') ?? false,
-    sourceGroups: _optStringList(
+        optInt(_pick(json, 'burst_limit', 'burstLimit'), 'burst_limit') ?? 0,
+    stateful: optBool(json['stateful'], 'stateful') ?? false,
+    sourceGroups: optStringList(
       _pick(json, 'source_groups', 'sourceGroups'),
       'source_groups',
     ),
-    destinationGroups: _optStringList(
+    destinationGroups: optStringList(
       _pick(json, 'destination_groups', 'destinationGroups'),
       'destination_groups',
     ),

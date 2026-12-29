@@ -198,7 +198,11 @@ class AndroidSystemUi {
       ),
       _ => _idleLabel,
     };
-    final next = (active: active, label: label, appMode: kind == BackendKind.ffi);
+    final next = (
+      active: active,
+      label: label,
+      appMode: kind == BackendKind.ffi,
+    );
     if (next == _tile) return;
     _tile = next;
     _channel.invokeMethod<void>('setTileState', {

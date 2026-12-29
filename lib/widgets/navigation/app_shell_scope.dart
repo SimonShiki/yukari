@@ -19,11 +19,15 @@ class AppShellScope extends InheritedWidget {
   final Animation<double> chromeVisibility;
 
   static double bottomBarHeightOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppShellScope>()?.bottomBarHeight ??
+      context
+          .dependOnInheritedWidgetOfExactType<AppShellScope>()
+          ?.bottomBarHeight ??
       0.0;
 
   static Animation<double> chromeVisibilityOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppShellScope>()?.chromeVisibility ??
+      context
+          .dependOnInheritedWidgetOfExactType<AppShellScope>()
+          ?.chromeVisibility ??
       kAlwaysCompleteAnimation;
 
   @override
@@ -48,7 +52,10 @@ class ShellBottomBarPadding extends StatelessWidget {
     // breakpoint never changes tree depth or remounts TopPageView.
     if (barHeight <= 0) return MediaQuery(data: data, child: child);
     final bottomViewPadding = data.viewPadding.bottom + barHeight;
-    final bottomPadding = math.max(0.0, bottomViewPadding - data.viewInsets.bottom);
+    final bottomPadding = math.max(
+      0.0,
+      bottomViewPadding - data.viewInsets.bottom,
+    );
     return MediaQuery(
       data: data.copyWith(
         viewPadding: data.viewPadding.copyWith(bottom: bottomViewPadding),

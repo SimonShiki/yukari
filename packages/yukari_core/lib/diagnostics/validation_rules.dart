@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../models/network_components.dart';
 import '../models/node.dart';
 import '../utils/dns_name.dart';
 import '../utils/line_formats.dart';
+import 'ip_utils.dart';
+
+export 'ip_utils.dart';
 
 final _hostnamePattern = RegExp(
   r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.?$',
@@ -16,12 +18,6 @@ final _allNumericLabelsPattern = RegExp(r'^\d+(?:\.\d+)*\.?$');
 final _dnsOwnerLabelPattern = RegExp(
   r'^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?$',
 );
-
-final _decimalDigitsPattern = RegExp(r'^\d+$');
-
-/// Parses [value] as a strict unsigned base-10 integer (no sign/hex/spaces).
-int? parseDecimalInt(String value) =>
-    _decimalDigitsPattern.hasMatch(value) ? int.tryParse(value) : null;
 
 bool isValidPort(int? port) => port != null && port >= 1 && port <= 65535;
 
@@ -58,61 +54,6 @@ bool isValidHost(String value) {
       : host;
   if (normalized.isEmpty || normalized.length > 253) return false;
   return normalized.split('.').every((label) => label.length <= 63);
-}
-
-bool isValidCidr(String value, InternetAddressType type) {
-  if (value.isEmpty) return true;
-  final parts = value.split('/');
-  final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
-  final maxPrefix = type == InternetAddressType.IPv4 ? 32 : 128;
-  return address?.type == type &&
-      prefix != null &&
-      prefix >= 0 &&
-      prefix <= maxPrefix;
-}
-
-int? ipv4NetworkPrefix(String value) {
-  final parts = value.split('/');
-  final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
-  if (address?.type == InternetAddressType.IPv4 &&
-      prefix != null &&
-      prefix >= 0 &&
-      prefix <= 32) {
-    final bits = ByteData.sublistView(address!.rawAddress).getUint32(0);
-    if (bits & ((1 << (32 - prefix)) - 1) == 0) return prefix;
-  }
-  return null;
-}
-
-int? ipv6NetworkPrefix(String value) {
-  final parts = value.split('/');
-  final address = parts.length == 2 ? InternetAddress.tryParse(parts[0]) : null;
-  final prefix = parts.length == 2 ? parseDecimalInt(parts[1]) : null;
-  if (address?.type == InternetAddressType.IPv6 &&
-      prefix != null &&
-      prefix >= 0 &&
-      prefix <= 128) {
-    final bits = address!.rawAddress.fold(
-      BigInt.zero,
-      (acc, byte) => (acc << 8) | BigInt.from(byte),
-    );
-    final shift = 128 - prefix;
-    if ((bits >> shift) << shift == bits) return prefix;
-  }
-  return null;
-}
-
-/// Matches EasyTier's `DhcpConfig::<Ipv6Cidr>::from_cidr`: a host-bit-free
-/// unicast subnet within `fc00::/7` or `2000::/3` with prefix length <= 126.
-bool isValidDhcpIpv6Cidr(String value) {
-  final prefix = ipv6NetworkPrefix(value);
-  if (prefix == null || prefix > 126) return false;
-  final raw = InternetAddress.tryParse(value.split('/').first)?.rawAddress;
-  if (raw == null || raw.length != 16) return false;
-  return (prefix >= 7 && (raw[0] & 0xFE) == 0xFC) ||
-      (prefix >= 3 && (raw[0] & 0xE0) == 0x20);
 }
 
 bool isValidDnsZoneText(String value) {

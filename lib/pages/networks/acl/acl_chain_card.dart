@@ -2,9 +2,9 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:yukari_core/models/acl.dart';
-import 'package:yukari_core/models/acl_stats.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../utils/acl_stats_matcher.dart';
 import '../../../widgets/context_menu/m3e_context_menu.dart';
 import '../../../widgets/form_section/form_segments.dart';
 import '../../../widgets/list_editor/list_editor_segments.dart';
@@ -29,14 +29,12 @@ class AclChainCard extends StatelessWidget {
     required this.onDeleteRule,
     required this.onToggleRuleEnabled,
     required this.onReorderRule,
-    this.ruleOccurrences = const [],
-    this.ruleStats,
+    this.hitCountBuilder,
   });
 
   final int chainIndex;
   final AclChain chain;
   final Object Function(int ruleIndex) ruleKeyBuilder;
-  final List<int> ruleOccurrences;
   final ValueChanged<bool> onToggleChainEnabled;
   final VoidCallback onEditChain;
   final VoidCallback onDeleteChain;
@@ -46,7 +44,8 @@ class AclChainCard extends StatelessWidget {
   final ValueChanged<int> onDeleteRule;
   final void Function(int ruleIndex, bool enabled) onToggleRuleEnabled;
   final void Function(int oldIndex, int newIndex) onReorderRule;
-  final ReadonlySignal<List<AclRuleStat>>? ruleStats;
+  final ReadonlySignal<AclRuleHitCount?> Function(int ruleIndex)?
+  hitCountBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -178,12 +177,11 @@ class AclChainCard extends StatelessWidget {
           ),
           itemBuilder: (context, i) => AclRuleTile(
             rule: chain.rules[i],
-            ruleOccurrence: i < ruleOccurrences.length ? ruleOccurrences[i] : 0,
             onEdit: () => onEditRule(i),
             onDuplicate: () => onDuplicateRule(i),
             onDelete: () => onDeleteRule(i),
             onToggleEnabled: (enabled) => onToggleRuleEnabled(i, enabled),
-            ruleStats: ruleStats,
+            hitCount: hitCountBuilder?.call(i),
           ),
         ),
         const SizedBox(height: 12),

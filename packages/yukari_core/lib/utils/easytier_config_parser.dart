@@ -129,13 +129,11 @@ Network parseEasyTierConfig(String tomlContent) {
     network.acl = parseEasyTierAcl(acl);
   }
 
-  if (optList(config['tcp_whitelist'], 'tcp_whitelist')
-      case final whitelist?) {
+  if (optList(config['tcp_whitelist'], 'tcp_whitelist') case final whitelist?) {
     network.tcpWhitelist = optStringList(whitelist, 'tcp_whitelist');
   }
 
-  if (optList(config['udp_whitelist'], 'udp_whitelist')
-      case final whitelist?) {
+  if (optList(config['udp_whitelist'], 'udp_whitelist') case final whitelist?) {
     network.udpWhitelist = optStringList(whitelist, 'udp_whitelist');
   }
 
@@ -204,24 +202,10 @@ List<Node> _parsePeers(List<dynamic> peers) => [
       return Node(
         name: uri,
         url: url,
-        publicKey: optString(
-          peer['peer_public_key'],
-          'peer[].peer_public_key',
-        ),
+        publicKey: optString(peer['peer_public_key'], 'peer[].peer_public_key'),
       );
     }(),
 ];
-
-NodeProtocol? _parseNodeProtocol(String scheme) =>
-    switch (scheme.toLowerCase()) {
-      'tcp' => NodeProtocol.tcp,
-      'udp' => NodeProtocol.udp,
-      'ws' => NodeProtocol.ws,
-      'wss' => NodeProtocol.wss,
-      'quic' => NodeProtocol.quic,
-      'wg' => NodeProtocol.wg,
-      _ => null,
-    };
 
 ProxyNetwork _parseProxyNetwork(Map<dynamic, dynamic> data) => ProxyNetwork(
   cidr: reqString(data['cidr'], 'proxy_network.cidr'),
@@ -262,7 +246,10 @@ VpnPortalClient _parseVpnPortalClient(Map<dynamic, dynamic> data) =>
         data['virtual_ip'],
         'vpn_portal_config.clients[].virtual_ip',
       ),
-      groups: optStringList(data['groups'], 'vpn_portal_config.clients[].groups'),
+      groups: optStringList(
+        data['groups'],
+        'vpn_portal_config.clients[].groups',
+      ),
     );
 
 SecureMode _parseSecureMode(Map<dynamic, dynamic> data) => SecureMode(
@@ -379,173 +366,96 @@ int? _parseDnsTtl(Object? value) {
 }
 
 NetworkFlags _parseFlags(TomlTrackingMap data) {
-  CompressionAlgorithm parseCompressionAlgorithm(String value) =>
-      switch (value.toLowerCase()) {
-        'zstd' => CompressionAlgorithm.zstd,
-        'lzo' => CompressionAlgorithm.lzo,
-        _ => CompressionAlgorithm.none,
-      };
+  bool flag(String k, [bool d = false]) => optBool(data[k], 'flags.$k') ?? d;
+  String? str(String k) => optString(data[k], 'flags.$k');
+
+  int? u32(String k) {
+    final parsed = optInt(data[k], 'flags.$k', allowStringInt: true);
+    if (parsed != null && (parsed < 0 || parsed > 0xffffffff)) {
+      throw FormatException('flags.$k must be a 32-bit unsigned integer');
+    }
+    return parsed;
+  }
+
+  int? bps(String k) {
+    final value = data[k];
+    if (value == '18446744073709551615') return null;
+    final parsed = optInt(value, 'flags.$k', allowStringInt: true);
+    if (parsed != null && parsed < 0) {
+      throw FormatException('flags.$k must be a non-negative integer');
+    }
+    return parsed;
+  }
 
   EncryptionAlgorithm parseEncryptionAlgorithm(Object? value) {
     if (value == null) return NetworkFlags().encryptionAlgorithm;
     if (value is! String) {
       throw const FormatException('encryption_algorithm must be a string');
     }
-    return switch (value.toLowerCase()) {
-      'aes-gcm' || 'openssl-aes-gcm' => EncryptionAlgorithm.aesGcm,
-      'aes-256-gcm' || 'openssl-aes-256-gcm' => EncryptionAlgorithm.aes256Gcm,
-      'chacha20' ||
-      'chacha20-poly1305' ||
-      'openssl-chacha20' => EncryptionAlgorithm.chacha20,
-      'xor' => EncryptionAlgorithm.xor,
-      _ => throw FormatException('Unsupported encryption_algorithm', value),
-    };
+    return EncryptionAlgorithm.tryParse(value) ??
+        (throw FormatException('Unsupported encryption_algorithm', value));
   }
 
-  int? parseOptionalInt(Object? value, String field) => switch (value) {
-    null => null,
-    int number => number,
-    String text =>
-      int.tryParse(text) ??
-          (throw FormatException('$field must be an integer')),
-    _ => throw FormatException('$field must be an integer'),
-  };
-
   return NetworkFlags(
-    defaultProtocol: switch (optString(
+    defaultProtocol: optEnum(
       data['default_protocol'],
       'flags.default_protocol',
-    )) {
-      String protocol => _parseNodeProtocol(protocol) ?? NodeProtocol.tcp,
-      null => NodeProtocol.tcp,
-    },
-    deviceName: optString(data['dev_name'], 'flags.dev_name') ?? '',
-    enableEncryption:
-        optBool(data['enable_encryption'], 'flags.enable_encryption') ?? true,
-    enableIpv6: optBool(data['enable_ipv6'], 'flags.enable_ipv6') ?? true,
-    mtu: parseOptionalInt(data['mtu'], 'flags.mtu') ?? 1380,
-    latencyFirst:
-        optBool(data['latency_first'], 'flags.latency_first') ?? false,
-    enableExitNode:
-        optBool(data['enable_exit_node'], 'flags.enable_exit_node') ?? false,
-    proxyForwardBySystem:
-        optBool(
-          data['proxy_forward_by_system'],
-          'flags.proxy_forward_by_system',
-        ) ??
-        false,
-    noTun: optBool(data['no_tun'], 'flags.no_tun') ?? false,
-    useSmoltcp: optBool(data['use_smoltcp'], 'flags.use_smoltcp') ?? false,
-    relayNetworkWhitelist:
-        optString(
-          data['relay_network_whitelist'],
-          'flags.relay_network_whitelist',
-        ) ??
-        '*',
-    disableP2p: optBool(data['disable_p2p'], 'flags.disable_p2p') ?? false,
-    p2pOnly: optBool(data['p2p_only'], 'flags.p2p_only') ?? false,
-    lazyP2p: optBool(data['lazy_p2p'], 'flags.lazy_p2p') ?? false,
-    relayAllPeerRpc:
-        optBool(data['relay_all_peer_rpc'], 'flags.relay_all_peer_rpc') ??
-        false,
-    disableTcpHolePunching:
-        optBool(
-          data['disable_tcp_hole_punching'],
-          'flags.disable_tcp_hole_punching',
-        ) ??
-        false,
-    disableUdpHolePunching:
-        optBool(
-          data['disable_udp_hole_punching'],
-          'flags.disable_udp_hole_punching',
-        ) ??
-        false,
-    multiThread: optBool(data['multi_thread'], 'flags.multi_thread') ?? true,
-    compressionAlgorithm: switch (optString(
+      (v) =>
+          v is String ? NodeProtocol.values.asNameMap()[v.toLowerCase()] : null,
+      NodeProtocol.tcp,
+    ),
+    deviceName: str('dev_name') ?? '',
+    enableEncryption: flag('enable_encryption', true),
+    enableIpv6: flag('enable_ipv6', true),
+    mtu: u32('mtu') ?? 1380,
+    latencyFirst: flag('latency_first'),
+    enableExitNode: flag('enable_exit_node'),
+    proxyForwardBySystem: flag('proxy_forward_by_system'),
+    noTun: flag('no_tun'),
+    useSmoltcp: flag('use_smoltcp'),
+    relayNetworkWhitelist: str('relay_network_whitelist') ?? '*',
+    disableP2p: flag('disable_p2p'),
+    p2pOnly: flag('p2p_only'),
+    lazyP2p: flag('lazy_p2p'),
+    relayAllPeerRpc: flag('relay_all_peer_rpc'),
+    disableTcpHolePunching: flag('disable_tcp_hole_punching'),
+    disableUdpHolePunching: flag('disable_udp_hole_punching'),
+    multiThread: flag('multi_thread', true),
+    compressionAlgorithm: optEnum(
       data['data_compress_algo'],
       'flags.data_compress_algo',
-    )) {
-      String algorithm => parseCompressionAlgorithm(algorithm),
-      null => CompressionAlgorithm.none,
-    },
-    bindDevice: optBool(data['bind_device'], 'flags.bind_device') ?? true,
-    enableKcpProxy:
-        optBool(data['enable_kcp_proxy'], 'flags.enable_kcp_proxy') ?? false,
-    disableKcpInput:
-        optBool(data['disable_kcp_input'], 'flags.disable_kcp_input') ?? false,
-    disableRelayKcp:
-        optBool(data['disable_relay_kcp'], 'flags.disable_relay_kcp') ?? false,
-    enableRelayForeignNetworkKcp:
-        optBool(
-          data['enable_relay_foreign_network_kcp'],
-          'flags.enable_relay_foreign_network_kcp',
-        ) ??
-        false,
-    acceptDns: optBool(data['accept_dns'], 'flags.accept_dns') ?? false,
-    privateMode: optBool(data['private_mode'], 'flags.private_mode') ?? false,
-    enableQuicProxy:
-        optBool(data['enable_quic_proxy'], 'flags.enable_quic_proxy') ?? false,
-    disableQuicInput:
-        optBool(data['disable_quic_input'], 'flags.disable_quic_input') ??
-        false,
-    disableRelayQuic:
-        optBool(data['disable_relay_quic'], 'flags.disable_relay_quic') ??
-        false,
-    enableRelayForeignNetworkQuic:
-        optBool(
-          data['enable_relay_foreign_network_quic'],
-          'flags.enable_relay_foreign_network_quic',
-        ) ??
-        false,
-    foreignRelayBpsLimit: parseOptionalInt(
-      data['foreign_relay_bps_limit'],
-      'flags.foreign_relay_bps_limit',
+      CompressionAlgorithm.tryParse,
+      CompressionAlgorithm.none,
     ),
-    multiThreadCount:
-        parseOptionalInt(
-          data['multi_thread_count'],
-          'flags.multi_thread_count',
-        ) ??
-        2,
+    bindDevice: flag('bind_device', true),
+    enableKcpProxy: flag('enable_kcp_proxy'),
+    disableKcpInput: flag('disable_kcp_input'),
+    disableRelayKcp: flag('disable_relay_kcp'),
+    enableRelayForeignNetworkKcp: flag('enable_relay_foreign_network_kcp'),
+    acceptDns: flag('accept_dns'),
+    privateMode: flag('private_mode'),
+    enableQuicProxy: flag('enable_quic_proxy'),
+    disableQuicInput: flag('disable_quic_input'),
+    disableRelayQuic: flag('disable_relay_quic'),
+    enableRelayForeignNetworkQuic: flag('enable_relay_foreign_network_quic'),
+    foreignRelayBpsLimit: bps('foreign_relay_bps_limit'),
+    multiThreadCount: u32('multi_thread_count') ?? 2,
     encryptionAlgorithm: parseEncryptionAlgorithm(data['encryption_algorithm']),
-    disableSymmetricHolePunching:
-        optBool(
-          data['disable_sym_hole_punching'],
-          'flags.disable_sym_hole_punching',
-        ) ??
-        false,
-    dnsZone:
-        optString(data['tld_dns_zone'], 'flags.tld_dns_zone') ??
-        defaultDnsDomain,
-    quicListenPort: parseOptionalInt(
-      data['quic_listen_port'],
-      'flags.quic_listen_port',
-    ),
-    needP2p: optBool(data['need_p2p'], 'flags.need_p2p') ?? false,
-    instanceReceiveBpsLimit: parseOptionalInt(
-      data['instance_recv_bps_limit'],
-      'flags.instance_recv_bps_limit',
-    ),
-    disableUpnp: optBool(data['disable_upnp'], 'flags.disable_upnp') ?? false,
-    disableRelayData:
-        optBool(data['disable_relay_data'], 'flags.disable_relay_data') ??
-        false,
-    preferPeerRelay:
-        optBool(data['prefer_peer_relay'], 'flags.prefer_peer_relay') ?? false,
-    enableUdpBroadcastRelay:
-        optBool(
-          data['enable_udp_broadcast_relay'],
-          'flags.enable_udp_broadcast_relay',
-        ) ??
-        false,
-    socketMark: parseOptionalInt(data['socket_mark'], 'flags.socket_mark'),
-    enableUdpFec:
-        optBool(data['enable_udp_fec'], 'flags.enable_udp_fec') ?? false,
-    enableUdpFecKcp:
-        optBool(data['enable_udp_fec_kcp'], 'flags.enable_udp_fec_kcp') ??
-        false,
-    enableUdpFecQuic:
-        optBool(data['enable_udp_fec_quic'], 'flags.enable_udp_fec_quic') ??
-        false,
+    disableSymmetricHolePunching: flag('disable_sym_hole_punching'),
+    dnsZone: str('tld_dns_zone') ?? defaultDnsDomain,
+    quicListenPort: switch (u32('quic_listen_port')) {
+      0xffffffff => null,
+      final port => port,
+    },
+    needP2p: flag('need_p2p'),
+    instanceReceiveBpsLimit: bps('instance_recv_bps_limit'),
+    disableUpnp: flag('disable_upnp'),
+    disableRelayData: flag('disable_relay_data'),
+    preferPeerRelay: flag('prefer_peer_relay'),
+    enableUdpBroadcastRelay: flag('enable_udp_broadcast_relay'),
+    socketMark: u32('socket_mark'),
+    enableUdpFec: flag('enable_udp_fec'),
+    enableUdpFecKcp: flag('enable_udp_fec_kcp'),
+    enableUdpFecQuic: flag('enable_udp_fec_quic'),
   );
 }

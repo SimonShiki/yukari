@@ -93,5 +93,42 @@ void main() {
       final conflicts = auditAllPortConflicts({'a': a, 'b': b});
       expect(conflicts, hasLength(2));
     });
+
+    test('auditAllPortConflicts preserves order across 3 networks', () {
+      Network net(String name, List<String> listeners, [String? socks5]) =>
+          Network(
+            networkName: name,
+            listeners: listeners,
+            socks5Proxy: socks5 == null ? null : Uri.parse(socks5),
+          );
+      final a = net('alpha', [
+        'tcp://0.0.0.0:11010',
+        'ws://127.0.0.1:11010',
+        'udp://0.0.0.0:11020',
+      ]);
+      final b = net('beta', [
+        'tcp://127.0.0.1:11010',
+        'tcp://0.0.0.0:11030',
+      ], 'socks5://127.0.0.1:11030');
+      final c = net('gamma', [
+        'udp://127.0.0.1:11020',
+        'tcp://127.0.0.1:11030',
+      ]);
+      expect(
+        [
+          for (final i in auditAllPortConflicts({'a': a, 'b': b, 'c': c}))
+            '${i.networkId}->${i.conflictWithNetworkId}:${i.binding}',
+        ],
+        [
+          'a->a:tcp://0.0.0.0:11010',
+          'a->b:tcp://0.0.0.0:11010',
+          'a->b:tcp://127.0.0.1:11010',
+          'a->c:udp://0.0.0.0:11020',
+          'b->b:tcp://0.0.0.0:11030',
+          'b->c:tcp://0.0.0.0:11030',
+          'b->c:tcp://127.0.0.1:11030',
+        ],
+      );
+    });
   });
 }

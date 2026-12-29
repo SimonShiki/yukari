@@ -170,19 +170,52 @@ mtu = "1400"
 multi_thread_count = "4"
 quic_listen_port = "11012"
 socket_mark = "42"
+foreign_relay_bps_limit = "18446744073709551615"
+instance_recv_bps_limit = "18446744073709551615"
 ''');
     expect(parsed.ipv4, '10.144.144.2/24');
     expect(parsed.flags.mtu, 1400);
     expect(parsed.flags.multiThreadCount, 4);
     expect(parsed.flags.quicListenPort, 11012);
     expect(parsed.flags.socketMark, 42);
+    expect(parsed.flags.foreignRelayBpsLimit, isNull);
+    expect(parsed.flags.instanceReceiveBpsLimit, isNull);
     expect(validateNetworkFields(parsed), isEmpty);
     expect(() => ffi.parseConfig(parsed.toEasyTierToml()), returnsNormally);
-
     expect(
-      () => parseEasyTierConfig('[flags]\nquic_listen_port = "bad"\n'),
-      throwsFormatException,
+      parseEasyTierConfig('[flags]\nquic_listen_port = 4294967295\n')
+          .flags
+          .quicListenPort,
+      isNull,
     );
+
+    for (final (value, expected) in [
+      (1, CompressionAlgorithm.none),
+      (2, CompressionAlgorithm.zstd),
+      (3, CompressionAlgorithm.lzo),
+    ]) {
+      final toml = '[flags]\ndata_compress_algo = $value\n';
+      expect(() => ffi.parseConfig(toml), returnsNormally);
+      expect(parseEasyTierConfig(toml).flags.compressionAlgorithm, expected);
+    }
+
+    for (final invalid in [
+      '[flags]\nquic_listen_port = "bad"\n',
+      '[flags]\ndata_compress_algo = 0\n',
+      '[flags]\ndata_compress_algo = 99\n',
+      '[flags]\ndata_compress_algo = "Invalid"\n',
+      '[flags]\ndata_compress_algo = "bogus"\n',
+      '[flags]\nmtu = -1\n',
+      '[flags]\nmtu = 4294967296\n',
+      '[flags]\nmtu = "0x10"\n',
+      '[flags]\ndefault_protocol = "bogus"\n',
+    ]) {
+      expect(
+        () => parseEasyTierConfig(invalid),
+        throwsFormatException,
+        reason: invalid,
+      );
+    }
   });
 
   test('round-trips LZO, UDP FEC, DHCPv6, and expanded Magic DNS zones', () {

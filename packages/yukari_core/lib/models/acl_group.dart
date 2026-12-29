@@ -15,19 +15,14 @@ final class AclGroupIdentity {
 
   AclGroupIdentity copy() => copyWith();
 
-  factory AclGroupIdentity.fromJson(Map<String, Object?> json) =>
-      AclGroupIdentity(
-        groupName: _reqString(
-          _pick(json, 'group_name', 'groupName'),
-          'group_name',
-        ),
-        groupSecret:
-            _optString(
-              _pick(json, 'group_secret', 'groupSecret'),
-              'group_secret',
-            ) ??
-            '',
-      );
+  factory AclGroupIdentity.fromJson(
+    Map<String, Object?> json,
+  ) => AclGroupIdentity(
+    groupName: reqString(_pick(json, 'group_name', 'groupName'), 'group_name'),
+    groupSecret:
+        optString(_pick(json, 'group_secret', 'groupSecret'), 'group_secret') ??
+        '',
+  );
 
   Map<String, Object?> toJson({bool includeSecrets = true}) => {
     'group_name': groupName,
@@ -57,13 +52,13 @@ final class AclGroupInfo {
   AclGroupInfo copy() => copyWith();
 
   factory AclGroupInfo.fromJson(Map<String, Object?> json) {
-    final rawDeclares = _optList(json['declares'], 'declares');
+    final rawDeclares = optList(json['declares'], 'declares');
     return AclGroupInfo(
       declares: [
         for (final item in rawDeclares ?? const <Object?>[])
-          AclGroupIdentity.fromJson(_reqMap(item, 'declares[]')),
+          AclGroupIdentity.fromJson(reqStringMap(item, 'declares[]')),
       ],
-      members: _optStringList(json['members'], 'members'),
+      members: optStringList(json['members'], 'members'),
     );
   }
 

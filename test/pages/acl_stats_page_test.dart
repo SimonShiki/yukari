@@ -13,6 +13,7 @@ import 'package:yukari/pages/networks/acl/acl_stats_overview_strip.dart';
 import 'package:yukari/pages/networks/acl/acl_stats_page.dart';
 import 'package:yukari/pages/networks/network_instance_page.dart';
 import 'package:yukari/signals/instances.dart' as running;
+import 'package:yukari/utils/acl_stats_matcher.dart';
 import 'package:yukari_core/models/models.dart';
 
 import '../fake_backend.dart';
@@ -652,66 +653,74 @@ void main() {
     },
   );
 
-  testWidgets('AclRuleHitBadge.live skips rebuilding unchanged sibling rule', (
-    tester,
-  ) async {
-    final ruleA = AclRule(
-      name: 'rule_a',
-      priority: 200,
-      protocol: AclProtocol.tcp,
-      ports: ['22'],
-      action: AclAction.allow,
-    );
-    final ruleB = AclRule(
-      name: 'rule_b',
-      priority: 100,
-      protocol: AclProtocol.udp,
-      ports: ['53'],
-      action: AclAction.allow,
-    );
-    final ruleStats = signal<List<AclRuleStat>>([
-      AclRuleStat(rule: ruleA.copy(), packetCount: 1, byteCount: 100),
-      AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
-    ]);
-    addTearDown(ruleStats.dispose);
-
-    await pumpApp(
-      tester,
-      Scaffold(
-        body: Column(
-          children: [
-            AclRuleHitBadge.live(rule: ruleA, ruleStats: ruleStats),
-            AclRuleHitBadge.live(rule: ruleB, ruleStats: ruleStats),
-          ],
+  testWidgets(
+    'AclRuleHitBadge.matched skips rebuilding unchanged sibling rule',
+    (tester) async {
+      final ruleA = AclRule(
+        name: 'rule_a',
+        priority: 200,
+        protocol: AclProtocol.tcp,
+        ports: ['22'],
+        action: AclAction.allow,
+      );
+      final ruleB = AclRule(
+        name: 'rule_b',
+        priority: 100,
+        protocol: AclProtocol.udp,
+        ports: ['53'],
+        action: AclAction.allow,
+      );
+      final chains = [
+        AclChain(
+          name: 'inbound',
+          chainType: AclChainType.inbound,
+          rules: [ruleA, ruleB],
         ),
-      ),
-    );
+      ];
+      final ruleStats = signal<List<AclRuleStat>>([
+        AclRuleStat(rule: ruleA.copy(), packetCount: 1, byteCount: 100),
+        AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
+      ]);
+      final matched = computed(
+        () => matchAclRuleStats(chains, ruleStats.value),
+      );
+      Computed<AclRuleHitCount?> slot(int i) => computed(
+        () => switch (matched.value.statAt(0, i)) {
+          final s? => (packetCount: s.packetCount, byteCount: s.byteCount),
+          null => null,
+        },
+      )..peek();
+      final (hitA, hitB) = (slot(0), slot(1));
+      addTearDown(() {
+        hitA.dispose();
+        hitB.dispose();
+        matched.dispose();
+        ruleStats.dispose();
+      });
+      Badge badge(String text) => tester.widget<Badge>(
+        find.ancestor(of: find.text(text), matching: find.byType(Badge)),
+      );
 
-    final badgeBBefore = tester.widget<Badge>(
-      find.ancestor(
-        of: find.text('2 pkts · 200 B'),
-        matching: find.byType(Badge),
-      ),
-    );
-
-    ruleStats.value = [
-      AclRuleStat(rule: ruleA.copy(), packetCount: 9, byteCount: 900),
-      AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
-    ];
-    await tester.pump();
-
-    expect(find.text('9 pkts · 900 B'), findsOneWidget);
-    expect(
-      identical(
-        tester.widget<Badge>(
-          find.ancestor(
-            of: find.text('2 pkts · 200 B'),
-            matching: find.byType(Badge),
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: Column(
+            children: [
+              AclRuleHitBadge.matched(hitCount: hitA),
+              AclRuleHitBadge.matched(hitCount: hitB),
+            ],
           ),
         ),
-        badgeBBefore,
-      ),
-      isTrue,
-    );
-  });
+      );
+      final badgeBBefore = badge('2 pkts · 200 B');
+
+      ruleStats.value = [
+        AclRuleStat(rule: ruleA.copy(), packetCount: 9, byteCount: 900),
+        AclRuleStat(rule: ruleB.copy(), packetCount: 2, byteCount: 200),
+      ];
+      await tester.pump();
+      expect(find.text('9 pkts · 900 B'), findsOneWidget);
+      expect(identical(badge('2 pkts · 200 B'), badgeBBefore), isTrue);
+    },
+  );
 }
