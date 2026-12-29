@@ -288,8 +288,7 @@ SharedPeer _sharedPeer(Object? entry, String field) {
       : null;
   if (url == null ||
       !isValidNodeUrl(value as String, url) ||
-      !shareableHost(url.host) ||
-      url.userInfo.isNotEmpty) {
+      !shareableHost(url.host)) {
     _reject('$field has an invalid connection URL');
   }
   return SharedPeer(

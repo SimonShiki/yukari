@@ -23,10 +23,20 @@ final class NetworkCreateCommand extends Command<int> {
       ..addMultiOption('peer', help: 'Peer node URL (repeatable).')
       ..addMultiOption('listener', help: 'Local listener URI (repeatable).')
       ..addFlag('auto-start', negatable: false, help: 'Start on service boot.')
-      ..addOption('secret', help: 'Optional network secret.')
+      ..addOption(
+        'secret',
+        help:
+            'Deprecated: exposes the secret in process lists and shell '
+            'history. Use --secret-env or --secret-stdin instead.',
+      )
       ..addOption(
         'secret-env',
         help: 'Read network secret from the named environment variable.',
+      )
+      ..addFlag(
+        'secret-stdin',
+        negatable: false,
+        help: 'Read network secret from standard input.',
       );
   }
 
@@ -47,10 +57,24 @@ final class NetworkCreateCommand extends Command<int> {
     if (rest.length != 1) usageException('Expected exactly one <name>.');
     final rawSecret = argResults!.option('secret');
     final secretEnv = argResults!.option('secret-env');
-    if (rawSecret != null && secretEnv != null) {
-      usageException('Pass either --secret or --secret-env, not both.');
+    final secretStdin = argResults!.flag('secret-stdin');
+    final secretSources = [
+      rawSecret != null,
+      secretEnv != null,
+      secretStdin,
+    ].where((set) => set).length;
+    if (secretSources > 1) {
+      usageException(
+        'Pass at most one of --secret, --secret-env, or --secret-stdin.',
+      );
     }
     String? secret = rawSecret;
+    if (rawSecret != null) {
+      _ctx.err.writeln(
+        'Warning: --secret is deprecated and may expose secrets in process '
+        'lists and shell history; use --secret-env or --secret-stdin instead.',
+      );
+    }
     if (secretEnv != null) {
       secret = Platform.environment[secretEnv];
       if (secret == null) {
@@ -58,6 +82,13 @@ final class NetworkCreateCommand extends Command<int> {
           'Environment variable "$secretEnv" is not set.',
         );
       }
+    } else if (secretStdin) {
+      final rawInput = await _ctx.readSecretStdin();
+      final stripped = rawInput.replaceFirst(RegExp(r'\r?\n$'), '');
+      if (stripped.isEmpty) {
+        throw const ConfigInputException('No secret was provided on stdin.');
+      }
+      secret = stripped;
     }
 
     final listeners = argResults!.wasParsed('listener')

@@ -76,7 +76,6 @@ List<Node> nodesFromJson(Map<String, dynamic> json) {
         name: index == 0 ? name : '$name ($protocol)',
         url: Uri(
           scheme: NodeProtocol.values.byName(protocol).name,
-          userInfo: url.userInfo,
           host: host,
           port: port,
           path: url.host.isEmpty ? '' : url.path,

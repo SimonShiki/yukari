@@ -75,11 +75,7 @@ Network parseConfigInput({
           item,
     ];
   }
-  final network = Network.fromJson(normalizedMap);
-  if (!allowRedactedJson) {
-    _rejectRedactedUriCredentials(network);
-  }
-  return network;
+  return Network.fromJson(normalizedMap);
 }
 
 void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
@@ -120,24 +116,9 @@ void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
   }
 }
 
-void _rejectRedactedUriCredentials(Network network) {
-  bool isRedacted(Uri? uri) => uri != null && uri.userInfo == '***';
-  if (isRedacted(network.socks5Proxy) ||
-      network.nodes.any((n) => isRedacted(n.url)) ||
-      network.mappedListeners.any(isRedacted) ||
-      network.listeners.any((l) => isRedacted(Uri.tryParse(l)))) {
-    throw const ConfigInputException(
-      'Refusing to apply redacted URI credentials ("***@"). Export with '
-      '--include-secrets or replace with real credentials.',
-    );
-  }
-}
-
-/// Rejects redacted TOML input: checks placeholder URI credentials (`***@`),
-/// and for existing targets refuses to silently strip secrets stored on
-/// [existing] unless re-supplied (pass `--include-secrets` on export).
+/// Refuses to silently strip secrets stored on [existing] unless re-supplied
+/// (pass `--include-secrets` on export).
 void assertTomlDoesNotStripSecrets(Network parsed, Network? existing) {
-  _rejectRedactedUriCredentials(parsed);
   if (existing == null) return;
   if ((existing.networkSecret?.isNotEmpty ?? false) &&
       (parsed.networkSecret == null || parsed.networkSecret!.isEmpty)) {

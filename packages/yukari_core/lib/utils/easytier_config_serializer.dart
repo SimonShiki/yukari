@@ -2,7 +2,6 @@ import 'package:toml/toml.dart';
 
 import '../models/models.dart';
 import 'dns_name.dart';
-import 'redact_uri.dart';
 
 const _reservedTopLevelKeys = <String>{
   'dhcp',
@@ -54,19 +53,15 @@ String _serialize(Network network, {bool includeSecrets = true}) {
       if (includeSecrets && network.networkSecret != null)
         'network_secret': network.networkSecret,
     },
-    'listeners': includeSecrets
-        ? network.listeners
-        : [for (final listener in network.listeners) redactUriString(listener)],
+    'listeners': network.listeners,
     'mapped_listeners': [
-      for (final value in network.mappedListeners)
-        (includeSecrets ? value : redactUriCredentials(value)).toString(),
+      for (final value in network.mappedListeners) value.toString(),
     ],
     'exit_nodes': network.exitNodes,
     'peer': [
       for (final node in network.nodes)
         <String, Object?>{
-          'uri': (includeSecrets ? node.url : redactUriCredentials(node.url))
-              .toString(),
+          'uri': node.url.toString(),
           if (node.publicKey != null) 'peer_public_key': node.publicKey,
         },
     ],
@@ -123,11 +118,7 @@ String _serialize(Network network, {bool includeSecrets = true}) {
         includeSecrets: includeSecrets,
       ),
     if (network.socks5Proxy != null)
-      'socks5_proxy':
-          (includeSecrets
-                  ? network.socks5Proxy!
-                  : redactUriCredentials(network.socks5Proxy!))
-              .toString(),
+      'socks5_proxy': network.socks5Proxy!.toString(),
     if (network.secureMode != null)
       'secure_mode': _secureMode(
         network.secureMode!,

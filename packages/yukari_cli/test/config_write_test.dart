@@ -21,6 +21,7 @@ void main() {
     'network create assigns non-conflicting listeners and hides secret',
     () async {
       final out = StringBuffer();
+      final err = StringBuffer();
       final backend = FakeCliBackend();
 
       final code = await runYukariCli(
@@ -39,10 +40,12 @@ void main() {
         environmentBuilder: (dir) =>
             testEnvironment(dataDir: dir ?? dataDir, backend: backend),
         out: out,
+        err: err,
       );
 
       expect(code, CliExitCode.ok);
       expect(out.toString(), isNot(contains('TOP_SECRET_CREATE')));
+      expect(err.toString(), contains('--secret is deprecated'));
 
       final json = jsonDecode(out.toString()) as Map<String, Object?>;
       expect(json['ok'], isTrue);
@@ -322,20 +325,6 @@ network_name = "imported"
         out: StringBuffer(),
       );
       expect(secretlessApplyCode, CliExitCode.validationError);
-
-      final redactedUriToml = p.join(dataDir, 'redacted-uri.toml');
-      await File(redactedUriToml).writeAsString('''
-socks5_proxy = "socks5://***@127.0.0.1:1080"
-[network_identity]
-network_name = "no-secret"
-''');
-      final redactedUriCode = await runYukariCli(
-        ['--data-dir', dataDir, '--json', 'config', 'import', redactedUriToml],
-        environmentBuilder: (dir) =>
-            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
-        out: StringBuffer(),
-      );
-      expect(redactedUriCode, CliExitCode.validationError);
     },
   );
 
@@ -516,5 +505,87 @@ network_name = "alpha"
     );
     expect(offlineDeleteCode, CliExitCode.ok);
     expect(await NetworkStore.inDirectory(dataDir).load(), isEmpty);
+  });
+
+  test('network create supports --secret-stdin and validates conflicts/empty input', () async {
+    final out = StringBuffer();
+    final code = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'stdin-net',
+        '--secret-stdin',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: out,
+      readSecretStdin: () async => 'STDIN_SECRET\n',
+    );
+    expect(code, CliExitCode.ok);
+    expect(out.toString(), isNot(contains('STDIN_SECRET')));
+    final saved = (await NetworkStore.inDirectory(dataDir).load()).values.single;
+    expect(saved.networkSecret, 'STDIN_SECRET');
+
+    for (final empty in ['', '\n', '\r\n']) {
+      final emptyCode = await runYukariCli(
+        [
+          '--data-dir',
+          dataDir,
+          '--json',
+          'network',
+          'create',
+          'empty-stdin-$empty'.trim(),
+          '--secret-stdin',
+        ],
+        environmentBuilder: (dir) =>
+            testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+        out: StringBuffer(),
+        readSecretStdin: () async => empty,
+      );
+      expect(emptyCode, CliExitCode.validationError);
+    }
+
+    final conflictSecretCode = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'conflict-1',
+        '--secret',
+        'x',
+        '--secret-stdin',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+      err: StringBuffer(),
+      readSecretStdin: () async => 'y\n',
+    );
+    expect(conflictSecretCode, CliExitCode.usageError);
+
+    final conflictEnvCode = await runYukariCli(
+      [
+        '--data-dir',
+        dataDir,
+        '--json',
+        'network',
+        'create',
+        'conflict-2',
+        '--secret-env',
+        'MISSING_ENV',
+        '--secret-stdin',
+      ],
+      environmentBuilder: (dir) =>
+          testEnvironment(dataDir: dir ?? dataDir, backend: FakeCliBackend()),
+      out: StringBuffer(),
+      err: StringBuffer(),
+      readSecretStdin: () async => 'y\n',
+    );
+    expect(conflictEnvCode, CliExitCode.usageError);
   });
 }

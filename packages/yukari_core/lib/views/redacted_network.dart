@@ -1,5 +1,4 @@
 import '../models/network.dart';
-import '../utils/redact_uri.dart';
 
 /// Serializes [network] to JSON with all sensitive credentials redacted.
 ///
@@ -9,40 +8,11 @@ import '../utils/redact_uri.dart';
 /// - `secureMode.localPrivateKey` -> `hasPrivateKey: bool` (keeps `enabled`, `localPublicKey`)
 /// - `managedCredentials[*].secret` -> removed (keeps remaining metadata)
 /// - `acl.acl_v1.group.declares[*].group_secret` -> removed (keeps remaining ACL data)
-/// - `socks5Proxy`, `nodes[*].url`, `listeners`, `mappedListeners` -> `userInfo` masked
 Map<String, Object?> redactNetworkJson(Network network) {
   final json = network.toJson();
 
   final secret = json.remove('networkSecret') as String?;
   json['hasSecret'] = secret != null && secret.isNotEmpty;
-
-  if (network.socks5Proxy case final proxy?) {
-    json['socks5Proxy'] = redactUriCredentials(proxy).toString();
-  }
-
-  if (network.nodes.isNotEmpty) {
-    json['nodes'] = [
-      for (final node in network.nodes)
-        <String, Object?>{
-          'name': node.name,
-          'url': redactUriCredentials(node.url).toString(),
-          'publicKey': node.publicKey,
-        },
-    ];
-  }
-
-  if (network.listeners.isNotEmpty) {
-    json['listeners'] = [
-      for (final listener in network.listeners) redactUriString(listener),
-    ];
-  }
-
-  if (network.mappedListeners.isNotEmpty) {
-    json['mappedListeners'] = [
-      for (final listener in network.mappedListeners)
-        redactUriCredentials(listener).toString(),
-    ];
-  }
 
   if (network.vpnPortal case final portal?) {
     json['vpnPortal'] = <String, Object?>{

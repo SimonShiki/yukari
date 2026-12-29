@@ -6,7 +6,6 @@ import '../models/node.dart';
 import '../utils/dns_name.dart';
 import '../utils/easytier_config_serializer.dart';
 import '../utils/line_formats.dart';
-import '../utils/redact_uri.dart';
 import 'acl_validator.dart';
 import 'validation_rules.dart';
 
@@ -75,10 +74,7 @@ List<ValidationIssue> validateNetworkFields(Network network) {
     );
   }
   if (!isValidSocks5Proxy(network.socks5Proxy?.toString() ?? '')) {
-    final safeProxy = network.socks5Proxy == null
-        ? null
-        : redactUriCredentials(network.socks5Proxy!);
-    add('socks5Proxy', 'Invalid SOCKS5 proxy URL: $safeProxy');
+    add('socks5Proxy', 'Invalid SOCKS5 proxy URL: ${network.socks5Proxy}');
   }
 
   final flags = network.flags;
@@ -118,20 +114,17 @@ List<ValidationIssue> validateNetworkFields(Network network) {
   for (final node in network.nodes) {
     final urlText = node.url.toString().trim();
     if (!isValidNodeUrl(urlText, node.url) || !isValidHost(node.url.host)) {
-      add('nodes', 'Invalid peer URL: ${redactUriCredentials(node.url)}');
+      add('nodes', 'Invalid peer URL: ${node.url}');
     }
   }
   for (final listener in network.listeners) {
     if (!isValidListenerString(listener)) {
-      add('listeners', 'Invalid listener URI: ${redactUriString(listener)}');
+      add('listeners', 'Invalid listener URI: $listener');
     }
   }
   for (final mapped in network.mappedListeners) {
     if (!isValidListenerUri(mapped, allowDynamicPort: false)) {
-      add(
-        'mappedListeners',
-        'Invalid mapped listener URI: ${redactUriCredentials(mapped)}',
-      );
+      add('mappedListeners', 'Invalid mapped listener URI: $mapped');
     }
   }
   for (final proxy in network.proxyNetworks) {

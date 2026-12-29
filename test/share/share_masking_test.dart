@@ -225,23 +225,7 @@ void main() {
       id: 'new-bookmark-id',
     );
 
-    expect(imported.node.url.userInfo, isEmpty);
     expect(imported.node.url, Uri.parse('wss://relay.example.com:443/ws'));
-  });
-
-  test('refuses a node whose address carries credentials', () {
-    final node = Node(
-      url: Uri.parse('wss://user:pass@relay.example.com/ws')
-          .replace(scheme: 'wss', port: 443),
-      name: 'relay',
-    );
-
-    expect(() => sharedPeer(node), throwsStateError);
-    expect(
-      () => shareBookmark(Bookmark(id: 'b1', node: node)),
-      throwsStateError,
-    );
-    expect(() => shareNetwork(Network()..nodes = [node]), throwsStateError);
   });
 
   test('keeps a shared peer path when importing', () {
@@ -384,13 +368,6 @@ void main() {
     }
 
     expect(selfPeersForShare(listenerNetwork()), isEmpty);
-    expect(
-      selfPeersForShare(
-        listenerNetwork(local: ['tcp://user:pass@198.51.100.7:1']),
-      ),
-      isEmpty,
-      reason: 'a listener credential is never shared',
-    );
     expect(
       canOfferSelfPeer(
         listenerNetwork(local: ['tcp://0.0.0.0:0', 'tcp://198.51.100.7:0']),

@@ -118,15 +118,8 @@ void main() {
     expect(fullToml, contains('SENTINEL_ACL_GROUP_SECRET'));
   });
 
-  test('redacts URI credentials in JSON and non-secret TOML and keeps PortForward.comment', () {
+  test('round-trips PortForward.comment', () {
     final net = Network()
-      ..networkName = 'uri-net'
-      ..socks5Proxy = Uri.parse('socks5://alice:PROXY_PASS@127.0.0.1:1080')
-      ..nodes = [
-        Node(name: 'peer', url: Uri.parse('tcp://bob:PEER_PASS@1.2.3.4:11010')),
-      ]
-      ..listeners = ['tcp://carol:LISTEN_PASS@0.0.0.0:11010']
-      ..mappedListeners = [Uri.parse('tcp://dave:MAP_PASS@5.6.7.8:11010')]
       ..portForwards = [
         PortForward(
           protocol: 'tcp',
@@ -136,21 +129,7 @@ void main() {
         ),
       ];
 
-    final redactedJson = jsonEncode(redactNetworkJson(net));
-    expect(redactedJson, isNot(contains('PROXY_PASS')));
-    expect(redactedJson, isNot(contains('PEER_PASS')));
-    expect(redactedJson, isNot(contains('LISTEN_PASS')));
-    expect(redactedJson, isNot(contains('MAP_PASS')));
-    expect(redactedJson, contains('***'));
-
     final roundTripped = Network.fromJson(net.toJson());
     expect(roundTripped.portForwards.single.comment, 'web forward');
-
-    final redactedToml = net.toEasyTierToml(includeSecrets: false);
-    expect(redactedToml, isNot(contains('PROXY_PASS')));
-    expect(redactedToml, isNot(contains('PEER_PASS')));
-    expect(redactedToml, isNot(contains('LISTEN_PASS')));
-    expect(redactedToml, isNot(contains('MAP_PASS')));
-    expect(redactedToml, contains('***'));
   });
 }

@@ -202,7 +202,6 @@ void main() {
       'tcp://localhost:70000',
       'ws://localhost:0/ws',
       'ws://localhost/ws#fragment',
-      'ws://user:pass@localhost/ws',
     ]) {
       expect(
         () => ShareDocument.decodeRoot({

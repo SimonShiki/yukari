@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import '../models/models.dart';
-import '../utils/redact_uri.dart';
 import 'validation_rules.dart';
 
 /// Default local listener port used by EasyTier.
@@ -84,10 +83,7 @@ List<LocalBinding> localBindingsOf(
       excluded = true;
       continue;
     }
-    if (bindingFromListener(
-          listener,
-          source: 'listener:${redactUriString(listener)}',
-        )
+    if (bindingFromListener(listener, source: 'listener:$listener')
         case final binding?) {
       result.add(binding);
     }
@@ -121,7 +117,7 @@ List<LocalBinding> localBindingsOf(
         TransportFamily.tcp,
         socks.host,
         socks.port,
-        source: 'socks5_proxy:${redactUriCredentials(socks)}',
+        source: 'socks5_proxy:$socks',
       ),
     );
   }

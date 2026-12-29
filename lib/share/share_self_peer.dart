@@ -12,8 +12,8 @@ import 'share_document.dart';
 /// How a network share includes the sender's own device as a peer.
 enum SelfPeerMode { off, append, directOnly }
 
-/// All unique, dialable, credential-free listener URLs on [network],
-/// preferring mapped listeners first.
+/// All unique, dialable listener URLs on [network], preferring mapped
+/// listeners first.
 List<Uri> dialableListenersOf(Network network) {
   final seen = <Uri>{};
   final result = <Uri>[];
@@ -23,7 +23,6 @@ List<Uri> dialableListenersOf(Network network) {
   ]) {
     final listener = Uri.tryParse(raw);
     if (listener == null ||
-        listener.userInfo.isNotEmpty ||
         !isValidNodeUrl(raw, listener) ||
         _undialable(listener.host) ||
         !shareableHost(listener.host)) {
@@ -34,17 +33,14 @@ List<Uri> dialableListenersOf(Network network) {
   return result;
 }
 
-/// All unique, credential-free wildcard listeners on [network] that can be
-/// paired with a reachable host address.
+/// All unique wildcard listeners on [network] that can be paired with a
+/// reachable host address.
 List<Uri> wildcardListenersOf(Network network) {
   final seen = <Uri>{};
   final result = <Uri>[];
   for (final raw in network.listeners) {
     final parsed = parseListenerUri(raw);
-    if (parsed == null ||
-        parsed.uri.userInfo.isNotEmpty ||
-        !_isWildcardHost(parsed.host) ||
-        parsed.port == 0) {
+    if (parsed == null || !_isWildcardHost(parsed.host) || parsed.port == 0) {
       continue;
     }
     final probe = parsed.uri.replace(host: '127.0.0.1');

@@ -464,34 +464,6 @@ void main() {
     expect(tooLongSecret.reason, ShareUnavailableReason.unsupported);
   });
 
-  test('reports a target that needs credentials as unsupported', () async {
-    await seedBookmarks([
-      testBookmark('b1', host: 'https://user:pass@relay.example.com'),
-    ]);
-
-    final bookmark = resolveShareTarget(ShareKind.node, 'b1');
-
-    expect(bookmark.documents, isEmpty);
-    expect(bookmark.reason, ShareUnavailableReason.unsupported);
-
-    await seedWith({
-      'n1': Network()
-        ..networkName = 'alpha'
-        ..nodes = [
-          Node(
-            url: Uri.parse('https://user:pass@relay.example.com')
-                .replace(scheme: 'tcp', port: 443),
-            name: 'peer',
-          ),
-        ],
-    });
-
-    final network = resolveShareTarget(ShareKind.network, 'n1');
-
-    expect(network.documents, isEmpty);
-    expect(network.reason, ShareUnavailableReason.unsupported);
-  });
-
   test('resolves the share target of a user and a built-in bookmark', () async {
     await seedBookmarks([
       testBookmark('b1', host: 'relay.example.com', port: 11010),

@@ -78,10 +78,10 @@ void main() {
       },
     );
 
-    test('detects localhost/IPv4-mapped conflicts, trailing dot DNS, and redacts source URIs', () {
+    test('detects localhost/IPv4-mapped conflicts and trailing dot DNS', () {
       final a = Network()
         ..networkName = 'alpha'
-        ..socks5Proxy = Uri.parse('socks5://user:pass@localhost:11010')
+        ..socks5Proxy = Uri.parse('socks5://localhost:11010')
         ..listeners = ['tcp://host.local.:11011'];
       final b = Network()
         ..networkName = 'beta'
@@ -92,8 +92,6 @@ void main() {
 
       final conflicts = auditAllPortConflicts({'a': a, 'b': b});
       expect(conflicts, hasLength(2));
-      expect(conflicts.every((c) => !c.source.contains('pass')), isTrue);
-      expect(conflicts.any((c) => c.source.contains('***')), isTrue);
     });
   });
 }

@@ -23,6 +23,7 @@ Future<int> runYukariCli(
   StringSink? out,
   StringSink? err,
   StreamChannel<String>? mcpChannel,
+  Future<String> Function()? readSecretStdin,
 }) async {
   final outSink = out ?? stdout;
   final errSink = err ?? stderr;
@@ -32,6 +33,7 @@ Future<int> runYukariCli(
     out: outSink,
     err: errSink,
     mcpChannel: mcpChannel,
+    readSecretStdin: readSecretStdin,
   );
 
   final runner =

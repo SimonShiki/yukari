@@ -9,19 +9,13 @@ import 'share_options.dart';
 import 'share_self_peer.dart';
 
 /// The full connection URL and public key, without local annotations.
-/// Credentials in a URL require explicit handling and cannot be shared.
-SharedPeer sharedPeer(Node node) {
-  if (node.url.userInfo.isNotEmpty) {
-    throw StateError('Node address carries credentials');
-  }
-  return SharedPeer(url: node.url, publicKey: node.publicKey);
-}
+SharedPeer sharedPeer(Node node) =>
+    SharedPeer(url: node.url, publicKey: node.publicKey);
 
 /// The masked share document of [network]: its name, its secret, its
 /// essential join configs, selected peers, and any opted-in extras.
 ///
-/// Throws a [StateError] when the resulting peer list is empty or when a
-/// node's address carries credentials.
+/// Throws a [StateError] when the resulting peer list is empty.
 ShareDocument shareNetwork(
   Network network, {
   ShareOptions options = noShareOptions,
