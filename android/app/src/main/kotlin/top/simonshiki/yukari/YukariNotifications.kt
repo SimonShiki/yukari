@@ -49,9 +49,8 @@ object YukariNotifications {
             ?: Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-        val stop = Intent(context, MainActivity::class.java).apply {
-            action = SystemUiChannel.STOP_ACTION
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        val stop = Intent(context, SystemUiActionReceiver::class.java).apply {
+            action = SystemUiActionReceiver.ACTION_STOP
         }
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle(title)
@@ -63,7 +62,7 @@ object YukariNotifications {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, stopLabel, pending(context, STOP_REQUEST, stop))
+            .addAction(0, stopLabel, pendingBroadcast(context, STOP_REQUEST, stop))
             .build()
     }
 
@@ -100,6 +99,14 @@ object YukariNotifications {
 
     private fun pending(context: Context, requestCode: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun pendingBroadcast(context: Context, requestCode: Int, intent: Intent): PendingIntent =
+        PendingIntent.getBroadcast(
             context,
             requestCode,
             intent,

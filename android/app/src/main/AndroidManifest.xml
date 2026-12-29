@@ -72,6 +72,10 @@
                 android:value="true" />
         </service>
 
+        <receiver
+            android:name=".SystemUiActionReceiver"
+            android:exported="false" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

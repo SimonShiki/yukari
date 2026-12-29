@@ -9,16 +9,16 @@ import android.os.Build
 import android.service.quicksettings.TileService
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
 
 /**
  * Carries the tile and notification state from Flutter to the system UI, and
  * their taps back to Flutter.
  *
- * The channel only exists while the Flutter engine does. The tile and the
- * notification's Stop action first try [dispatch]; when no engine can take the
- * action they start [MainActivity] with it pending, so the control paths stay
- * in Dart either way. Dart may also ask for [MainActivity] when a background
- * start needs the foreground, with the same detached control path.
+ * The channel only exists while the Flutter engine does. The tile first tries
+ * [dispatch]; when no engine can take the action it starts [MainActivity] with
+ * a single-use launch token. Notification Stop goes through the unexported
+ * [SystemUiActionReceiver].
  */
 class SystemUiChannel(
     private val activity: Activity,
@@ -28,25 +28,29 @@ class SystemUiChannel(
     companion object {
         const val CHANNEL = "top.simonshiki.yukari/system"
 
-        /** The notification's Stop action, which the activity receives. */
-        const val STOP_ACTION = "top.simonshiki.yukari.action.STOP"
-
-        /** The action a launch from the tile or the notification carries. */
-        const val EXTRA_ACTION = "top.simonshiki.yukari.extra.ACTION"
-
-        /**
-         * When that action was asked for. Android re-delivers a launch intent
-         * when it recreates the activity, and a stale toggle must not run.
-         */
-        const val EXTRA_ACTION_AT = "top.simonshiki.yukari.extra.ACTION_AT"
-
         /** The tap came from the tile, so the app may be in the background. */
         const val SOURCE_TILE = "tile"
 
         /** The app was brought forward to run the action, so it may ask. */
         const val SOURCE_INTENT = "intent"
 
+        private const val EXTRA_ACTION_TOKEN = "top.simonshiki.yukari.extra.ACTION_TOKEN"
         private const val NOTIFICATION_PERMISSION_REQUEST = 1002
+
+        private data class PendingLaunch(
+            val token: String,
+            val action: String,
+            val at: Long,
+        ) {
+            fun toPendingMap(): Map<String, Any?> = mapOf(
+                "action" to action,
+                "source" to SOURCE_INTENT,
+                "at" to at,
+            )
+        }
+
+        @Volatile
+        private var pendingLaunch: PendingLaunch? = null
 
         @Volatile
         private var current: SystemUiChannel? = null
@@ -73,15 +77,17 @@ class SystemUiChannel(
         }
 
         /** The intent that brings the app up with [action] pending. */
-        fun launchIntent(context: Context, action: String): Intent =
-            Intent(context, MainActivity::class.java).apply {
+        fun launchIntent(context: Context, action: String): Intent {
+            val token = UUID.randomUUID().toString()
+            pendingLaunch = PendingLaunch(token, action, System.currentTimeMillis())
+            return Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(EXTRA_ACTION, action)
-                putExtra(EXTRA_ACTION_AT, System.currentTimeMillis())
+                putExtra(EXTRA_ACTION_TOKEN, token)
             }
+        }
     }
 
-    private var pendingAction: Map<String, Any?>? = pendingOf(initialIntent)
+    private var pendingAction: Map<String, Any?>? = takeAction(initialIntent)?.toPendingMap()
     private var permissionResult: MethodChannel.Result? = null
 
     init {
@@ -91,11 +97,9 @@ class SystemUiChannel(
 
     /** Runs the action an intent brought the activity to the front with. */
     fun handleIntent(intent: Intent?) {
-        val action = actionOf(intent) ?: return
-        if (!dispatch(action, SOURCE_INTENT)) {
-            pendingAction = pendingOf(intent)
-        } else {
-            consumeAction(intent)
+        val launch = takeAction(intent) ?: return
+        if (!dispatch(launch.action, SOURCE_INTENT)) {
+            pendingAction = launch.toPendingMap()
         }
     }
 
@@ -176,38 +180,18 @@ class SystemUiChannel(
         )
     }
 
-    private fun actionOf(intent: Intent?): String? = when {
-        intent == null -> null
-        (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 -> null
-        intent.action == STOP_ACTION -> "stop"
-        intent.action == TileService.ACTION_QS_TILE_PREFERENCES -> "open"
-        else -> intent.getStringExtra(EXTRA_ACTION)
-    }
-
-    private fun consumeAction(intent: Intent?) {
-        if (intent == null) return
-        intent.removeExtra(EXTRA_ACTION)
-        if (intent.action == STOP_ACTION ||
-            intent.action == TileService.ACTION_QS_TILE_PREFERENCES
-        ) {
+    private fun takeAction(intent: Intent?): PendingLaunch? {
+        if (intent == null) return null
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+        if (intent.action == TileService.ACTION_QS_TILE_PREFERENCES) {
             intent.action = null
+            return PendingLaunch("", "open", System.currentTimeMillis())
         }
-    }
-
-    /** The pending action Flutter runs, and when the system was asked for it. */
-    private fun pendingOf(intent: Intent?): Map<String, Any?>? {
-        val isTilePrefs = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
-        val action = actionOf(intent) ?: return null
-        consumeAction(intent)
-        return mapOf(
-            "action" to action,
-            "source" to SOURCE_INTENT,
-            "at" to if (isTilePrefs) {
-                System.currentTimeMillis()
-            } else {
-                (intent?.getLongExtra(EXTRA_ACTION_AT, 0L) ?: 0L)
-            },
-        )
+        val token = intent.getStringExtra(EXTRA_ACTION_TOKEN) ?: return null
+        intent.removeExtra(EXTRA_ACTION_TOKEN)
+        val launch = pendingLaunch?.takeIf { it.token == token } ?: return null
+        pendingLaunch = null
+        return launch
     }
 
     /**
