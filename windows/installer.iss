@@ -41,4 +41,4 @@ Name: "{autoprograms}\Yukari"; Filename: "{app}\yukari.exe"
 Name: "{autodesktop}\Yukari"; Filename: "{app}\yukari.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\yukari.exe"; Description: "{cm:LaunchProgram,Yukari}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\yukari.exe"; Description: "{cm:LaunchProgram,Yukari}"; Flags: nowait postinstall skipifsilent runasoriginaluser
