@@ -42,9 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(M3EMenuPanel), findsOneWidget);
-    final menu = tester.getRect(
-      find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
-    );
+    final menu = tester.getRect(find.byType(M3EMenuPanel));
     // Not the screen top-left, and not some stale pointer position: the menu
     // hangs under the row it was opened from.
     expect(menu.topLeft, isNot(Offset.zero));

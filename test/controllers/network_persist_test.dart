@@ -98,12 +98,7 @@ void main() {
       expect(ok, isFalse);
       expect((await persisted('n1')).hostname, isNull);
       expect(backend.collects, 0);
-      expect(
-        messages.single,
-        contains(
-          strings.controllerNetworkPatch('alpha', 'Bad state: rpc boom'),
-        ),
-      );
+      expect(messages.single, allOf(contains('alpha'), contains('rpc boom')));
     },
   );
 

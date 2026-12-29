@@ -131,14 +131,6 @@ void main() {
     expect(find.text('peer-a'), findsOneWidget);
     expect(find.text('10.144.0.2/24'), findsOneWidget);
     expect(flagOf(tester, strings.networkIpv4, (f) => f.enabled), isTrue);
-    final nameField = tester.widget<TextField>(
-      find.descendant(
-        of: field(strings.networkName),
-        matching: find.byType(TextField),
-      ),
-    );
-    expect(nameField.decoration?.filled, isNot(true));
-    expect(nameField.decoration?.border, isA<OutlineInputBorder>());
   });
 
   testWidgets('an unknown id shows the not-found state', (tester) async {

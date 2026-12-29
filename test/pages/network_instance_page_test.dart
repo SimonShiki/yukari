@@ -910,11 +910,18 @@ void main() {
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
 
-      // AppBar stays clean with no duplicate QR icon even when secureMode is on.
+      // AppBar stays clean with no duplicate QR action even when secureMode is on.
       expect(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.byIcon(Icons.qr_code_2_rounded),
+          matching: find.byTooltip(strings.cardShareQr),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip(strings.credentialShowQr),
         ),
         findsNothing,
       );

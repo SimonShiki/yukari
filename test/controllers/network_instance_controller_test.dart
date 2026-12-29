@@ -339,7 +339,9 @@ void main() {
 
         final relayed = cards[2];
         expect(relayed.lease, isNull);
-        expect(relayed.tags.first.label, 'Credential');
+        expect(relayed.tags, isNotEmpty);
+        expect(relayed.tags.first.label, isNotEmpty);
+        expect(relayed.tags.first.label, isNot(contains('guest-1')));
 
         expect(controller.unmatchedCredentials.value.map((c) => c.id), [
           'guest-pending',

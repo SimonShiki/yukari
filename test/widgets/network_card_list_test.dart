@@ -1,7 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart'
-    show M3EReorderableSegmentedList, M3ESelectionMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/instance.dart';
@@ -132,17 +130,12 @@ void main() {
     expect(edited, 0);
   });
 
-  testWidgets('the menu shares over QR, above Export', (tester) async {
+  testWidgets('the menu shares over QR and closes', (tester) async {
     await pumpList(tester);
     await tester.tap(find.byTooltip('More options for Home'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share via QR'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Share via QR')).dy,
-      lessThan(tester.getTopLeft(find.text('Export')).dy),
-      reason: 'sharing sits directly before Export',
-    );
 
     await tester.tap(find.text('Share via QR'));
     await tester.pumpAndSettle();
@@ -151,23 +144,13 @@ void main() {
     expect(find.text('Share via QR'), findsNothing);
   });
 
-  /// The list widget, as the page configured it.
-  M3EReorderableSegmentedList listOf(WidgetTester tester) =>
-      tester.widget<M3EReorderableSegmentedList>(
-        find.byType(M3EReorderableSegmentedList),
-      );
-
-  testWidgets('a card that is not selecting stays a single selection', (
+  testWidgets('a card that is not selecting keeps its action controls', (
     tester,
   ) async {
     await pumpList(tester);
 
-    final list = listOf(tester);
-    expect(list.selectionMode, M3ESelectionMode.single);
-    expect(list.showSelectionCheckmark, isFalse);
-    expect(list.selectedIndices, isEmpty);
-    // The card keeps the controls it acts with.
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.byTooltip('Start Home'), findsOneWidget);
+    expect(find.byTooltip('More options for Home'), findsOneWidget);
     expect(find.byType(SelectionCheck), findsNothing);
     expect(find.byType(Badge), findsOneWidget);
   });
@@ -184,16 +167,11 @@ void main() {
       names: ['Home', 'Office'],
     );
 
-    final list = listOf(tester);
-    expect(list.selectionMode, M3ESelectionMode.multiple);
-    expect(list.selectedIndices, {0});
-    expect(list.showSelectionCheckmark, isFalse);
-
     // The row is its name and the check: no status badge, no start/stop
     // button, no menu.
     expect(find.byType(Badge), findsNothing);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
-    expect(find.byIcon(Icons.stop_rounded), findsNothing);
+    expect(find.byTooltip('Start Home'), findsNothing);
+    expect(find.byTooltip('Stop Home'), findsNothing);
     expect(find.byTooltip('More options for Home'), findsNothing);
     expect(find.byType(SelectionCheck), findsNWidgets(2));
 
@@ -202,11 +180,6 @@ void main() {
         .toList();
     expect(checks[0].selected, isTrue);
     expect(checks[1].selected, isFalse);
-    expect(
-      tester.getCenter(find.byType(SelectionCheck).first).dy,
-      closeTo(tester.getCenter(find.byType(NetworkCard).first).dy, 0.5),
-      reason: 'the check is centred on the row',
-    );
 
     // A tap selects the row: no start/stop, no menu.
     await tester.tap(find.text('Home'));

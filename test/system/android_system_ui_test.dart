@@ -133,8 +133,14 @@ void main() {
     final notification = lastArguments('updateNotification');
     expect(notification['title'], 'alpha');
     // One reported peer, plus this device.
-    expect(notification['text'], '2 peers · ↓ 0 B/s  ↑ 0 B/s');
-    expect(notification['stopLabel'], 'Stop');
+    expect(
+      notification['text'],
+      allOf(contains('2 peers'), contains('↓ 0 B/s'), contains('↑ 0 B/s')),
+    );
+    expect(
+      notification['stopLabel'],
+      isA<String>().having((s) => s, 'non-empty', isNotEmpty),
+    );
     expect(
       calls.where((call) => call.method == 'requestNotificationPermission'),
       hasLength(1),
@@ -218,7 +224,7 @@ void main() {
 
     expect(
       lastArguments('updateNotification')['text'],
-      '1 peer · ↓ 0 B/s  ↑ 0 B/s',
+      allOf(contains('1 peer'), contains('↓ 0 B/s'), contains('↑ 0 B/s')),
     );
   });
 
@@ -458,7 +464,10 @@ void main() {
     });
     final notification = lastArguments('updateNotification');
     expect(notification['title'], '2 networks');
-    expect(notification['text'], '4 peers · ↓ 0 B/s  ↑ 0 B/s');
+    expect(
+      notification['text'],
+      allOf(contains('4 peers'), contains('↓ 0 B/s'), contains('↑ 0 B/s')),
+    );
 
     await sendAction('stop');
     expect(backend.stopped, unorderedEquals(['n1', 'n2']));

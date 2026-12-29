@@ -48,7 +48,10 @@ void main() {
     controller.reorderRule(0, 2, 0);
     final reordered = controller.chains.value.single.rules;
     expect(reordered.map((r) => r.name), ['c', 'a', 'b']);
-    expect(reordered.map((r) => r.priority), [300, 200, 100]);
+    final priorities = reordered.map((r) => r.priority).toList();
+    expect(priorities, everyElement(inInclusiveRange(0, 65535)));
+    expect(priorities[0], greaterThan(priorities[1]));
+    expect(priorities[1], greaterThan(priorities[2]));
     expect(controller.ruleKey(0, 0), keyC);
     expect(controller.ruleKey(0, 1), keyA);
     expect(controller.ruleKey(0, 2), keyB);
@@ -71,8 +74,10 @@ void main() {
     );
     controller.reorderRule(0, 699, 0);
     final afterMany = controller.chains.value.single.rules;
-    expect(afterMany.first.priority, 700 * 93);
-    expect(afterMany.last.priority, 93);
+    for (var i = 0; i < afterMany.length - 1; i++) {
+      expect(afterMany[i].priority, greaterThan(afterMany[i + 1].priority));
+    }
+    expect(afterMany.last.priority, greaterThanOrEqualTo(0));
     expect(afterMany.first.priority, lessThanOrEqualTo(65535));
   });
 

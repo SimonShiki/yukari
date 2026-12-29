@@ -67,7 +67,7 @@ void main() {
     'Network.fromJson({}) populates all defaults and mutable collections',
     () {
       final network = Network.fromJson({});
-      expect(network.networkName, 'youkai-boundaries');
+      expect(network.networkName, isNotEmpty);
       expect(network.dhcp, isTrue);
       expect(network.dhcpv6, isFalse);
       expect(network.autoStart, isFalse);

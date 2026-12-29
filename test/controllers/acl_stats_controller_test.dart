@@ -29,8 +29,14 @@ class _FlakyAclBackend extends FakeBackend {
 
 void main() {
   test('formatAclHitCount formats packets and bytes with byte_units', () {
-    expect(formatAclHitCount(0, 0, strings), '0 pkts · 0 B');
-    expect(formatAclHitCount(12, 2048, strings), '12 pkts · 2.0 KB');
+    expect(
+      formatAclHitCount(0, 0, strings),
+      allOf(contains('0'), contains('0 B')),
+    );
+    expect(
+      formatAclHitCount(12, 2048, strings),
+      allOf(contains('12'), contains('2.0 KB')),
+    );
   });
 
   test('matchAclRuleStats supports exact, unnamed, fallback, and unmatched matching', () {
@@ -286,7 +292,14 @@ void main() {
 
   test('zh strings format rule hits cleanly', () {
     final zh = lookupAppLocalizations(const Locale('zh'));
-    expect(formatAclHitCount(4, 1536, zh), '4 包 · 1.5 KB');
+    expect(
+      formatAclHitCount(4, 1536, zh),
+      allOf(
+        contains('4'),
+        contains('1.5 KB'),
+        isNot(formatAclHitCount(4, 1536, strings)),
+      ),
+    );
   });
 
   test(

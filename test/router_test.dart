@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/pages/about/about_page.dart';
@@ -59,9 +60,10 @@ void main() {
     await pumpApp(tester, size: const Size(400, 780));
 
     expect(find.byType(AboutPage), findsOneWidget);
-    expect(find.text('About'), findsOneWidget);
-    expect(find.text('Source code'), findsOneWidget);
-    expect(find.text('View licenses'), findsOneWidget);
+    expect(
+      GoRouterState.of(tester.element(find.byType(AboutPage))).uri.path,
+      '/about',
+    );
     expect(find.byType(NavigationBar), findsNothing);
     expect(pageController(tester).page, 0.0);
   });
@@ -265,22 +267,16 @@ void main() {
         matching: find.byType(NetworkCreateMenu, skipOffstage: false),
       );
       final barBefore = tester.getRect(find.byType(NavigationBar));
-      final fabBefore = tester.getRect(fabFinder);
 
       await tester.tap(find.text('alpha'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Mid-transition the bottom bar is still mounted and sliding down, while
-      // the list page's FAB stays anchored at its original vertical position.
+      // Mid-transition the bottom bar is still mounted and sliding down.
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(
         tester.getRect(find.byType(NavigationBar)).top,
         greaterThan(barBefore.top),
-      );
-      expect(
-        tester.getRect(fabFinder).center.dy,
-        closeTo(fabBefore.center.dy, 0.5),
       );
 
       await tester.pumpAndSettle();
@@ -290,11 +286,9 @@ void main() {
       await tester.pump();
       expect(find.byType(NavigationBar), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(tester.getRect(find.byType(NavigationBar)), barBefore);
-      expect(
-        tester.getRect(fabFinder).center.dy,
-        closeTo(fabBefore.center.dy, 0.5),
-      );
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NetworksPage), findsOneWidget);
+      expect(fabFinder, findsOneWidget);
     },
   );
 
@@ -365,10 +359,14 @@ void main() {
       await pumpApp(tester, theme: appTheme());
 
       expect(find.byType(ThemingPage), findsOneWidget);
+      expect(
+        GoRouterState.of(tester.element(find.byType(ThemingPage))).uri.path,
+        '/settings/theming',
+      );
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       // The page itself can turn system colors off.
-      expect(find.text('Use system color'), findsOneWidget);
+      expect(find.text(strings.settingsUseSystemColor), findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -383,23 +381,23 @@ void main() {
       appRouter.go('/settings');
       await pumpApp(tester, theme: appTheme());
 
-      expect(find.text('Use system color'), findsNothing);
+      expect(find.text(strings.settingsUseSystemColor), findsNothing);
 
       // The Interface section sits below the fold on a phone-sized settings
       // page.
-      await tester.ensureVisible(find.text('Theme settings'));
+      await tester.ensureVisible(find.text(strings.settingsThemeSettings));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Theme settings'));
+      await tester.tap(find.text(strings.settingsThemeSettings));
       await tester.pumpAndSettle();
       expect(find.byType(ThemingPage), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.text('Use system color'), findsOneWidget);
+      expect(find.text(strings.settingsUseSystemColor), findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(ThemingPage), findsNothing);
-      expect(find.text('Use system color'), findsNothing);
-      expect(find.text('Theme settings'), findsOneWidget);
+      expect(find.text(strings.settingsUseSystemColor), findsNothing);
+      expect(find.text(strings.settingsThemeSettings), findsOneWidget);
     });
 
     testWidgets('a wide window keeps the rail visible on theming route', (
@@ -614,14 +612,18 @@ void main() {
       // narrows the list to it.
       await tester.enterText(find.byType(SearchBar), 'Alpha');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('More options for Alpha'));
+      await tester.tap(find.byTooltip(strings.cardMoreOptions('Alpha')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Share'));
+      await tester.tap(find.text(strings.bookmarksShare));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show QR code'));
+      await tester.tap(find.text(strings.bookmarksShowQr));
       await tester.pumpAndSettle();
 
       expect(find.byType(QrShareSendPage), findsOneWidget);
+      expect(
+        GoRouterState.of(tester.element(find.byType(QrShareSendPage))).uri.path,
+        startsWith('/share/send/'),
+      );
       expect(find.byType(BookmarksPage), findsNothing);
       expect(find.byType(NavigationBar), findsNothing);
 

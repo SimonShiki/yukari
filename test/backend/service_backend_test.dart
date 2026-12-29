@@ -570,10 +570,7 @@ void main() {
       runtime.recoverError = StateError('resolv.conf locked');
       await serve();
       expect(runtime.recoverCalls, 1);
-      expect(
-        logs.any((l) => l.contains('Could not recover system DNS')),
-        isTrue,
-      );
+      expect(logs.any((l) => l.contains('resolv.conf locked')), isTrue);
     },
   );
 

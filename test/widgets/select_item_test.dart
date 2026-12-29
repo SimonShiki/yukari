@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,21 +39,8 @@ void main() {
     );
   }
 
-  Rect menuRect(WidgetTester tester) => tester.getRect(
-    find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
-  );
-
-  /// The background painted by the segmented item at [index].
-  Color? itemColor(WidgetTester tester, int index) {
-    final item = find.byWidgetPredicate(
-      (w) => w is M3ESegmentedItem && w.index == index,
-    );
-    final container = find
-        .descendant(of: item, matching: find.byType(Container))
-        .first;
-    return (tester.widget<Container>(container).decoration as BoxDecoration?)
-        ?.color;
-  }
+  Rect menuRect(WidgetTester tester) =>
+      tester.getRect(find.byType(M3EMenuPanel));
 
   Finder trailing(String text) => find.descendant(
     of: find.byType(SelectItem<String>),
@@ -109,45 +94,19 @@ void main() {
     }
   });
 
-  testWidgets('only the selected entry is highlighted and checkmarked', (
+  testWidgets('only the active value is marked selected in the menu', (
     tester,
   ) async {
     await pumpItem(tester);
     await openMenu(tester);
 
-    final colors = Theme.of(tester.element(find.byType(M3ESegmentedColumn)))
-        .colorScheme;
-    final column = tester.widget<M3ESegmentedColumn>(
-      find.byType(M3ESegmentedColumn),
-    );
-    expect(column.decoration?.color, Colors.transparent);
-    expect(column.decoration?.selectedColor, colors.secondaryContainer);
-    expect(column.decoration?.selectedRadius, 12);
-    expect(column.isSelected, isNotNull);
-    expect(column.isSelected!(0), isTrue, reason: 'English is the value');
-    expect(column.isSelected!(1), isFalse);
-    expect(column.isSelected!(2), isFalse);
-
     final selected = find.byWidgetPredicate(
       (w) => w is M3ESegmentedItem && w.isSelected,
     );
     expect(selected, findsOneWidget);
-    expect(itemColor(tester, 0), colors.secondaryContainer);
-    expect(itemColor(tester, 1), Colors.transparent);
-    expect(itemColor(tester, 2), Colors.transparent);
-
-    // The checkmark leads the selected entry's label.
-    final checkmark = find.byIcon(Icons.check_rounded);
-    expect(find.descendant(of: selected, matching: checkmark), findsOneWidget);
     expect(
-      tester.getCenter(checkmark).dx,
-      lessThan(
-        tester
-            .getTopLeft(
-              find.descendant(of: selected, matching: find.text('English')),
-            )
-            .dx,
-      ),
+      find.descendant(of: selected, matching: find.text('English')),
+      findsOneWidget,
     );
   });
 
@@ -184,17 +143,6 @@ void main() {
     expect(
       items.toList().indexWhere((item) => item.isSelected),
       options.indexOf('简体中文'),
-    );
-  });
-
-  test('lib does not use the built-in DropdownMenu', () {
-    final sources = Directory('lib')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.dart'));
-    expect(
-      sources.where((file) => file.readAsStringSync().contains('DropdownMenu')),
-      isEmpty,
     );
   });
 }

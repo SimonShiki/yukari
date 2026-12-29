@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart' show M3EListItem, M3ELoadingIndicator;
+import 'package:m3e_core/m3e_core.dart' show M3EListItem;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/about/about_controller.dart';
 import 'package:yukari/l10n/l10n.dart';
@@ -92,7 +92,9 @@ void main() {
         _logoAsset,
       ),
     );
-    expect(tester.getSize(find.byType(Image)), const Size(96, 96));
+    final logoSize = tester.getSize(find.byType(Image));
+    expect(logoSize.width, greaterThan(0));
+    expect(logoSize.height, logoSize.width);
     expect(find.text('Yukari'), findsOneWidget);
     expect(find.text('Version 1.2.3'), findsOneWidget);
   });
@@ -300,7 +302,6 @@ void main() {
 
       expect(find.text(strings.updateDialogTitle('1.4.0')), findsOneWidget);
       expect(find.text('Release note'), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
 
       await tester.tap(find.text(strings.updateDownloadOnWebsite));
       await tester.pumpAndSettle();
@@ -342,12 +343,20 @@ void main() {
         find.widgetWithText(M3EListItem, strings.aboutCheckUpdates),
       );
       expect(row.enabled, isFalse);
-      expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+      expect(find.text(strings.aboutCheckingUpdates), findsOneWidget);
 
       gate.complete('{}');
       await tester.pump();
       await tester.pump();
-      expect(find.byType(M3ELoadingIndicator), findsNothing);
+      expect(find.text(strings.aboutCheckingUpdates), findsNothing);
+      expect(
+        tester
+            .widget<M3EListItem>(
+              find.widgetWithText(M3EListItem, strings.aboutCheckUpdates),
+            )
+            .enabled,
+        isTrue,
+      );
     });
   });
 }

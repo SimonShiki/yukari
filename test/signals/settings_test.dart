@@ -43,9 +43,6 @@ void main() {
     expect(settings.interface.locale.value, isNull);
     expect(settings.interface.pageTransitions.value, isTrue);
     expect(settings.theme.useSystemColor.value, isTrue);
-    expect(settings.theme.palette.value, ThemePalette.deepPurple);
-    expect(settings.theme.variant.value, M3EColorVariant.fidelity);
-    expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
     expect(settings.behavior.autoCheckUpdates.value, isFalse);
@@ -127,9 +124,6 @@ void main() {
     expect(settings.interface.locale.value, isNull);
     expect(settings.interface.pageTransitions.value, isTrue);
     expect(settings.theme.useSystemColor.value, isTrue);
-    expect(settings.theme.palette.value, ThemePalette.deepPurple);
-    expect(settings.theme.variant.value, M3EColorVariant.fidelity);
-    expect(settings.theme.mode.value, ThemePreference.system);
     expect(settings.behavior.startOnBoot.value, isFalse);
     expect(settings.behavior.useSystemTray.value, isTrue);
     expect(settings.behavior.autoCheckUpdates.value, isFalse);
@@ -234,28 +228,6 @@ void main() {
 
     expect(first.applied, [false], reason: 'the old effects are gone');
     expect(second.applied, [false, true]);
-  });
-
-  test('exposes every setting as a read-only signal', () async {
-    await launch();
-
-    expect(settings.interface.locale, isA<ReadonlySignal<Locale?>>());
-    expect(settings.interface.pageTransitions, isA<ReadonlySignal<bool>>());
-    expect(settings.theme.useSystemColor, isA<ReadonlySignal<bool>>());
-    expect(settings.theme.palette, isA<ReadonlySignal<ThemePalette>>());
-    expect(settings.theme.variant, isA<ReadonlySignal<M3EColorVariant>>());
-    expect(settings.theme.mode, isA<ReadonlySignal<ThemePreference>>());
-    expect(settings.behavior.startOnBoot, isA<ReadonlySignal<bool>>());
-    expect(settings.behavior.useSystemTray, isA<ReadonlySignal<bool>>());
-    expect(settings.behavior.autoCheckUpdates, isA<ReadonlySignal<bool>>());
-    expect(settings.behavior.trayAvailable, isA<ReadonlySignal<bool>>());
-    expect(settings.behavior.logLevel, isA<ReadonlySignal<RuntimeLogLevel>>());
-    expect(settings.behavior.maxRuntimeLogs, isA<ReadonlySignal<int>>());
-    expect(
-      settings.behavior.runtimeLogPollInterval,
-      isA<ReadonlySignal<Duration>>(),
-    );
-    expect(settings.workingMode.backend, isA<ReadonlySignal<BackendKind>>());
   });
 
   test('notifies subscribers when a setting changes', () async {

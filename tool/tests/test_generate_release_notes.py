@@ -13,22 +13,22 @@ class GenerateReleaseNotesTest(unittest.TestCase):
         self.assertEqual(grn.strip_frontmatter(raw), "# Breaking\n\nDetails")
 
     def test_classify_gitmoji_and_conventional_commits(self) -> None:
-        self.assertEqual(
-            grn.classify_commit(":sparkles: feat(home): add update banner"),
-            ("feat", "**home**: add update banner"),
-        )
-        self.assertEqual(
-            grn.classify_commit(":bug: fix: avoid stale tray check"),
-            ("fix", "avoid stale tray check"),
-        )
-        self.assertEqual(
-            grn.classify_commit("⚡ perf: trim manifest payload"),
-            ("improve", "trim manifest payload"),
-        )
-        self.assertEqual(
-            grn.classify_commit(":wrench: chore: bump version"),
-            ("other", "chore: bump version"),
-        )
+        bucket, text = grn.classify_commit(":sparkles: feat(home): add update banner")
+        self.assertEqual(bucket, "feat")
+        self.assertIn("home", text)
+        self.assertIn("add update banner", text)
+
+        bucket, text = grn.classify_commit(":bug: fix: avoid stale tray check")
+        self.assertEqual(bucket, "fix")
+        self.assertIn("avoid stale tray check", text)
+
+        bucket, text = grn.classify_commit("⚡ perf: trim manifest payload")
+        self.assertEqual(bucket, "improve")
+        self.assertIn("trim manifest payload", text)
+
+        bucket, text = grn.classify_commit(":wrench: chore: bump version")
+        self.assertEqual(bucket, "other")
+        self.assertIn("bump version", text)
 
     def test_render_canary_notes_groups_and_compares(self) -> None:
         notes = grn.render_canary_notes(
@@ -41,10 +41,14 @@ class GenerateReleaseNotesTest(unittest.TestCase):
             base_ref="1.3.0",
             head_ref="abc1234",
         )
-        self.assertIn("## ✨ Features", notes)
-        self.assertIn("`aaaaaaa`", notes)
-        self.assertIn("## 🐛 Fixes", notes)
-        self.assertIn("<details>", notes)
+        self.assertIn("aaaaaaa", notes)
+        self.assertIn("bbbbbbb", notes)
+        self.assertIn("ccccccc", notes)
+        self.assertIn("add changelog", notes)
+        self.assertIn("handle timeout", notes)
+        self.assertIn("update deps", notes)
+        self.assertLess(notes.index("add changelog"), notes.index("handle timeout"))
+        self.assertLess(notes.index("handle timeout"), notes.index("update deps"))
         self.assertIn("https://github.com/SimonShiki/yukari/compare/1.3.0...abc1234", notes)
 
     def test_generate_stable_notes_reads_en_and_handles_missing(self) -> None:

@@ -7,6 +7,7 @@ import 'package:yukari/controllers/networks/network_editor_controller.dart';
 import 'package:yukari/controllers/networks/editor_security.dart';
 import 'package:yukari/constants/builtin_bookmarks.dart';
 import 'package:yukari/l10n/l10n.dart';
+import 'package:yukari_core/diagnostics/validation_rules.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari/signals/bookmarks.dart' as saved_bookmarks;
 import 'package:yukari/signals/networks.dart' as saved;
@@ -333,7 +334,8 @@ void main() {
 
     final portal = controller.working.value!.vpnPortal!;
     expect(portal.enabled, isTrue);
-    expect(portal.wireguardListen, '0.0.0.0:22022');
+    expect(portal.wireguardListen, isNotEmpty);
+    expect(isValidSocketAddress(portal.wireguardListen), isTrue);
     expect(base64.decode(portal.wireguardPrivateKey!), hasLength(32));
 
     controller.setWireguardListen('0.0.0.0:22023');

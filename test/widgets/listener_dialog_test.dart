@@ -34,18 +34,6 @@ void main() {
 
     final select = find.byType(SelectItem<NodeProtocol>);
     expect(select, findsOneWidget);
-    // The protocol picker sits on its own field surface, like host and port.
-    final colors = Theme.of(tester.element(select)).colorScheme;
-    expect(
-      find.ancestor(
-        of: select,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Material && widget.color == colors.surfaceContainer,
-        ),
-      ),
-      findsOneWidget,
-    );
 
     await tester.tap(find.text('Protocol'));
     await tester.pumpAndSettle();

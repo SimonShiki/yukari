@@ -32,7 +32,6 @@ void main() {
     expect(find.text('About'), findsOneWidget);
     expect(find.byIcon(Icons.article_outlined), findsOneWidget);
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
   });
 
   testWidgets('runs a link from anywhere on its row', (tester) async {

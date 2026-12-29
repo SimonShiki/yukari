@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:m3e_core/m3e_core.dart' show M3EButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/service_version.dart' as service_meta;
@@ -378,8 +377,6 @@ void main() {
     // The Logs entry is hidden until its backend can feed it.
     expect(find.text('Logs'), findsNothing);
     expect(find.text('About'), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.article_outlined), findsNothing);
 
     // The group sits below the last card, aligned with the cards' column.
     final links = find.byType(LinkList);
@@ -400,8 +397,9 @@ void main() {
     await pumpHome(tester, controller: home);
     await settle(tester);
 
-    // Tapping the trailing chevron, not the label, must still navigate.
-    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    // Tapping the trailing edge, not the label, must still navigate.
+    final row = tester.getRect(find.byType(LinkList));
+    await tester.tapAt(Offset(row.right - 20, row.center.dy));
     await settle(tester);
 
     expect(find.text('about route'), findsOneWidget);
@@ -474,7 +472,10 @@ void main() {
     gate.complete();
     await settle(tester);
 
-    final button = find.widgetWithIcon(IconButton, Icons.refresh_rounded);
+    final button = find.ancestor(
+      of: find.byTooltip('Detect again'),
+      matching: find.byType(IconButton),
+    );
     expect(find.text('Symmetric'), findsOneWidget);
     expect(tester.widget<IconButton>(button).onPressed, isNotNull);
 
@@ -532,7 +533,6 @@ void main() {
       expect(find.text('Running in service mode'), findsOneWidget);
       expect(find.text('Service v$olderVersion'), findsOneWidget);
       expect(find.text(notice), findsOneWidget);
-      expect(find.byIcon(Icons.upgrade_rounded), findsOneWidget);
 
       final bannerCard = tester.widget<CardSurface>(
         find.byType(CardSurface).first,
@@ -551,6 +551,8 @@ void main() {
   testWidgets(
     'keeps the version banner non-clickable when service is up to date or in app mode',
     (tester) async {
+      final notice = lookupAppLocalizations(const Locale('en'))
+          .homeServiceUpgradeNotice(service_meta.serviceVersion);
       final upToDateServiceHome = controller(
         backend: _ServiceHomeBackend(),
         probeServiceVersion: () async => service_meta.serviceVersion,
@@ -563,7 +565,7 @@ void main() {
         tester.widget<CardSurface>(find.byType(CardSurface).first).onTap,
         isNull,
       );
-      expect(find.byIcon(Icons.upgrade_rounded), findsNothing);
+      expect(find.text(notice), findsNothing);
       upToDateServiceHome.dispose();
 
       final appHome = controller(
@@ -577,7 +579,7 @@ void main() {
         tester.widget<CardSurface>(find.byType(CardSurface).first).onTap,
         isNull,
       );
-      expect(find.byIcon(Icons.upgrade_rounded), findsNothing);
+      expect(find.text(notice), findsNothing);
       appHome.dispose();
     },
   );
@@ -614,65 +616,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'uses onErrorContainer on unreachable Settings button and supports IP copy, arrow, and tabular figures',
-    (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      final copied = mockClipboard();
-      final unreachable = controller(backend: _UnreachableBackend());
-      await tester.runAsync(seedNetworks);
-      await pumpHome(tester, controller: unreachable);
-      await settle(tester);
+  testWidgets('supports unreachable Settings navigation and virtual IP copy', (
+    tester,
+  ) async {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final copied = mockClipboard();
+    final unreachable = controller(backend: _UnreachableBackend());
+    await tester.runAsync(seedNetworks);
+    await pumpHome(tester, controller: unreachable);
+    await settle(tester);
 
-      final settingsButton = tester.widget<M3EButton>(
-        find.widgetWithText(M3EButton, 'Settings'),
-      );
-      final scheme = Theme.of(tester.element(find.text('Settings')))
-          .colorScheme;
-      expect(
-        settingsButton.decoration?.foregroundColor?.resolve({}),
-        scheme.onErrorContainer,
-      );
-      unreachable.dispose();
+    await tester.tap(find.text('Settings'));
+    await settle(tester);
+    expect(find.text('settings route'), findsOneWidget);
+    unreachable.dispose();
 
-      final running = controller(
-        backend: _HomeBackend(infos: {'n1': instanceInfo()}),
-      );
-      await pumpHome(tester, controller: running);
-      await settle(tester);
+    final running = controller(
+      backend: _HomeBackend(infos: {'n1': instanceInfo()}),
+    );
+    await pumpHome(tester, controller: running);
+    await settle(tester);
 
-      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-      final ipText = tester.widget<SelectableText>(find.byType(SelectableText));
-      expect(
-        ipText.style?.fontFeatures,
-        contains(const FontFeature.tabularFigures()),
-      );
-      expect(cardHeights(tester).toSet(), hasLength(1));
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(cardHeights(tester).toSet(), hasLength(1));
 
-      // Top and bottom visual padding inside DashboardCard stay symmetric at 16dp.
-      final firstCard = tester.getRect(cardAt(0));
-      final firstIcon = tester.getRect(
-        find.descendant(
-          of: cardAt(0),
-          matching: find.byIcon(Icons.hub_rounded),
-        ),
-      );
-      final iconContainerTop = firstIcon.center.dy - 16;
-      expect(iconContainerTop - firstCard.top, closeTo(16, 0.5));
-      final supporting = tester.getRect(
-        find.descendant(of: cardAt(0), matching: find.text('alpha')),
-      );
-      expect(firstCard.bottom - supporting.bottom, closeTo(16, 0.5));
+    await tester.tap(find.byTooltip(l10n.homeCopyIp));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.byTooltip(l10n.homeCopyIp));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(copied, ['10.144.0.2']);
-      expect(find.text(l10n.homeIpCopied('10.144.0.2')), findsOneWidget);
-      running.dispose();
-    },
-  );
+    expect(copied, ['10.144.0.2']);
+    expect(find.text(l10n.homeIpCopied('10.144.0.2')), findsOneWidget);
+    running.dispose();
+  });
 }
 
 /// A stand-in for the page another route shows.

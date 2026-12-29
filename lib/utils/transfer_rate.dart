@@ -30,21 +30,27 @@ class TransferRateMeter {
   /// [nowMicros] is the time source, in microseconds since any fixed epoch,
   /// and exists so tests can drive the clock themselves. The default is a
   /// monotonic [DateTime.now] clock.
-  TransferRateMeter({int Function()? nowMicros})
-    : _nowMicros = nowMicros ?? monotonicMicroseconds();
+  TransferRateMeter({
+    int Function()? nowMicros,
+    this._window = _defaultWindow,
+    this._minimumSpan = _defaultMinimumSpan,
+  }) : _nowMicros = nowMicros ?? monotonicMicroseconds();
 
   /// Length of the sliding window the rate is averaged over.
   ///
   /// Two seconds rather than the one the web app uses: this app can stream at
   /// 1 fps, and a 1 s window would never hold the two samples a rate needs.
-  static const Duration _window = Duration(seconds: 2);
+  static const Duration _defaultWindow = Duration(seconds: 2);
 
   /// Shortest stretch of time a rate is ever computed over.
   ///
   /// Two samples 10 ms apart say "10 ms of traffic", not a throughput: the
   /// floor keeps a burst that lands inside a single frame from reading as a
   /// multi-megabyte link.
-  static const Duration _minimumSpan = Duration(milliseconds: 250);
+  static const Duration _defaultMinimumSpan = Duration(milliseconds: 250);
+
+  final Duration _window;
+  final Duration _minimumSpan;
 
   final int Function() _nowMicros;
   final Queue<({int micros, int total})> _samples = Queue();

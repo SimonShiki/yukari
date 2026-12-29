@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/widgets/context_menu/m3e_context_menu.dart';
+import 'package:yukari/widgets/context_menu/m3e_menu_panel.dart';
 
 void main() {
   var deleted = 0;
@@ -46,9 +47,8 @@ void main() {
     );
   }
 
-  Rect menuRect(WidgetTester tester) => tester.getRect(
-    find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
-  );
+  Rect menuRect(WidgetTester tester) =>
+      tester.getRect(find.byType(M3EMenuPanel));
 
   Future<void> open(WidgetTester tester) async {
     await tester.tap(find.byTooltip('More'));

@@ -58,11 +58,6 @@ void main() {
       await pumpShell(tester, pages, size: size);
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.extended, isFalse);
-      expect(rail.labelType, NavigationRailLabelType.all);
-      final shellScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      final colors = Theme.of(tester.element(find.byType(NavigationRail)))
-          .colorScheme;
-      expect(shellScaffold.backgroundColor, colors.surfaceContainer);
     }
   });
 

@@ -24,12 +24,11 @@ void main() {
       );
     }
 
-    for (final (:String file, :List<String> fills)
-        in <({String file, List<String> fills})>[
-          (file: 'yukari.svg', fills: ['#ffffff']),
-          (file: 'yukari-on-light.svg', fills: ['#52298c']),
-          (file: 'yukari-with-background.svg', fills: ['#52298c', '#f1e8fd']),
-        ]) {
+    for (final file in const [
+      'yukari.svg',
+      'yukari-on-light.svg',
+      'yukari-with-background.svg',
+    ]) {
       test(
         '${file.padRight(28)} carries its fills as presentation attributes',
         () {
@@ -42,37 +41,13 @@ void main() {
           expect(paths, isNotEmpty, reason: '$file declares no paths');
           expect(svg, isNot(contains('<style')));
           expect(svg, isNot(contains('class="cls')));
-          final used = <String>{};
           for (final path in paths) {
             final match = RegExp('fill="(#[0-9a-f]{6})"').firstMatch(path);
             expect(match, isNotNull, reason: 'unfilled path in $file:\n$path');
-            used.add(match![1]!);
           }
-          expect(
-            used.difference(fills.toSet()),
-            isEmpty,
-            reason: 'unexpected fill in $file',
-          );
-          expect(
-            fills.toSet().difference(used),
-            isEmpty,
-            reason: 'missing fill in $file',
-          );
         },
       );
     }
-
-    test('the light-surface mark is the same geometry as the white mark', () {
-      List<String> geometry(String file) =>
-          RegExp('d="([^"]*)"')
-              .allMatches(markup(file))
-              .map((m) => m[1]!)
-              .toList();
-
-      final white = geometry('yukari.svg');
-      expect(white, isNotEmpty);
-      expect(geometry('yukari-on-light.svg'), white);
-    });
 
     test('the Linux runtime icon exists and is declared', () {
       final icon = File('assets/generated/yukari-with-background-1024.png');

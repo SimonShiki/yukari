@@ -273,10 +273,9 @@ network_name = "candidate"
     );
     expect(diagCode, CliExitCode.ok);
     final diagJson = jsonDecode(diagOut.toString()) as Map<String, Object?>;
-    expect(
-      (diagJson['findings'] as List).join('\n'),
-      contains('STUN NAT probe failed'),
-    );
+    final findings = (diagJson['findings'] as List).join('\n');
+    expect(findings, isNotEmpty);
+    expect(findings, contains('network unreachable'));
 
     final statusExtraCode = await runYukariCli(
       ['--data-dir', dataDir, 'status', 'unexpected'],

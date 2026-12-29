@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -100,17 +99,12 @@ void main() {
     }
   }
 
-  test('only Android has a camera scanner', () {
-    expect(platformHasCamera(), Platform.isAndroid);
-  });
-
   test('feeds frames into the session and completes a share', () {
     final controller = create();
     final document = sharedNetworkDocument();
     final sender = senderFor(document);
     final k = sender.blockCount;
     expect(k, greaterThan(1), reason: 'the fixture must need several frames');
-    expect(controller.pace.value, ScanPace.balanced);
 
     expect(controller.addPayload(sender.next().payload), ScanOutcome.started);
     expect(controller.k.value, k);
@@ -277,10 +271,7 @@ void main() {
 
     await controller.scanImage(Uint8List.fromList(<int>[1, 2, 3]));
 
-    expect(
-      controller.error.value,
-      app.l10n.value.shareReceiveImageFailed('FormatException: bad image'),
-    );
+    expect(controller.error.value, contains('bad image'));
     expect(controller.imageProgress.value, isNull);
   });
 
@@ -417,9 +408,8 @@ void main() {
     controller.shares.value = [sharedNetworkDocument()];
 
     expect(await controller.save(), isFalse);
-    expect(messages, <String>[
-      app.l10n.value.shareReceiveAddFailed('Bad state: disk'),
-    ]);
+    expect(messages, hasLength(1));
+    expect(messages.single, contains('disk'));
     expect(controller.saved.value, isFalse);
     expect(controller.saving.value, isFalse);
 

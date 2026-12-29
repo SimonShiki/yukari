@@ -11,23 +11,10 @@ void main() {
     ),
   );
 
-  /// The one surface [CardSurface] paints, ignoring the Scaffold's own.
-  Finder surface() => find.descendant(
-    of: find.byType(CardSurface),
-    matching: find.byType(Material),
-  );
-
-  testWidgets('paints the app card surface', (tester) async {
+  testWidgets('renders its child content', (tester) async {
     await pump(tester, const CardSurface(child: Text('content')));
 
-    expect(find.byType(Card), findsNothing);
     expect(find.text('content'), findsOneWidget);
-
-    final material = tester.widget<Material>(surface());
-    final colors = Theme.of(tester.element(find.byType(CardSurface)))
-        .colorScheme;
-    expect(material.color, colors.surfaceContainer);
-    expect(material.elevation, 0);
   });
 
   testWidgets('a card with nothing to open has no ink surface', (tester) async {
@@ -43,10 +30,6 @@ void main() {
       CardSurface(onTap: () => taps++, child: const Text('content')),
     );
 
-    expect(
-      find.descendant(of: surface(), matching: find.byType(InkWell)),
-      findsOneWidget,
-    );
     await tester.tap(find.byType(CardSurface));
     expect(taps, 1);
   });

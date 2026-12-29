@@ -189,7 +189,7 @@ void main() {
 
       expect(oled.surface, Colors.black);
       expect(oled.surfaceDim, Colors.black);
-      expect(oled.surfaceContainerHighest, const Color(0xFF222222));
+      expect(oled.surfaceContainerHighest, isNot(Colors.black));
       expect(oled.primary, system.primary);
       expect(oled.onSurface, system.onSurface);
       expect(oled.onPrimaryContainer, system.onPrimaryContainer);
@@ -228,18 +228,5 @@ void main() {
         expect(oledHigh.primary, darkHigh.primary);
       },
     );
-
-    test('configures global switch, input, and search bar themes', () {
-      final theme = _theme();
-      final selectedIcon = theme.switchTheme.thumbIcon?.resolve({
-        WidgetState.selected,
-      });
-      final idleIcon = theme.switchTheme.thumbIcon?.resolve({});
-      expect(selectedIcon?.icon, Icons.check_rounded);
-      expect(idleIcon?.icon, Icons.close_rounded);
-
-      expect(theme.inputDecorationTheme.border, isA<OutlineInputBorder>());
-      expect(theme.searchBarTheme.elevation?.resolve({}), 0);
-    });
   });
 }

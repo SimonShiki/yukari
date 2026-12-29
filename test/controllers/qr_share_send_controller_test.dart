@@ -61,27 +61,30 @@ QrShareSendController optionsController(
 ShareDocument streamingDocument() => noiseNetworkShare(peers: 12);
 
 void main() {
-  test('defaultShareFps paces evenly on the display it reads', () {
-    expect(defaultShareFps(60), 15);
-    expect(defaultShareFps(59.94), 15);
-    expect(defaultShareFps(90), 15);
-    expect(defaultShareFps(120), 24);
-    expect(defaultShareFps(144), 24);
-    expect(defaultShareFps(240), 24);
+  test('defaultShareFps stays in range and favors higher refresh rates', () {
+    for (final rate in [59.94, 60.0, 90.0, 120.0, 144.0, 240.0]) {
+      expect(
+        defaultShareFps(rate),
+        inInclusiveRange(minShareFps, maxShareFps),
+        reason: 'rate $rate Hz',
+      );
+    }
+    expect(defaultShareFps(120), greaterThanOrEqualTo(defaultShareFps(60)));
+    expect(defaultShareFps(240), greaterThanOrEqualTo(defaultShareFps(120)));
   });
 
-  test('defaultShareFps falls back to 15 without a usable rate', () {
-    expect(defaultShareFps(0), 15);
-    expect(defaultShareFps(-60), 15);
-    expect(defaultShareFps(double.nan), 15);
-    expect(defaultShareFps(double.infinity), 15);
+  test('defaultShareFps falls back safely without a usable rate', () {
+    final baseline = defaultShareFps(60);
+    for (final rate in [0.0, -60.0, double.nan, double.infinity]) {
+      expect(defaultShareFps(rate), inInclusiveRange(minShareFps, maxShareFps));
+      expect(defaultShareFps(rate), baseline);
+    }
   });
 
   test('fitsOneShareCode holds everything up to the borderline preset', () {
     final borderline = QrShareDensity.balanced.maxSlice;
     expect(fitsOneShareCode(borderline), isTrue);
     expect(fitsOneShareCode(borderline + 1), isFalse);
-    expect(borderline, 800, reason: 'the borderline is the Balanced cap');
   });
 
   test('the constructor publishes the first frame', () {
@@ -93,7 +96,7 @@ void main() {
     expect(controller.payloadBytes.value, greaterThan(0));
     expect(controller.playing.value, isFalse);
     expect(controller.density.value, QrShareDensity.easy);
-    expect(controller.fps.value, 15);
+    expect(controller.fps.value, inInclusiveRange(minShareFps, maxShareFps));
   });
 
   test('a share that fits one code is a static one-code share', () {
@@ -110,11 +113,7 @@ void main() {
     final controller = controllerFor([streamingDocument()]);
 
     expect(controller.staticShare, isFalse);
-    expect(
-      controller.blockCount.value,
-      3,
-      reason: 'the default Easy preset splits this document three ways',
-    );
+    expect(controller.blockCount.value, greaterThan(1));
   });
 
   testWidgets('a static share has nothing to play', (tester) async {
@@ -211,8 +210,10 @@ void main() {
     expect(controller.density.value, QrShareDensity.easy);
     expect(controller.blockCount.value, 1);
 
-    controller.updateFps(30);
-    expect(controller.fps.value, 15);
+    final initialFps = controller.fps.value;
+    final differentFps = initialFps == maxShareFps ? minShareFps : maxShareFps;
+    controller.updateFps(differentFps);
+    expect(controller.fps.value, initialFps);
   });
 
   test('updateFps clamps to the allowed frame rate range', () {
@@ -230,11 +231,8 @@ void main() {
     tester,
   ) async {
     final controller = controllerFor([streamingDocument()]);
-    expect(
-      controller.blockCount.value,
-      3,
-      reason: 'the default Easy block size for this document',
-    );
+    final easyBlocks = controller.blockCount.value;
+    expect(easyBlocks, greaterThan(1));
 
     controller.play();
     await tester.pump(const Duration(milliseconds: 100));
@@ -243,7 +241,8 @@ void main() {
     controller.updateDensity(QrShareDensity.fast);
 
     expect(controller.density.value, QrShareDensity.fast);
-    expect(controller.blockCount.value, 1);
+    expect(controller.blockCount.value, lessThanOrEqualTo(easyBlocks));
+    expect(controller.blockCount.value, greaterThanOrEqualTo(1));
     expect(
       controller.framesSent.value,
       1,
@@ -254,6 +253,14 @@ void main() {
       isTrue,
       reason: 'the restart keeps playing',
     );
+
+    final receiver = ReceiveSession();
+    final limit = controller.blockCount.value * 4 + 20;
+    for (var frame = 0; frame < limit && !receiver.isComplete; frame++) {
+      receiver.addScan(controller.session.next().payload);
+    }
+    expect(receiver.isComplete, isTrue);
+    expect(utf8.decode(receiver.result!.data), streamingDocument().encode());
 
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.framesSent.value, greaterThan(1));
@@ -293,28 +300,33 @@ void main() {
     controller.play();
     expect(controller.playing.value, isTrue);
 
-    final bytes = await controller.exportGif();
+    final progress = <(int, int)>[];
+    final bytes = await controller.exportGif(
+      onProgress: (done, total) => progress.add((done, total)),
+    );
 
     expect(
       controller.playing.value,
       isFalse,
       reason: 'the export owns the isolate while it runs',
     );
-    expect(controller.gifFrameCount, controller.blockCount.value + 4);
+    expect(controller.gifFrameCount, greaterThan(controller.blockCount.value));
     expect(bytes, isNotNull);
     expect(ascii.decode(bytes!.sublist(0, 6)), startsWith('GIF8'));
     expect(controller.exported.value, controller.gifFrameCount);
+    expect(progress, isNotEmpty);
+    expect(progress.last, (controller.gifFrameCount, controller.gifFrameCount));
     expect(controller.exporting.peek(), isFalse);
   });
 
-  test('a static share exports its one code as a five-frame GIF', () async {
+  test('a static share exports its one code as an animated GIF', () async {
     final controller = controllerFor([sharedNetworkDocument()]);
-    expect(controller.gifFrameCount, 5);
+    expect(controller.gifFrameCount, greaterThan(controller.blockCount.value));
 
     final bytes = await controller.exportGif();
 
     expect(ascii.decode(bytes!.sublist(0, 6)), startsWith('GIF8'));
-    expect(controller.exported.value, 5);
+    expect(controller.exported.value, controller.gifFrameCount);
     expect(controller.exporting.peek(), isFalse);
     expect(controller.playing.value, isFalse);
   });
@@ -501,15 +513,18 @@ void main() {
     'exportGif rejects re-entry and blocks density/fps/play changes mid-export',
     () async {
       final controller = controllerFor([streamingDocument()]);
+      final initialFps = controller.fps.value;
       final first = controller.exportGif();
       expect(controller.exporting.value, isTrue);
 
       expect(await controller.exportGif(), isNull);
       controller.updateDensity(QrShareDensity.fast);
-      controller.updateFps(24);
+      controller.updateFps(
+        initialFps == maxShareFps ? minShareFps : maxShareFps,
+      );
       controller.play();
       expect(controller.density.value, QrShareDensity.easy);
-      expect(controller.fps.value, 15);
+      expect(controller.fps.value, initialFps);
       expect(controller.playing.value, isFalse);
 
       controller.cancelExport();

@@ -88,12 +88,13 @@ void main() {
     expect(answer, isFalse);
   });
 
-  testWidgets('a destructive confirm carries the error colours', (
+  testWidgets('a destructive confirm still answers yes when confirmed', (
     tester,
   ) async {
+    bool? answer;
     await pumpHost(
       tester,
-      (context) => showConfirmDialog(
+      (context) async => answer = await showConfirmDialog(
         context,
         icon: Icons.delete_outline,
         title: 'Delete?',
@@ -104,11 +105,11 @@ void main() {
     );
 
     await ask(tester);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Delete'),
-    );
-    final scheme = Theme.of(tester.element(find.text('Delete'))).colorScheme;
-    expect(button.style?.backgroundColor?.resolve({}), scheme.error);
-    expect(button.style?.foregroundColor?.resolve({}), scheme.onError);
+    final button = find.widgetWithText(FilledButton, 'Delete');
+    expect(button, findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(answer, isTrue);
   });
 }

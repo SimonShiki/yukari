@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
+import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/backend/service_backend.dart';
 import 'package:yukari/backend/system/service_control.dart';
 import 'package:yukari/controllers/settings/backend_settings_controller.dart';
@@ -324,6 +325,108 @@ void main() {
     expect(messages, isEmpty, reason: 'the switch is not a failure');
     expect(asked, 0, reason: 'it cannot say what it runs');
   });
+
+  group('select()', () {
+    void installGlobalBackend(FakeBackend backend) =>
+        (backend_signals.backend as Signal<NetworkBackend>).value = backend;
+
+    FakeBackend runningBackend(Iterable<String> names) {
+      final backend = FakeBackend();
+      for (final name in names) {
+        backend.started[name] = Network()..networkName = name;
+      }
+      return backend;
+    }
+
+    Future<BackendSettingsController> selectable(
+      FakeBackend backend, {
+      required Future<bool> Function(BackendKind kind, int count) confirm,
+      required List<String> messages,
+    }) async {
+      installGlobalBackend(backend);
+      addTearDown(() async {
+        await backend_signals.backend.value.dispose();
+        (backend_signals.backend as Signal<NetworkBackend>).value =
+            FfiBackend();
+      });
+
+      final controller = _build(
+        control: FakeServiceControl(),
+        backend: backend,
+        stop: confirm,
+        messages: messages,
+      );
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      return controller;
+    }
+
+    test('keeps the networks running when the switch is declined', () async {
+      await seedNetworks();
+      final messages = <String>[];
+      final backend = runningBackend(['n1', 'n2']);
+      final asked = <(BackendKind, int)>[];
+      final controller = await selectable(
+        backend,
+        messages: messages,
+        confirm: (kind, count) async {
+          asked.add((kind, count));
+          return false;
+        },
+      );
+
+      await controller.select(BackendKind.service);
+
+      expect(asked, [(BackendKind.service, 2)]);
+      expect(backend.stopped, isEmpty);
+      expect(backend_signals.backend.value.kind, BackendKind.ffi);
+      expect(messages, isEmpty);
+    });
+
+    test('stops the running networks before switching', () async {
+      await seedNetworks();
+      final messages = <String>[];
+      final backend = runningBackend(['n1', 'n2']);
+      final controller = await selectable(
+        backend,
+        messages: messages,
+        confirm: (_, _) async => true,
+      );
+
+      await controller.select(BackendKind.service);
+
+      expect(backend.stopped, unorderedEquals(['n1', 'n2']));
+      expect(backend_signals.backend.value.kind, BackendKind.service);
+      expect(messages, isEmpty);
+    });
+
+    test('reports a stop that fails and does not switch', () async {
+      await seedNetworks();
+      final messages = <String>[];
+      final backend = _StubbornBackend()
+        ..started['n1'] = (Network()..networkName = 'alpha');
+      final controller = await selectable(
+        backend,
+        messages: messages,
+        confirm: (_, _) async => true,
+      );
+
+      await controller.select(BackendKind.service);
+
+      expect(
+        messages.single,
+        startsWith('Could not stop the running networks:'),
+      );
+      expect(backend_signals.backend.value.kind, BackendKind.ffi);
+    });
+  });
+}
+
+/// A [FakeBackend] whose instances refuse to stop.
+class _StubbornBackend extends FakeBackend {
+  @override
+  Future<void> stop(List<String> names) =>
+      Future<void>.error(StateError('the networks are stuck'));
 }
 
 /// A service backend that cannot be reached, and counts its checks.

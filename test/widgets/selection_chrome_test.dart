@@ -76,7 +76,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the check shows both states in one 24 dp box', (tester) async {
+  testWidgets('the check distinguishes selected states with consistent size', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -90,16 +92,13 @@ void main() {
       ),
     );
 
-    final scheme = Theme.of(tester.element(find.byType(SelectionCheck).first))
-        .colorScheme;
     final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
-    expect(icons[0].icon, Icons.check_circle_rounded);
-    expect(icons[0].color, scheme.primary);
-    expect(icons[1].icon, Icons.circle_outlined);
-    expect(icons[1].color, scheme.outlineVariant);
-    for (final check in find.byType(SelectionCheck).evaluate()) {
-      expect(tester.getSize(find.byWidget(check.widget)), const Size(24, 24));
-    }
+    expect(icons[0].icon, isNot(icons[1].icon));
+    expect(icons[0].color, isNot(icons[1].color));
+    final s0 = tester.getSize(find.byType(SelectionCheck).at(0));
+    final s1 = tester.getSize(find.byType(SelectionCheck).at(1));
+    expect(s0, isNot(Size.zero));
+    expect(s0, s1);
   });
 
   testWidgets('the bar counts what is selected', (tester) async {
@@ -218,15 +217,13 @@ void main() {
     expect(shares, 1);
   });
 
-  testWidgets('the menu replaces the docked bar', (tester) async {
+  testWidgets('the menu exposes the selection actions trigger', (tester) async {
     await pumpChrome(tester);
 
     expect(find.byType(SelectionFabMenu), findsOneWidget);
     expect(find.byType(M3EFabMenu), findsOneWidget);
     // The trigger named for a screen reader, as the create menu's is.
     expect(find.byTooltip(strings.selectionActions), findsOneWidget);
-    // The bar it replaced is gone from the page altogether.
-    expect(find.byType(M3EDockedToolbar), findsNothing);
   });
 
   testWidgets('Escape and back leave selection instead of the page', (

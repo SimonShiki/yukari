@@ -6,7 +6,6 @@ import 'package:m3e_core/m3e_core.dart'
         M3EButton,
         M3ELinearWavyProgressIndicator,
         M3ESlider,
-        M3EToggleButton,
         M3EToggleButtonGroup;
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/controllers/share/qr_share_send_controller.dart';
@@ -276,10 +275,6 @@ void main() {
     expect(controller.framesSent.value, 1);
     // The group follows the controller it reports to.
     expect(densityGroup(tester).selectedIndex, 2);
-    final fast = tester.widget<M3EToggleButton>(
-      find.byType(M3EToggleButton).at(2),
-    );
-    expect(fast.checked, isTrue);
   });
 
   testWidgets('a missing network says so', (tester) async {

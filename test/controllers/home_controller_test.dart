@@ -62,9 +62,19 @@ void main() {
     expect(home.serviceVersion.value, 1);
     expect(home.address.value, '10.144.0.2');
     expect(home.addressKind.value, AddressKind.virtual);
-    expect(home.addressSupporting.value, 'alpha-host.et.net · alpha');
+    expect(
+      home.addressSupporting.value,
+      allOf(contains('alpha-host.et.net'), contains('alpha')),
+    );
     expect(home.addressMoreCount.value, 0);
-    expect(home.addressTooltip.value, '10.144.0.2  alpha-host.et.net  alpha');
+    expect(
+      home.addressTooltip.value,
+      allOf(
+        contains('10.144.0.2'),
+        contains('alpha-host.et.net'),
+        contains('alpha'),
+      ),
+    );
   });
 
   test(
@@ -281,7 +291,10 @@ void main() {
     );
 
     await home.refresh();
-    expect(home.addressSupporting.value, 'alpha-host.et.net · alpha');
+    expect(
+      home.addressSupporting.value,
+      allOf(contains('alpha-host.et.net'), contains('alpha')),
+    );
 
     // Magic DNS answers on the tunnel's own device: without one, the name
     // cannot resolve and is not shown.

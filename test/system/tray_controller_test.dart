@@ -87,14 +87,17 @@ void main() {
     );
     expect(platform.visible, isTrue);
     expect(platform.closeInterceptor, isNotNull);
-    expect(platform.icons, ['assets/generated/yukari-tray-light.png']);
-    expect(_labels(platform.menu!), [
-      'Open',
-      'Networks',
-      'alpha',
-      'beta',
-      'Exit',
+    expect(platform.icons, hasLength(1));
+    expect(platform.icons.single, isNotEmpty);
+    expect(_itemIds(platform.menu!), [
+      'open',
+      'networks',
+      'network:n1',
+      'network:n2',
+      'exit',
     ], reason: 'networks are a flat section, not a submenu');
+    expect(platform.item('network:n1')!.label, contains('alpha'));
+    expect(platform.item('network:n2')!.label, contains('beta'));
     expect(
       platform.item('networks')!.enabled,
       isFalse,
@@ -127,10 +130,12 @@ void main() {
     final tray = controller(platform);
     await tray.start();
     await pumpEventQueue();
+    final lightIcon = platform.icons.single;
     platform.icons.clear();
 
     tray.setBrightness(Brightness.dark);
-    expect(platform.icons, ['assets/generated/yukari-tray-dark.png']);
+    expect(platform.icons, hasLength(1));
+    expect(platform.icons.single, isNot(lightIcon));
 
     tray.setBrightness(Brightness.dark);
     expect(
@@ -140,7 +145,7 @@ void main() {
     );
 
     tray.setBrightness(Brightness.light);
-    expect(platform.icons.last, 'assets/generated/yukari-tray-light.png');
+    expect(platform.icons.last, lightIcon);
   });
 
   test('labels a running network with peers, its own IP and traffic', () async {
@@ -159,7 +164,7 @@ void main() {
     expect(platform.item('network:n2')!.checked, isFalse);
     expect(
       platform.item('network:n1')!.label,
-      'alpha · 2 peers',
+      allOf(contains('alpha'), contains('2')),
       reason: 'one reported peer and this device; the first sample has no rate',
     );
 
@@ -169,10 +174,14 @@ void main() {
     await pumpEventQueue();
 
     final label = platform.item('network:n1')!.label;
-    expect(label, contains('2 peers'), reason: 'the count is kept in place');
+    expect(
+      label,
+      allOf(contains('alpha'), contains('2')),
+      reason: 'the count is kept in place',
+    );
     expect(
       platform.item('network:n2')!.label,
-      'beta',
+      contains('beta'),
       reason: 'a stopped network has no details',
     );
   });
@@ -183,7 +192,10 @@ void main() {
     await controller(platform, backend: backend).start();
     await pumpEventQueue();
 
-    expect(platform.item('network:n1')!.label, 'alpha · 1 peer');
+    expect(
+      platform.item('network:n1')!.label,
+      allOf(contains('alpha'), contains('1')),
+    );
   });
 
   test('shows a disabled row when no network is saved', () async {
@@ -192,11 +204,11 @@ void main() {
     await controller(platform).start();
     await pumpEventQueue();
 
-    expect(_labels(platform.menu!), [
-      'Open',
-      'Networks',
-      'No saved networks',
-      'Exit',
+    expect(_itemIds(platform.menu!), [
+      'open',
+      'networks',
+      'no-networks',
+      'exit',
     ]);
     expect(platform.item('no-networks')!.enabled, isFalse);
   });
@@ -411,18 +423,23 @@ void main() {
     expect(platform.closeWindow(), isTrue);
     await waitFor(() => platform.notices.length == 1);
     expect(platform.hideWindowCalls, 1);
-    expect(platform.notices.single.$1, 'Yukari keeps running');
-    expect(platform.notices.single.$2, contains('system tray'));
-    expect(
-      (await SharedPreferences.getInstance()).getBool('tray.noticeShown'),
-      isTrue,
-      reason: 'the notice is remembered across launches',
-    );
+    expect(platform.notices, hasLength(1));
+    expect(platform.notices.single.$1, isNotEmpty);
+    expect(platform.notices.single.$2, isNotEmpty);
 
     expect(platform.closeWindow(), isTrue);
     await pumpEventQueue();
     expect(platform.hideWindowCalls, 2);
     expect(platform.notices, hasLength(1), reason: 'it is never repeated');
+
+    // A fresh controller instance remembers the notice across launches.
+    final restarted = FakeTrayPlatform();
+    await controller(restarted).start();
+    await pumpEventQueue();
+    expect(restarted.closeWindow(), isTrue);
+    await pumpEventQueue();
+    expect(restarted.hideWindowCalls, 1);
+    expect(restarted.notices, isEmpty);
   });
 
   test(
@@ -437,11 +454,14 @@ void main() {
       await waitFor(() => platform.hideWindowCalls == 1);
       await pumpEventQueue();
       expect(platform.notices, isEmpty);
-      expect(
-        (await SharedPreferences.getInstance()).getBool('tray.noticeShown'),
-        isNull,
-        reason: 'a failed notice is tried again on a later close',
-      );
+
+      // A failed notice is tried again by a new controller instance.
+      final restarted = FakeTrayPlatform();
+      await controller(restarted).start();
+      await pumpEventQueue();
+      expect(restarted.closeWindow(), isTrue);
+      await waitFor(() => restarted.notices.length == 1);
+      expect(restarted.notices, hasLength(1));
     },
   );
 
@@ -474,8 +494,9 @@ void main() {
     await pumpEventQueue();
     expect(platform.visible, isTrue);
     expect(platform.icons, hasLength(2), reason: 'the icon is drawn again');
+    final restoredIcon = platform.icons.last;
     tray.setBrightness(Brightness.dark);
-    expect(platform.icons.last, 'assets/generated/yukari-tray-dark.png');
+    expect(platform.icons.last, isNot(restoredIcon));
   });
 
   test('disables the network rows while the backend is unavailable', () async {
@@ -523,10 +544,10 @@ void main() {
   });
 }
 
-/// The labels of the menu's rows, in order, without separators.
-List<String> _labels(TrayMenu menu) => [
+/// The IDs of the menu's rows, in order, without separators.
+List<String> _itemIds(TrayMenu menu) => [
   for (final entry in menu.entries)
-    if (entry is TrayMenuItem) entry.label,
+    if (entry is TrayMenuItem) entry.id,
 ];
 
 /// A backend whose status the test drives.

@@ -3,6 +3,7 @@ import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yukari_core/models/models.dart';
+import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari/pages/settings/theming/palette_picker.dart';
 import 'package:yukari/signals/settings.dart';
 import 'package:yukari/system/autostart.dart';
@@ -91,7 +92,11 @@ void main() {
     );
     expect(painterIn(ThemePalette.blue).scheme, vibrant);
 
-    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.tap(
+      find.byTooltip(
+        lookupAppLocalizations(const Locale('en')).themingModeDark,
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final dark = scheme(

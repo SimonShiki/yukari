@@ -2,12 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari/utils/transfer_rate.dart';
 
 void main() {
+  const window = Duration(seconds: 2);
+  const minimumSpan = Duration(milliseconds: 250);
   late int now;
   late TransferRateMeter meter;
 
   setUp(() {
     now = 0;
-    meter = TransferRateMeter(nowMicros: () => now);
+    meter = TransferRateMeter(
+      nowMicros: () => now,
+      window: window,
+      minimumSpan: minimumSpan,
+    );
   });
 
   test('reports nothing from a single sample', () {
@@ -22,14 +28,17 @@ void main() {
     now = 100000;
     meter.record(1000);
 
-    // Two samples 100 ms apart are below the 250 ms floor: a burst, not a rate.
+    // Two samples below the minimum span are a burst, not a rate.
     expect(meter.bytesPerSecond, 0);
 
-    now = 300000;
+    now = minimumSpan.inMicroseconds + 50000;
     meter.record(1000);
 
-    // 2 000 bytes between the oldest and newest sample, 300 ms apart.
-    expect(meter.bytesPerSecond, closeTo(2000 / 0.3, 0.01));
+    // 2 000 bytes between the oldest and newest sample.
+    expect(
+      meter.bytesPerSecond,
+      closeTo(2000 * Duration.microsecondsPerSecond / now, 0.01),
+    );
   });
 
   test('a steady stream reads a steady rate', () {
@@ -51,11 +60,11 @@ void main() {
     expect(meter.bytesPerSecond, greaterThan(0));
 
     // Half a window later the early samples are gone but a rate remains.
-    now += 1000000;
+    now += window.inMicroseconds ~/ 2;
     expect(meter.bytesPerSecond, greaterThan(0));
 
     // A whole window with no new bytes leaves nothing to average.
-    now += 2000000;
+    now += window.inMicroseconds;
     expect(meter.bytesPerSecond, 0);
   });
 
@@ -63,8 +72,8 @@ void main() {
     expect(meter.elapsed, Duration.zero);
 
     meter.record(1000);
-    now = 250000;
-    expect(meter.elapsed, const Duration(milliseconds: 250));
+    now = minimumSpan.inMicroseconds;
+    expect(meter.elapsed, minimumSpan);
 
     now = 1000000;
     meter.record(2000);
@@ -78,14 +87,16 @@ void main() {
     expect(meter.averageBytesPerSecond(0), 0);
     expect(meter.averageBytesPerSecond(-1), 0);
 
+    final floorRate =
+        1000 * Duration.microsecondsPerSecond / minimumSpan.inMicroseconds;
     // No byte recorded yet: the floor keeps a single-frame transfer finite.
-    expect(meter.averageBytesPerSecond(1000), closeTo(4000, 0.01));
+    expect(meter.averageBytesPerSecond(1000), closeTo(floorRate, 0.01));
 
     meter.record(1000);
-    now = 250000;
-    expect(meter.averageBytesPerSecond(1000), closeTo(4000, 0.01));
+    now = minimumSpan.inMicroseconds;
+    expect(meter.averageBytesPerSecond(1000), closeTo(floorRate, 0.01));
 
-    now = 2000000;
+    now = window.inMicroseconds;
     expect(meter.averageBytesPerSecond(4000), closeTo(2000, 0.01));
   });
 
@@ -107,7 +118,13 @@ void main() {
 
     expect(meter.elapsed, Duration.zero);
     expect(meter.bytesPerSecond, 0);
-    expect(meter.averageBytesPerSecond(1000), closeTo(4000, 0.01));
+    expect(
+      meter.averageBytesPerSecond(1000),
+      closeTo(
+        1000 * Duration.microsecondsPerSecond / minimumSpan.inMicroseconds,
+        0.01,
+      ),
+    );
   });
 
   test('the default clock never goes backwards', () {

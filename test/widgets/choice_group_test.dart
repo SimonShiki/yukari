@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yukari/widgets/choice_group/choice_group.dart';
 
@@ -29,19 +28,41 @@ void main() {
     ),
   );
 
-  Finder buttons() => find.byType(M3EToggleButton);
+  testWidgets(
+    'treats only the selected choice as active and exposes button semantics',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final reported = <int>[];
+      await pump(tester, selectedIndex: 1, onSelected: reported.add);
 
-  testWidgets('marks only the selected choice', (tester) async {
-    await pump(tester, selectedIndex: 1);
+      for (final label in labels) {
+        final node = tester.getSemantics(find.text(label).first);
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(node.label, label);
+      }
 
-    expect(tester.widget<M3EToggleButton>(buttons().at(0)).checked, isFalse);
-    expect(tester.widget<M3EToggleButton>(buttons().at(1)).checked, isTrue);
-    expect(tester.widget<M3EToggleButton>(buttons().at(2)).checked, isFalse);
-  });
+      await tester.tap(find.text(labels[1]).first);
+      await tester.pump();
+      expect(reported, isEmpty);
+
+      await tester.tap(find.text(labels[0]).first);
+      await tester.pump();
+      expect(reported, [0]);
+
+      await tester.tap(find.text(labels[2]).first);
+      await tester.pump();
+      expect(reported, [0, 2]);
+      semantics.dispose();
+    },
+  );
 
   testWidgets('reports the tapped choice', (tester) async {
     final reported = <int>[];
     await pump(tester, selectedIndex: 0, onSelected: reported.add);
+
+    await tester.tap(find.text(labels[0]).first);
+    await tester.pump();
+    expect(reported, isEmpty);
 
     await tester.tap(find.text(labels[2]).first);
     await tester.pump();

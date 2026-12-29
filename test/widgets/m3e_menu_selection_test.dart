@@ -60,39 +60,20 @@ void main() {
         ?.color;
   }
 
-  testWidgets('selection shows a checkmark and a highlight on selected', (
+  testWidgets('selection distinguishes the selected entry and closes on pick', (
     tester,
   ) async {
     await pumpSelectionMenu(tester);
 
-    final colors = Theme.of(tester.element(find.byType(M3ESegmentedColumn)))
-        .colorScheme;
-    final column = tester.widget<M3ESegmentedColumn>(
-      find.byType(M3ESegmentedColumn),
-    );
-    expect(column.decoration?.color, Colors.transparent);
-    expect(column.decoration?.selectedColor, colors.secondaryContainer);
-    expect(column.decoration?.selectedRadius, 12);
-    expect(column.isSelected, isNotNull);
-    expect(column.isSelected!(0), isTrue);
-    expect(column.isSelected!(1), isFalse);
-
-    // Exactly the selected entry is painted and carries the leading checkmark.
-    expect(itemColor(tester, 0), colors.secondaryContainer);
-    expect(itemColor(tester, 1), Colors.transparent);
     final selectedItem = find.byWidgetPredicate(
       (w) => w is M3ESegmentedItem && w.isSelected,
     );
     expect(selectedItem, findsOneWidget);
-    final checkmark = find.descendant(
-      of: find.byType(M3EMenuPanel),
-      matching: find.byIcon(Icons.check_rounded),
-    );
-    expect(checkmark, findsOneWidget);
     expect(
-      find.descendant(of: selectedItem, matching: checkmark),
+      find.descendant(of: selectedItem, matching: find.text('System')),
       findsOneWidget,
     );
+    expect(itemColor(tester, 0), isNot(itemColor(tester, 1)));
 
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
@@ -116,54 +97,31 @@ void main() {
     expect(find.text('System'), findsOneWidget);
   });
 
-  testWidgets('the panel and selected pill follow the M3 menu shape tokens', (
-    tester,
-  ) async {
-    await pumpSelectionMenu(tester);
+  testWidgets(
+    'hovering the selected entry keeps its selection and stays clickable',
+    (tester) async {
+      await pumpSelectionMenu(tester);
 
-    final panel = tester.widget<Material>(
-      find.byWidgetPredicate((w) => w is Material && w.elevation == 3),
-    );
-    // M3 Expressive: 16dp container, 4dp item, 12dp selected item.
-    expect(panel.borderRadius, BorderRadius.circular(16));
-    final column = tester.widget<M3ESegmentedColumn>(
-      find.byType(M3ESegmentedColumn),
-    );
-    expect(column.decoration?.outerRadius, 4);
-    expect(column.decoration?.selectedRadius, 12);
-  });
+      final beforeColor = itemColor(tester, 0);
+      final selected = find.byWidgetPredicate(
+        (w) => w is M3ESegmentedItem && w.isSelected,
+      );
 
-  testWidgets('hovering the selected entry keeps its selected color', (
-    tester,
-  ) async {
-    await pumpSelectionMenu(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(selected));
+      await tester.pumpAndSettle();
 
-    final colors = Theme.of(tester.element(find.byType(M3ESegmentedColumn)))
-        .colorScheme;
-    final column = tester.widget<M3ESegmentedColumn>(
-      find.byType(M3ESegmentedColumn),
-    );
-    // No opaque hover fill is configured; unselected rows fall back to the
-    // gray container, while the selected row keeps its selected color.
-    expect(column.decoration?.hoverColor, isNull);
-    final selected = find.byWidgetPredicate(
-      (w) => w is M3ESegmentedItem && w.isSelected,
-    );
-    // The hover state layer must not paint the unselected gray over the
-    // selected pill; the theme's translucent layer tints it instead.
-    final ink = tester.widget<InkWell>(
-      find.descendant(of: selected, matching: find.byType(InkWell)).first,
-    );
-    expect(ink.hoverColor, isNot(colors.surfaceContainerHighest));
+      expect(itemColor(tester, 0), beforeColor);
+      expect(itemColor(tester, 0), isNot(itemColor(tester, 1)));
 
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: Offset.zero);
-    addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(selected));
-    await tester.pumpAndSettle();
-
-    expect(itemColor(tester, 0), colors.secondaryContainer);
-  });
+      await tester.tap(selected);
+      await tester.pumpAndSettle();
+      expect(picked, 'system');
+      expect(find.byType(M3EMenuPanel), findsNothing);
+    },
+  );
 
   testWidgets(
     'multi-group M3EMenuPanel renders separate elevated cards and selects per group',

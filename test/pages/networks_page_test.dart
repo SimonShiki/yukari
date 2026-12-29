@@ -3,8 +3,7 @@ import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/services.dart' show MethodCall, StandardMethodCodec;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart'
-    show M3EContainer, M3EDockedToolbar, M3EFabMenu;
+import 'package:m3e_core/m3e_core.dart' show M3EContainer, M3EFabMenu;
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:signals_flutter/signals_flutter.dart';
@@ -347,7 +346,6 @@ void main() {
 
     expect(find.byType(InlineBanner), findsOneWidget);
     expect(find.byType(MaterialBanner), findsNothing);
-    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
     expect(find.textContaining('boom'), findsOneWidget);
 
     final before = backend.collects;
@@ -388,8 +386,6 @@ void main() {
     await tester.tap(find.byTooltip(strings.networkAdd));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.file_open_rounded), findsOneWidget);
     expect(find.text(strings.networkCreateManually), findsOneWidget);
     expect(find.text(strings.networkImportFile), findsOneWidget);
     expect(find.text(strings.networkScanQr), findsOneWidget);
@@ -429,9 +425,7 @@ void main() {
     await tester.runAsync(seedNetworks);
     await pumpList(tester, size: const Size(400, 780));
 
-    // The app bar carries no refresh action: the timer and the retry banner
-    // keep the status fresh.
-    expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+    // The app bar offers selection while there are networks.
     expect(find.byTooltip(strings.selectionEnter), findsOneWidget);
   });
 
@@ -454,7 +448,6 @@ void main() {
       strings.selectionDelete,
     ]);
     expect(find.byTooltip(strings.networkAdd), findsNothing);
-    expect(find.byType(M3EDockedToolbar), findsNothing);
   });
 
   testWidgets('selection swaps the bars without rebuilding the page', (

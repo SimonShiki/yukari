@@ -28,18 +28,6 @@ void main() {
     virtualIpv4: '10.144.0.5',
   );
 
-  PeerTagTone? leaseTone(WidgetTester tester, String label) {
-    final text = tester.widget<Text>(find.text(label));
-    final colors = Theme.of(tester.element(find.text(label))).colorScheme;
-    if (text.style?.color == colors.onTertiaryContainer) {
-      return PeerTagTone.caution;
-    }
-    if (text.style?.color == colors.onSecondaryContainer) {
-      return PeerTagTone.positive;
-    }
-    return PeerTagTone.neutral;
-  }
-
   testWidgets('renders neutral lease tag (>1h) and full tooltip on tap', (
     tester,
   ) async {
@@ -63,17 +51,28 @@ void main() {
 
     final label = strings.peerLeaseRemaining('guest-1', '2h15m');
     expect(find.text(label), findsOneWidget);
-    expect(leaseTone(tester, label), PeerTagTone.neutral);
+    expect(data.tags.first.tone, anyOf(isNull, PeerTagTone.neutral));
     expect(find.byType(M3EContextMenu), findsNothing);
 
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Groups: guest, dev'), findsOneWidget);
-    expect(find.textContaining('Usage: One-time'), findsOneWidget);
-    expect(find.textContaining('Relay: Allowed'), findsOneWidget);
     expect(
-      find.textContaining('Allowed proxy CIDRs: 192.168.10.0/24'),
+      find.textContaining(strings.credentialTooltipGroups('guest, dev')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(strings.credentialTooltipUsageOneTime),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(strings.credentialTooltipRelayAllowed),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        strings.credentialTooltipProxyCidrs('192.168.10.0/24'),
+      ),
       findsOneWidget,
     );
   });
@@ -114,14 +113,13 @@ void main() {
       ),
     );
 
+    expect(soon.tags.first.tone, PeerTagTone.caution);
+    expect(expired.tags.first.tone, PeerTagTone.caution);
     expect(
-      leaseTone(tester, strings.peerLeaseRemaining('soon', '30m')),
-      PeerTagTone.caution,
+      find.text(strings.peerLeaseRemaining('soon', '30m')),
+      findsOneWidget,
     );
-    expect(
-      leaseTone(tester, strings.peerLeaseExpired('old')),
-      PeerTagTone.caution,
-    );
+    expect(find.text(strings.peerLeaseExpired('old')), findsOneWidget);
   });
 
   testWidgets('opens M3EContextMenu from button and secondary click', (

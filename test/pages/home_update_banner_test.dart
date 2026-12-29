@@ -7,7 +7,6 @@ import 'package:yukari/models/available_update.dart';
 import 'package:yukari/pages/home/widgets/update_banner.dart';
 import 'package:yukari/signals/settings.dart';
 import 'package:yukari/signals/updates.dart';
-import 'package:yukari/widgets/card_surface/card_surface.dart';
 
 import '../fake_autostart.dart';
 import '../fake_backend.dart';
@@ -121,25 +120,15 @@ void main() {
     expect(find.text(_strings.updateBannerTitle('1.4.0')), findsNothing);
   });
 
-  testWidgets(
-    'uses tertiaryContainer and dismisses directly from the trailing button',
-    (tester) async {
-      await pumpBanner(tester);
-      availableUpdate.value = _sampleUpdate();
-      await tester.pump();
+  testWidgets('dismisses directly from the trailing button', (tester) async {
+    await pumpBanner(tester);
+    availableUpdate.value = _sampleUpdate();
+    await tester.pump();
 
-      final banner = tester.widget<CardSurface>(find.byType(CardSurface));
-      final scheme = Theme.of(
-        tester.element(find.text(_strings.updateBannerTitle('1.4.0'))),
-      ).colorScheme;
-      expect(banner.color, scheme.tertiaryContainer);
-      expect(find.byIcon(Icons.system_update_rounded), findsOneWidget);
+    await tester.tap(find.byTooltip(_strings.updateBannerDismiss));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip(_strings.updateBannerDismiss));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text(_strings.updateBannerTitle('1.4.0')), findsNothing);
-    },
-  );
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(_strings.updateBannerTitle('1.4.0')), findsNothing);
+  });
 }

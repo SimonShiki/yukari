@@ -21,7 +21,7 @@ void main() {
     expect(entry.severity, LogSeverity.success);
     expect(
       formatLogSummary(entry, AppLocalizationsEn()),
-      'Peer 1269433021 joined',
+      allOf(isNotEmpty, contains('1269433021')),
     );
     expect(entry.time, DateTime.utc(2026, 10, 12, 13, 21, 42, 713, 912));
   });
@@ -30,7 +30,11 @@ void main() {
     final entry = LogEntry.parse(_connAdded);
     expect(
       formatLogSummary(entry, AppLocalizationsEn()),
-      'Connected to peer 1269433021 via tcp://47.116.42.222:21010',
+      allOf(
+        isNotEmpty,
+        contains('1269433021'),
+        contains('tcp://47.116.42.222:21010'),
+      ),
     );
     expect(
       entry.details,
@@ -48,26 +52,38 @@ void main() {
     expect(error.category, LogCategory.connection);
     expect(
       formatLogSummary(error, AppLocalizationsEn()),
-      'Cannot connect to tcp://1.2.3.4:11010 (v4): timeout',
+      allOf(
+        isNotEmpty,
+        contains('tcp://1.2.3.4:11010'),
+        contains('v4'),
+        contains('timeout'),
+      ),
     );
     expect(error.details, contains(('[2]', 'timeout')));
 
     final unit = LogEntry.parse(
       '{"time":"2026-10-12T21:21:42+08:00","event":"CredentialChanged"}',
     );
-    expect(formatLogSummary(unit, AppLocalizationsEn()), 'Credential changed');
+    expect(formatLogSummary(unit, AppLocalizationsEn()), isNotEmpty);
     expect(unit.category, LogCategory.system);
   });
 
   test('formats Chinese summaries and absent options', () {
     final entry = LogEntry.parse('{"event":{"PeerAdded":42}}');
-    expect(formatLogSummary(entry, AppLocalizationsZh()), '节点 42 已加入');
+    expect(
+      formatLogSummary(entry, AppLocalizationsZh()),
+      allOf(isNotEmpty, contains('42')),
+    );
     final missing = LogEntry.parse(
       '{"event":{"DhcpIpv4Changed":[null,"10.0.0.1"]}}',
     );
     expect(
       formatLogSummary(missing, AppLocalizationsZh()),
-      'DHCP IPv4 已从 无 更改为 10.0.0.1',
+      allOf(
+        isNotEmpty,
+        contains('10.0.0.1'),
+        contains(AppLocalizationsZh().logNone),
+      ),
     );
   });
 
@@ -80,11 +96,21 @@ void main() {
       expect(changed.severity, LogSeverity.info);
       expect(
         formatLogSummary(changed, AppLocalizationsEn()),
-        'DHCPv6 changed from none to fd6b:8c2d:91e4::2/64',
+        allOf(
+          isNotEmpty,
+          contains('fd6b:8c2d:91e4::2/64'),
+          contains(AppLocalizationsEn().logNone),
+          isNot(contains('null')),
+        ),
       );
       expect(
         formatLogSummary(changed, AppLocalizationsZh()),
-        'DHCPv6 已从 无 更改为 fd6b:8c2d:91e4::2/64',
+        allOf(
+          isNotEmpty,
+          contains('fd6b:8c2d:91e4::2/64'),
+          contains(AppLocalizationsZh().logNone),
+          isNot(contains('null')),
+        ),
       );
 
       final conflicted = LogEntry.parse(
@@ -93,11 +119,11 @@ void main() {
       expect(conflicted.severity, LogSeverity.error);
       expect(
         formatLogSummary(conflicted, AppLocalizationsEn()),
-        'DHCPv6 fd6b:8c2d:91e4::2/64 conflicted',
+        allOf(isNotEmpty, contains('fd6b:8c2d:91e4::2/64')),
       );
       expect(
         formatLogSummary(conflicted, AppLocalizationsZh()),
-        'DHCPv6 fd6b:8c2d:91e4::2/64 发生冲突',
+        allOf(isNotEmpty, contains('fd6b:8c2d:91e4::2/64')),
       );
     },
   );

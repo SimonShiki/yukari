@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:m3e_core/m3e_core.dart'
-    show M3EColorVariant, M3EToggleButton, M3EToggleButtonGroup;
+import 'package:m3e_core/m3e_core.dart' show M3EColorVariant;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
 import 'package:yukari/controllers/settings/backend_settings_controller.dart';
+import 'package:yukari/l10n/l10n.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari/pages/settings/theming/palette_picker.dart';
 import 'package:yukari/pages/settings/theming/theming_preview.dart';
@@ -39,6 +39,8 @@ Future<BackendSettingsController> _settingsController() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  final strings = lookupAppLocalizations(const Locale('en'));
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -163,7 +165,7 @@ void main() {
         await pumpThemingPage(tester);
         expect(colorOf(tester, ThemingPreview.surfaceKey), scheme().surface);
 
-        await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+        await tester.tap(find.byTooltip(strings.themingModeDark));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(settings.theme.mode.value, ThemePreference.dark);
@@ -175,7 +177,7 @@ void main() {
           ).surface,
         );
 
-        await tester.tap(find.byIcon(Icons.circle_rounded));
+        await tester.tap(find.byTooltip(strings.themingModeOled));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(settings.theme.mode.value, ThemePreference.oled);
@@ -188,7 +190,7 @@ void main() {
           ).primaryContainer,
         );
 
-        await tester.tap(find.byIcon(Icons.light_mode_rounded));
+        await tester.tap(find.byTooltip(strings.themingModeLight));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(settings.theme.mode.value, ThemePreference.light);
@@ -255,41 +257,25 @@ void main() {
       }
     });
 
-    testWidgets('tapping a mode updates the group immediately', (tester) async {
+    testWidgets('tapping a mode updates the state and preview immediately', (
+      tester,
+    ) async {
       settings.theme.setUseSystemColor(false);
       await pumpThemingPage(tester);
-      M3EToggleButtonGroup group() => tester.widget<M3EToggleButtonGroup>(
-        find.byType(M3EToggleButtonGroup),
-      );
-      expect(group().selectedIndex, 0);
 
-      await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+      await tester.tap(find.byTooltip(strings.themingModeDark));
       await tester.pump();
 
       expect(settings.theme.mode.value, ThemePreference.dark);
-      expect(group().selectedIndex, 2);
-      expect(
-        tester
-            .widget<M3EToggleButton>(find.byType(M3EToggleButton).at(2))
-            .checked,
-        isTrue,
-      );
       expect(
         colorOf(tester, ThemingPreview.surfaceKey),
         scheme(brightness: Brightness.dark, mode: ThemePreference.dark).surface,
       );
 
-      await tester.tap(find.byIcon(Icons.circle_rounded));
+      await tester.tap(find.byTooltip(strings.themingModeOled));
       await tester.pump();
 
       expect(settings.theme.mode.value, ThemePreference.oled);
-      expect(group().selectedIndex, 3);
-      expect(
-        tester
-            .widget<M3EToggleButton>(find.byType(M3EToggleButton).at(3))
-            .checked,
-        isTrue,
-      );
       expect(colorOf(tester, ThemingPreview.surfaceKey), Colors.black);
     });
   });

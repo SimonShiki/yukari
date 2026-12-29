@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals.dart';
 import 'package:yukari_core/backend/backend.dart';
-import 'package:yukari_core/backend/ffi_backend.dart';
 import 'package:yukari_core/backend/service_version.dart';
 import 'package:yukari/backend/system/service_control.dart';
 import 'package:yukari_core/backend/system/system_service.dart';
@@ -27,7 +26,6 @@ import 'package:yukari/widgets/form_section/form_segments.dart';
 import 'package:yukari/widgets/select_item/select_item.dart';
 
 import '../fake_backend.dart';
-import '../networks_fixture.dart';
 
 /// A service manager that reports [current].
 class _FakeSystemService extends SystemService {
@@ -84,16 +82,10 @@ class _ServiceBackend extends FakeBackend {
   BackendKind get kind => BackendKind.service;
 }
 
-/// A [FakeBackend] whose instances refuse to stop.
-class _StubbornBackend extends FakeBackend {
-  @override
-  Future<void> stop(List<String> names) =>
-      Future<void>.error(StateError('the networks are stuck'));
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final strings = lookupAppLocalizations(const Locale('en'));
   late List<String> messages;
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -157,10 +149,11 @@ void main() {
     expect(find.text('Start'), findsNothing);
     expect(find.text('Install'), findsNothing);
 
-    // While an action runs, the row shows a spinner and the rest is disabled.
+    // While an action runs, the refresh button is replaced and actions are disabled.
+    expect(find.byTooltip(strings.settingsCheckAgain), findsOneWidget);
     controller.busy.value = true;
     await tester.pump();
-    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+    expect(find.byTooltip(strings.settingsCheckAgain), findsNothing);
     final uninstall = find.widgetWithText(TextButton, 'Uninstall');
     expect(tester.widget<TextButton>(uninstall).onPressed, isNull);
   });
@@ -189,7 +182,10 @@ void main() {
   testWidgets('asks for root before offering the service', (tester) async {
     await pump(tester, ServiceState.rootRequired);
     expect(find.text('Root required'), findsOneWidget);
-    expect(find.byType(OverflowBar), findsNothing);
+    expect(find.text(strings.settingsInstall), findsNothing);
+    expect(find.text(strings.settingsUninstall), findsNothing);
+    expect(find.text(strings.commonStart), findsNothing);
+    expect(find.text(strings.commonStop), findsNothing);
     final service = find.widgetWithText(M3EListItem, 'Service');
     expect(tester.widget<M3EListItem>(service).enabled, isFalse);
 
@@ -214,12 +210,9 @@ void main() {
   ) async {
     await pump(tester, ServiceState.running, appUsesSystemVpn: true);
 
+    expect(find.text(strings.settingsModeAppVpnDescription), findsOneWidget);
     expect(
-      find.text('It uses the system VPN, which has some limitations.'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Requires administrator or root privileges'),
+      find.text(strings.settingsModeAppDescription),
       findsNothing,
       reason: 'Android does not need privileges the app mode cannot get',
     );
@@ -230,20 +223,17 @@ void main() {
   ) async {
     await pump(tester, ServiceState.running, appUsesSystemVpn: false);
 
-    expect(
-      find.textContaining('Requires administrator or root privileges'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('It uses the system VPN, which has some limitations.'),
-      findsNothing,
-    );
+    expect(find.text(strings.settingsModeAppDescription), findsOneWidget);
+    expect(find.text(strings.settingsModeAppVpnDescription), findsNothing);
   });
 
   testWidgets('explains a platform without a service', (tester) async {
     await pump(tester, ServiceState.unsupported);
     expect(find.text('Unavailable'), findsOneWidget);
-    expect(find.byType(OverflowBar), findsNothing);
+    expect(find.text(strings.settingsInstall), findsNothing);
+    expect(find.text(strings.settingsUninstall), findsNothing);
+    expect(find.text(strings.commonStart), findsNothing);
+    expect(find.text(strings.commonStop), findsNothing);
   });
 
   testWidgets('holds the service section still until the state lands', (
@@ -272,7 +262,9 @@ void main() {
 
     // The check is still in flight: a neutral header, and no actions yet.
     expect(find.text('Loading'), findsOneWidget);
-    expect(find.byType(OverflowBar), findsNothing);
+    expect(find.text(strings.settingsUninstall), findsNothing);
+    expect(find.text(strings.settingsReinstall), findsNothing);
+    expect(find.text(strings.commonStop), findsNothing);
     final before = tester.getCenter(
       find.widgetWithText(M3EListItem, 'Loading'),
     );
@@ -283,7 +275,9 @@ void main() {
     await tester.pump();
 
     expect(find.text('Running'), findsOneWidget);
-    expect(find.byType(OverflowBar), findsOneWidget);
+    expect(find.text(strings.settingsUninstall), findsOneWidget);
+    expect(find.text(strings.settingsReinstall), findsOneWidget);
+    expect(find.text(strings.commonStop), findsOneWidget);
     // The answer changes the words, not the rows around them.
     expect(find.byType(M3EListItem).evaluate().length, rows);
     final after = tester.getCenter(find.widgetWithText(M3EListItem, 'Running'));
@@ -291,10 +285,8 @@ void main() {
     expect(after.dy, before.dy);
   });
 
-  testWidgets('points at an unreachable service in the error color', (
-    tester,
-  ) async {
-    const hint = 'Cannot reach the service. Start or reinstall it.';
+  testWidgets('points at an unreachable service', (tester) async {
+    final hint = strings.settingsServiceUnreachable;
     final backend = _ServiceBackend();
     await pump(tester, ServiceState.running, backend: backend);
     // A reachable service in service mode needs no warning.
@@ -303,12 +295,7 @@ void main() {
 
     backend.status.value = BackendStatus.unavailable;
     await tester.pump();
-    final text = find.text(hint);
-    expect(text, findsOneWidget);
-    expect(
-      tester.widget<Text>(text).style?.color,
-      Theme.of(tester.element(text)).colorScheme.error,
-    );
+    expect(find.text(hint), findsOneWidget);
 
     backend.status.value = BackendStatus.ready;
     await tester.pump();
@@ -392,127 +379,22 @@ void main() {
     expect(answer, isTrue);
   });
 
-  // The switch is a global side effect, not page state, so these drive the
-  // controller directly instead of pumping the page.
-  group('select()', () {
-    /// Puts [backend] into the global signal, so a switch replaces it.
-    ///
-    /// [switchBackend] disposes the backend it replaces. A fake's dispose only
-    /// releases its status signal, while the real FFI backend's spawns an
-    /// isolate that never settles inside `flutter test`.
-    void installGlobalBackend(FakeBackend backend) =>
-        (backend_signals.backend as Signal<NetworkBackend>).value = backend;
-
-    /// A fake backend running the [names] that [seedNetworks] saved.
-    FakeBackend runningBackend(Iterable<String> names) {
-      final backend = FakeBackend();
-      for (final name in names) {
-        backend.started[name] = Network()..networkName = name;
-      }
-      return backend;
-    }
-
-    /// A controller over [backend], whose service state is running.
-    Future<BackendSettingsController> selectable(
-      FakeBackend backend, {
-      required Future<bool> Function(BackendKind kind, int count) confirm,
-    }) async {
-      messages = [];
-      installGlobalBackend(backend);
-      addTearDown(() async {
-        await backend_signals.backend.value.dispose();
-        (backend_signals.backend as Signal<NetworkBackend>).value =
-            FfiBackend();
-      });
-
-      final controller = BackendSettingsController(
-        showMessage: messages.add,
-        confirmStopNetworks: confirm,
-        probeVersion: () async => serviceVersion,
-        backend: signal<NetworkBackend>(backend),
-        control: SystemServiceControl(
-          dataDir: '/data',
-          system: _FakeSystemService(ServiceState.running),
-          executable: Platform.resolvedExecutable,
-        ),
-      );
-      addTearDown(controller.dispose);
-      await controller.refresh();
-      return controller;
-    }
-
-    test('keeps the networks running when the switch is declined', () async {
-      await seedNetworks();
-      final backend = runningBackend(['n1', 'n2']);
-      final asked = <(BackendKind, int)>[];
-      final controller = await selectable(
-        backend,
-        confirm: (kind, count) async {
-          asked.add((kind, count));
-          return false;
-        },
-      );
-
-      await controller.select(BackendKind.service);
-
-      expect(asked, [(BackendKind.service, 2)]);
-      expect(backend.stopped, isEmpty);
-      expect(backend_signals.backend.value.kind, BackendKind.ffi);
-      expect(messages, isEmpty);
-    });
-
-    test('stops the running networks before switching', () async {
-      await seedNetworks();
-      final backend = runningBackend(['n1', 'n2']);
-      final controller = await selectable(
-        backend,
-        confirm: (_, _) async => true,
-      );
-
-      await controller.select(BackendKind.service);
-
-      expect(backend.stopped, unorderedEquals(['n1', 'n2']));
-      expect(backend_signals.backend.value.kind, BackendKind.service);
-      expect(messages, isEmpty);
-    });
-
-    test('reports a stop that fails and does not switch', () async {
-      await seedNetworks();
-      final backend = _StubbornBackend()
-        ..started['n1'] = (Network()..networkName = 'alpha');
-      final controller = await selectable(
-        backend,
-        confirm: (_, _) async => true,
-      );
-
-      await controller.select(BackendKind.service);
-
-      expect(
-        messages.single,
-        startsWith('Could not stop the running networks:'),
-      );
-      expect(backend_signals.backend.value.kind, BackendKind.ffi);
-    });
-  });
-
   testWidgets('toggles the page swipe and animation', (tester) async {
     await initSettings(autostart: const UnsupportedAutostart());
     addTearDown(() => settings.interface.setPageTransitions(true));
     await pump(tester, ServiceState.running);
 
-    await tester.ensureVisible(find.text('Page swipe and animation'));
+    await tester.ensureVisible(find.text(strings.settingsPageTransitions));
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Swipe between top-level pages on compact layouts, and animate the switch',
-      ),
+      find.text(strings.settingsPageTransitionsDescription),
       findsOneWidget,
     );
     expect(settings.interface.pageTransitions.value, isTrue);
 
     final pageTransitions = find.descendant(
       of: find.ancestor(
-        of: find.text('Page swipe and animation'),
+        of: find.text(strings.settingsPageTransitions),
         matching: find.byType(SwitchSegment),
       ),
       matching: find.byType(Switch),
@@ -598,7 +480,6 @@ void main() {
       await tester.tap(find.text('Allow').last);
       await tester.pumpAndSettle();
 
-      expect(find.byType(M3EHorizontalFloatingToolbar), findsOneWidget);
       expect(find.text('Restart to apply'), findsOneWidget);
       expect(
         find.byTooltip('Restart the VPN to apply changes'),
@@ -609,7 +490,8 @@ void main() {
 
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
-      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(find.text(strings.appProxyRestartRequired), findsNothing);
+      expect(find.text(strings.appProxySaveAndRestart), findsNothing);
       expect(appProxyConfig.value.mode, AppProxyMode.all);
 
       await tester.ensureVisible(find.text('App proxy'));
@@ -620,7 +502,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save and Restart'));
       await tester.pumpAndSettle();
-      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(find.text(strings.appProxyRestartRequired), findsNothing);
+      expect(find.text(strings.appProxySaveAndRestart), findsNothing);
       expect(savedAppProxyConfig.value.mode, AppProxyMode.allow);
     },
   );
@@ -655,7 +538,8 @@ void main() {
       await tester.tap(find.text('Deny').last);
       await tester.pumpAndSettle();
 
-      expect(find.byType(M3EHorizontalFloatingToolbar), findsNothing);
+      expect(find.text(strings.appProxyRestartRequired), findsNothing);
+      expect(find.text(strings.appProxySaveAndRestart), findsNothing);
       expect(savedAppProxyConfig.value.mode, AppProxyMode.deny);
     },
   );

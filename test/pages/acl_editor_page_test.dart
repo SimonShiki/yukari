@@ -497,7 +497,6 @@ void main() {
         find.byType(M3EReorderableSegmentedList),
       );
       expect(reorderable.buildDefaultDragHandles, isTrue);
-      expect(find.byIcon(Icons.drag_handle_rounded), findsNWidgets(2));
       reorderable.onReorder(1, 0);
       await tester.pumpAndSettle();
 

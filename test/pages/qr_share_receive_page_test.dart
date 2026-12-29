@@ -208,21 +208,22 @@ void main() {
       tester.widget<M3EToggleButtonGroup>(find.byType(M3EToggleButtonGroup));
 
   testWidgets('tapping Turbo moves the group and the pace', (tester) async {
+    final paces = <ScanPace>[];
     final controller = await pumpPage(
       tester,
       cameraAvailable: true,
-      cameraBuilder: (context, pace) => const SizedBox.shrink(),
+      cameraBuilder: (context, pace) {
+        paces.add(pace);
+        return const SizedBox.shrink();
+      },
     );
 
     await tester.tap(find.text(strings.shareReceiveRateTurbo).first);
     await tester.pump();
 
     expect(controller.pace.value, ScanPace.turbo);
-    expect(paceGroup(tester).selectedIndex, 2);
-    final turbo = tester.widget<M3EToggleButton>(
-      find.byType(M3EToggleButton).at(2),
-    );
-    expect(turbo.checked, isTrue);
+    expect(paceGroup(tester).selectedIndex, ScanPace.turbo.index);
+    expect(paces.last, ScanPace.turbo);
   });
 
   testWidgets('the scan rate fills the card at compact and wide widths', (
@@ -233,28 +234,41 @@ void main() {
       cameraAvailable: true,
       cameraBuilder: (context, pace) => const SizedBox.shrink(),
     );
-    // An 800px window caps the share column at 600, which pads 16 a side, and
-    // the card pads another 16.
-    expect(
-      tester.getSize(find.byType(M3EToggleButtonGroup)).width,
-      closeTo(536, 0.5),
-    );
+
+    double expectFillsCard() {
+      expect(tester.takeException(), isNull);
+      final contentWidth = tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(ReceiveProgressCard),
+                  matching: find.byType(Column),
+                )
+                .first,
+          )
+          .width;
+      final groupWidth = tester
+          .getSize(find.byType(M3EToggleButtonGroup))
+          .width;
+      expect(groupWidth, closeTo(contentWidth, 0.5));
+      expect(
+        groupWidth,
+        lessThan(tester.getSize(find.byType(ReceiveProgressCard)).width),
+      );
+      return groupWidth;
+    }
+
+    final mediumWidth = expectFillsCard();
 
     tester.view.physicalSize = const Size(400, 1600);
     await tester.pump();
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getSize(find.byType(M3EToggleButtonGroup)).width,
-      closeTo(336, 0.5),
-    );
+    final compactWidth = expectFillsCard();
+    expect(compactWidth, lessThan(mediumWidth));
 
     tester.view.physicalSize = const Size(1200, 1600);
     await tester.pump();
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getSize(find.byType(M3EToggleButtonGroup)).width,
-      closeTo(536, 0.5),
-    );
+    final wideWidth = expectFillsCard();
+    expect(compactWidth, lessThan(wideWidth));
   });
 
   testWidgets('the camera pane ignores progress updates', (tester) async {

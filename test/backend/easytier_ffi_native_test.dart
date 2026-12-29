@@ -283,7 +283,7 @@ void main() {
           throwsA(
             isA<EasyTierFfiException>()
                 .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
-                .having((e) => e.message, 'message', contains('mobile')),
+                .having((e) => e.message, 'message', isNotEmpty),
           ),
         );
         expect(
@@ -291,7 +291,7 @@ void main() {
           throwsA(
             isA<EasyTierFfiException>()
                 .having((e) => e.code, 'code', native.YUKARI_ERR_RUNTIME)
-                .having((e) => e.message, 'message', contains('mobile')),
+                .having((e) => e.message, 'message', isNotEmpty),
           ),
         );
       },

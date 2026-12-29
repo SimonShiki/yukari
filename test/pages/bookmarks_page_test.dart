@@ -419,13 +419,13 @@ void main() {
       );
       Finder menuCards() => find.descendant(
         of: find.byType(M3EMenuPanel),
-        matching: find.byWidgetPredicate(
-          (w) => w is Material && w.elevation == 3,
-        ),
+        matching: find.byType(M3ESegmentedColumn),
       );
       Finder menuCheckmarks() => find.descendant(
         of: find.byType(M3EMenuPanel),
-        matching: find.byIcon(Icons.check_rounded),
+        matching: find.byWidgetPredicate(
+          (w) => w is M3ESegmentedItem && w.isSelected,
+        ),
       );
 
       await tester.tap(find.byTooltip('Filters'));
@@ -509,9 +509,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(M3EMenuPanel),
-          matching: find.byWidgetPredicate(
-            (w) => w is Material && w.elevation == 3,
-          ),
+          matching: find.byType(M3ESegmentedColumn),
         ),
         findsOneWidget,
       );
@@ -1215,8 +1213,9 @@ void main() {
       expect(find.byTooltip(strings.bookmarksAddMenu), findsOneWidget);
       await openFabMenu(tester);
       expect(find.byTooltip(strings.bookmarksCloseMenu), findsOneWidget);
-      expect(find.byIcon(Icons.file_open_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.file_upload_rounded), findsNothing);
+      expect(find.text(strings.bookmarksAdd), findsOneWidget);
+      expect(find.text(strings.bookmarksImportFile), findsOneWidget);
+      expect(find.text(strings.bookmarksScanQr), findsOneWidget);
     });
   });
 }
