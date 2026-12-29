@@ -95,9 +95,6 @@ Map<String, Object?> encodeDnsConfigRaw(Network network) => {
   ],
 };
 
-/// Encodes an [AclConfig] as `acl.Acl` protobuf JSON for `AclPatch.acl`.
-Map<String, Object?> encodeAclConfig(AclConfig acl) => acl.toJson();
-
 /// Encodes [credentials] as `api.manage.ManagedCredentialSet` JSON.
 Map<String, Object?> encodeManagedCredentials(
   List<ManagedCredential> credentials,

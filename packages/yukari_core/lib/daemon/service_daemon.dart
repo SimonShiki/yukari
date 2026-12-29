@@ -243,15 +243,8 @@ final class ServiceDaemon {
     }
   }
 
-  Future<T> _forId<T>(String id, Future<T> Function() action) {
-    final previous = _idOps[id] ?? Future<void>.value();
-    final next = previous.then((_) => action(), onError: (_) => action());
-    final guard = next.then<void>((_) {}, onError: (_) {});
-    _idOps[id] = guard;
-    return next.whenComplete(() {
-      if (identical(_idOps[id], guard)) _idOps.remove(id);
-    });
-  }
+  Future<T> _forId<T>(String id, Future<T> Function() action) =>
+      _forIds([id], action);
 
   Future<T> _forIds<T>(List<String> ids, Future<T> Function() action) {
     final unique = ids.toSet().toList(growable: false);

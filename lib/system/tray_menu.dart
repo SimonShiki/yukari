@@ -1,5 +1,3 @@
-import '../utils/traffic_sample.dart';
-
 /// The tray context menu: a plain description the platform adapter turns into
 /// a native menu, and the tests read without any plugin.
 final class TrayMenu {
@@ -41,20 +39,4 @@ final class TrayMenuItem extends TrayMenuEntry {
   final bool? checked;
   final bool enabled;
   final void Function()? onSelected;
-}
-
-/// Joins a network row's parts. A symbol, not translatable text: only the
-/// peer count is built from localized words.
-const String _separator = ' · ';
-
-/// Formats a network label for callers of the original tray menu helper.
-///
-/// [traffic] is not null only while the network runs.
-String trayNetworkLabel(
-  String name, {
-  required String? peers,
-  required TrafficSample? traffic,
-}) {
-  if (traffic == null) return name;
-  return [name, if (peers != null && peers.isNotEmpty) peers].join(_separator);
 }

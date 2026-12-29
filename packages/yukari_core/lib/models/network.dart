@@ -10,7 +10,7 @@ import '../utils/dns_name.dart';
 part 'network.g.dart';
 
 /// A saved network configuration. Fields are edited in place, and whoever
-/// writes them validates them (see `utils/validator.dart`).
+/// writes them validates them (see `diagnostics/network_validator.dart`).
 @JsonSerializable(explicitToJson: true)
 final class Network {
   Network({

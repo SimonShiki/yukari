@@ -3,7 +3,7 @@ use std::{
     fmt::{self, Write as _},
     sync::{
         Mutex, OnceLock,
-        atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
     },
 };
 
@@ -157,17 +157,7 @@ impl log::Log for YukariLogger {
     fn flush(&self) {}
 }
 
-struct YukariTracingSubscriber {
-    next_span_id: AtomicUsize,
-}
-
-impl YukariTracingSubscriber {
-    const fn new() -> Self {
-        Self {
-            next_span_id: AtomicUsize::new(1),
-        }
-    }
-}
+struct YukariTracingSubscriber;
 
 impl tracing::Subscriber for YukariTracingSubscriber {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
@@ -175,13 +165,7 @@ impl tracing::Subscriber for YukariTracingSubscriber {
     }
 
     fn new_span(&self, _attributes: &Attributes<'_>) -> Id {
-        let id = self
-            .next_span_id
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
-                Some(if id == usize::MAX { 1 } else { id + 1 })
-            })
-            .expect("span id update always succeeds");
-        Id::from_u64(id as u64)
+        Id::from_u64(1)
     }
 
     fn record(&self, _span: &Id, _values: &SpanRecord<'_>) {}
@@ -296,7 +280,7 @@ pub(crate) unsafe fn init_logger(
 
     let result = INSTALL_RESULT.get_or_init(|| {
         log::set_logger(&LOGGER).map_err(|err| format!("failed to install log logger: {err}"))?;
-        tracing::subscriber::set_global_default(YukariTracingSubscriber::new())
+        tracing::subscriber::set_global_default(YukariTracingSubscriber)
             .map_err(|err| format!("failed to install tracing subscriber: {err}"))?;
         Ok(())
     });

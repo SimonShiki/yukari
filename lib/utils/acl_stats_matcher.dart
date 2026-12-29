@@ -183,10 +183,6 @@ AclRuleStat? matchRuleStat(
   return singleNameMatch == null ? null : stats[singleNameMatch];
 }
 
-/// Returns runtime [stats] entries not matched to any rule inside [acl].
-List<AclRuleStat> unmatchedRuleStats(AclConfig? acl, List<AclRuleStat> stats) =>
-    matchAclRuleStats(acl?.chains ?? const <AclChain>[], stats).unmatched;
-
 bool _rulesEqualNormalized(AclRule a, AclRule b) =>
     a.name.trim() == b.name.trim() &&
     a.priority == b.priority &&

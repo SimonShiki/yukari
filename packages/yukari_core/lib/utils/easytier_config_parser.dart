@@ -14,32 +14,32 @@ Network parseEasyTierConfig(String tomlContent) {
 
   final network = Network();
 
-  network.hostname = _optString(config['hostname'], 'hostname');
+  network.hostname = optString(config['hostname'], 'hostname');
 
-  if (_optMap(config['network_identity'], 'network_identity')
+  if (optMap(config['network_identity'], 'network_identity')
       case final identity?) {
     network.networkName =
-        _optString(identity['network_name'], 'network_identity.network_name') ??
+        optString(identity['network_name'], 'network_identity.network_name') ??
         network.networkName;
-    network.networkSecret = _optString(
+    network.networkSecret = optString(
       identity['network_secret'],
       'network_identity.network_secret',
     );
   }
 
-  network.netNamespace = _optString(config['netns'], 'netns');
-  network.ipv4 = _normalizeIpv4(_optString(config['ipv4'], 'ipv4'));
-  network.ipv6 = _optString(config['ipv6'], 'ipv6');
+  network.netNamespace = optString(config['netns'], 'netns');
+  network.ipv4 = _normalizeIpv4(optString(config['ipv4'], 'ipv4'));
+  network.ipv6 = optString(config['ipv6'], 'ipv6');
   network.ipv6PublicAddressProvider =
-      _optBool(
+      optBool(
         config['ipv6_public_addr_provider'],
         'ipv6_public_addr_provider',
       ) ??
       network.ipv6PublicAddressProvider;
   network.ipv6PublicAddressAuto =
-      _optBool(config['ipv6_public_addr_auto'], 'ipv6_public_addr_auto') ??
+      optBool(config['ipv6_public_addr_auto'], 'ipv6_public_addr_auto') ??
       network.ipv6PublicAddressAuto;
-  network.ipv6PublicAddressPrefix = _optString(
+  network.ipv6PublicAddressPrefix = optString(
     config['ipv6_public_addr_prefix'],
     'ipv6_public_addr_prefix',
   );
@@ -70,103 +70,103 @@ Network parseEasyTierConfig(String tomlContent) {
     throw const FormatException('dhcpv6 must be a boolean or CIDR string');
   }
 
-  if (_optMap(config['dns'], 'dns') case final rawDns?) {
+  if (optMap(config['dns'], 'dns') case final rawDns?) {
     network.dns = _parseDns(rawDns);
   }
 
-  if (_optList(config['listeners'], 'listeners') case final listeners?) {
-    network.listeners = _stringList(listeners, 'listeners');
+  if (optList(config['listeners'], 'listeners') case final listeners?) {
+    network.listeners = optStringList(listeners, 'listeners');
   }
 
-  if (_optList(config['mapped_listeners'], 'mapped_listeners')
+  if (optList(config['mapped_listeners'], 'mapped_listeners')
       case final mappedListeners?) {
     network.mappedListeners = [
-      for (final item in _stringList(mappedListeners, 'mapped_listeners'))
+      for (final item in optStringList(mappedListeners, 'mapped_listeners'))
         Uri.parse(item),
     ];
   }
 
-  if (_optList(config['exit_nodes'], 'exit_nodes') case final exitNodes?) {
-    network.exitNodes = _stringList(exitNodes, 'exit_nodes');
+  if (optList(config['exit_nodes'], 'exit_nodes') case final exitNodes?) {
+    network.exitNodes = optStringList(exitNodes, 'exit_nodes');
   }
 
-  if (_optList(config['peer'], 'peer') case final peers?) {
+  if (optList(config['peer'], 'peer') case final peers?) {
     network.nodes = _parsePeers(peers);
   }
 
-  if (_optList(config['proxy_network'], 'proxy_network') case final proxies?) {
+  if (optList(config['proxy_network'], 'proxy_network') case final proxies?) {
     network.proxyNetworks = [
       for (final item in proxies)
-        _parseProxyNetwork(_reqMap(item, 'proxy_network[]')),
+        _parseProxyNetwork(reqMap(item, 'proxy_network[]')),
     ];
   }
 
-  if (_optList(config['routes'], 'routes') case final routes?) {
-    network.routes = _stringList(routes, 'routes');
+  if (optList(config['routes'], 'routes') case final routes?) {
+    network.routes = optStringList(routes, 'routes');
   }
 
-  if (_optString(config['socks5_proxy'], 'socks5_proxy') case final proxy?) {
+  if (optString(config['socks5_proxy'], 'socks5_proxy') case final proxy?) {
     network.socks5Proxy = Uri.parse(proxy);
   }
 
-  if (_optList(config['port_forward'], 'port_forward') case final forwards?) {
+  if (optList(config['port_forward'], 'port_forward') case final forwards?) {
     network.portForwards = [
       for (final item in forwards)
-        _parsePortForward(_reqMap(item, 'port_forward[]')),
+        _parsePortForward(reqMap(item, 'port_forward[]')),
     ];
   }
 
-  if (_optMap(config['vpn_portal_config'], 'vpn_portal_config')
+  if (optMap(config['vpn_portal_config'], 'vpn_portal_config')
       case final portal?) {
     network.vpnPortal = _parseVpnPortal(portal);
   }
 
-  if (_optMap(config['secure_mode'], 'secure_mode') case final secureMode?) {
+  if (optMap(config['secure_mode'], 'secure_mode') case final secureMode?) {
     network.secureMode = _parseSecureMode(secureMode);
   }
 
-  if (_optMap(config['acl'], 'acl') case final acl?) {
+  if (optMap(config['acl'], 'acl') case final acl?) {
     network.acl = parseEasyTierAcl(acl);
   }
 
-  if (_optList(config['tcp_whitelist'], 'tcp_whitelist')
+  if (optList(config['tcp_whitelist'], 'tcp_whitelist')
       case final whitelist?) {
-    network.tcpWhitelist = _stringList(whitelist, 'tcp_whitelist');
+    network.tcpWhitelist = optStringList(whitelist, 'tcp_whitelist');
   }
 
-  if (_optList(config['udp_whitelist'], 'udp_whitelist')
+  if (optList(config['udp_whitelist'], 'udp_whitelist')
       case final whitelist?) {
-    network.udpWhitelist = _stringList(whitelist, 'udp_whitelist');
+    network.udpWhitelist = optStringList(whitelist, 'udp_whitelist');
   }
 
-  if (_optList(config['stun_servers'], 'stun_servers') case final servers?) {
-    network.stunServers = _stringList(servers, 'stun_servers');
+  if (optList(config['stun_servers'], 'stun_servers') case final servers?) {
+    network.stunServers = optStringList(servers, 'stun_servers');
   }
 
-  if (_optList(config['tcp_stun_servers'], 'tcp_stun_servers')
+  if (optList(config['tcp_stun_servers'], 'tcp_stun_servers')
       case final servers?) {
-    network.tcpStunServers = _stringList(servers, 'tcp_stun_servers');
+    network.tcpStunServers = optStringList(servers, 'tcp_stun_servers');
   }
 
-  if (_optList(config['stun_servers_v6'], 'stun_servers_v6')
+  if (optList(config['stun_servers_v6'], 'stun_servers_v6')
       case final servers?) {
-    network.stunServersV6 = _stringList(servers, 'stun_servers_v6');
+    network.stunServersV6 = optStringList(servers, 'stun_servers_v6');
   }
 
-  network.credentialFile = _optString(
+  network.credentialFile = optString(
     config['credential_file'],
     'credential_file',
   );
 
-  if (_optList(config['managed_credentials'], 'managed_credentials')
+  if (optList(config['managed_credentials'], 'managed_credentials')
       case final credentials?) {
     network.managedCredentials = [
       for (final item in credentials)
-        _parseManagedCredential(_reqMap(item, 'managed_credentials[]')),
+        _parseManagedCredential(reqMap(item, 'managed_credentials[]')),
     ];
   }
 
-  if (_optMap(config['flags'], 'flags') case final rawFlags?) {
+  if (optMap(config['flags'], 'flags') case final rawFlags?) {
     final flags = TomlTrackingMap(rawFlags);
     network.flags = _parseFlags(flags);
     if (flags.unread.isNotEmpty) {
@@ -192,27 +192,11 @@ String? _normalizeIpv4(String? raw) {
       : raw;
 }
 
-Map<dynamic, dynamic> _reqMap(Object? value, String field) =>
-    reqMap(value, field);
-
-Map<dynamic, dynamic>? _optMap(Object? value, String field) =>
-    optMap(value, field);
-
-List<dynamic>? _optList(Object? value, String field) => optList(value, field);
-
-String? _optString(Object? value, String field) => optString(value, field);
-
-String _reqString(Object? value, String field) => reqString(value, field);
-
-bool? _optBool(Object? value, String field) => optBool(value, field);
-
-int _reqInt(Object? value, String field) => reqInt(value, field);
-
 List<Node> _parsePeers(List<dynamic> peers) => [
   for (final raw in peers)
     () {
-      final peer = _reqMap(raw, 'peer[]');
-      final uri = _reqString(peer['uri'], 'peer[].uri');
+      final peer = reqMap(raw, 'peer[]');
+      final uri = reqString(peer['uri'], 'peer[].uri');
       final url = Uri.tryParse(uri);
       if (url == null || !isValidNodeUrl(uri, url)) {
         throw FormatException('Invalid peer URI: $uri');
@@ -220,7 +204,7 @@ List<Node> _parsePeers(List<dynamic> peers) => [
       return Node(
         name: uri,
         url: url,
-        publicKey: _optString(
+        publicKey: optString(
           peer['peer_public_key'],
           'peer[].peer_public_key',
         ),
@@ -239,61 +223,55 @@ NodeProtocol? _parseNodeProtocol(String scheme) =>
       _ => null,
     };
 
-List<String> _stringList(Object? value, [String field = 'list']) {
-  if (value == null) return [];
-  final list = _optList(value, field)!;
-  return [for (final item in list) _reqString(item, '$field[]')];
-}
-
 ProxyNetwork _parseProxyNetwork(Map<dynamic, dynamic> data) => ProxyNetwork(
-  cidr: _reqString(data['cidr'], 'proxy_network.cidr'),
-  mappedCidr: _optString(data['mapped_cidr'], 'proxy_network.mapped_cidr'),
-  allow: _stringList(data['allow'], 'proxy_network.allow'),
+  cidr: reqString(data['cidr'], 'proxy_network.cidr'),
+  mappedCidr: optString(data['mapped_cidr'], 'proxy_network.mapped_cidr'),
+  allow: optStringList(data['allow'], 'proxy_network.allow'),
 );
 
 PortForward _parsePortForward(Map<dynamic, dynamic> data) => PortForward(
-  protocol: _reqString(data['proto'], 'port_forward.proto'),
-  bindAddress: _reqString(data['bind_addr'], 'port_forward.bind_addr'),
-  destinationAddress: _reqString(data['dst_addr'], 'port_forward.dst_addr'),
-  comment: _optString(data['comment'], 'port_forward.comment'),
+  protocol: reqString(data['proto'], 'port_forward.proto'),
+  bindAddress: reqString(data['bind_addr'], 'port_forward.bind_addr'),
+  destinationAddress: reqString(data['dst_addr'], 'port_forward.dst_addr'),
+  comment: optString(data['comment'], 'port_forward.comment'),
 );
 
 VpnPortal _parseVpnPortal(Map<dynamic, dynamic> data) => VpnPortal(
-  enabled: _optBool(data['enabled'], 'vpn_portal_config.enabled') ?? true,
-  wireguardListen: _reqString(
+  enabled: optBool(data['enabled'], 'vpn_portal_config.enabled') ?? true,
+  wireguardListen: reqString(
     data['wireguard_listen'],
     'vpn_portal_config.wireguard_listen',
   ),
-  wireguardPrivateKey: _optString(
+  wireguardPrivateKey: optString(
     data['wireguard_private_key'],
     'vpn_portal_config.wireguard_private_key',
   ),
-  clients: switch (_optList(data['clients'], 'vpn_portal_config.clients')) {
+  clients: switch (optList(data['clients'], 'vpn_portal_config.clients')) {
     null => [],
     final clients => [
       for (final item in clients)
-        _parseVpnPortalClient(_reqMap(item, 'vpn_portal_config.clients[]')),
+        _parseVpnPortalClient(reqMap(item, 'vpn_portal_config.clients[]')),
     ],
   },
 );
 
 VpnPortalClient _parseVpnPortalClient(Map<dynamic, dynamic> data) =>
     VpnPortalClient(
-      name: _reqString(data['name'], 'vpn_portal_config.clients[].name'),
-      virtualIp: _reqString(
+      name: reqString(data['name'], 'vpn_portal_config.clients[].name'),
+      virtualIp: reqString(
         data['virtual_ip'],
         'vpn_portal_config.clients[].virtual_ip',
       ),
-      groups: _stringList(data['groups'], 'vpn_portal_config.clients[].groups'),
+      groups: optStringList(data['groups'], 'vpn_portal_config.clients[].groups'),
     );
 
 SecureMode _parseSecureMode(Map<dynamic, dynamic> data) => SecureMode(
-  enabled: _optBool(data['enabled'], 'secure_mode.enabled') ?? true,
-  localPrivateKey: _optString(
+  enabled: optBool(data['enabled'], 'secure_mode.enabled') ?? true,
+  localPrivateKey: optString(
     data['local_private_key'],
     'secure_mode.local_private_key',
   ),
-  localPublicKey: _optString(
+  localPublicKey: optString(
     data['local_public_key'],
     'secure_mode.local_public_key',
   ),
@@ -302,20 +280,20 @@ SecureMode _parseSecureMode(Map<dynamic, dynamic> data) => SecureMode(
 ManagedCredential _parseManagedCredential(
   Map<dynamic, dynamic> data,
 ) => ManagedCredential(
-  id: _reqString(data['credential_id'], 'managed_credentials.credential_id'),
-  secret: _reqString(
+  id: reqString(data['credential_id'], 'managed_credentials.credential_id'),
+  secret: reqString(
     data['credential_secret'],
     'managed_credentials.credential_secret',
   ),
-  expiryUnix: _reqInt(data['expiry_unix'], 'managed_credentials.expiry_unix'),
-  groups: _stringList(data['groups'], 'managed_credentials.groups'),
+  expiryUnix: reqInt(data['expiry_unix'], 'managed_credentials.expiry_unix'),
+  groups: optStringList(data['groups'], 'managed_credentials.groups'),
   allowRelay:
-      _optBool(data['allow_relay'], 'managed_credentials.allow_relay') ?? false,
-  allowedProxyCidrs: _stringList(
+      optBool(data['allow_relay'], 'managed_credentials.allow_relay') ?? false,
+  allowedProxyCidrs: optStringList(
     data['allowed_proxy_cidrs'],
     'managed_credentials.allowed_proxy_cidrs',
   ),
-  reusable: _optBool(data['reusable'], 'managed_credentials.reusable') ?? true,
+  reusable: optBool(data['reusable'], 'managed_credentials.reusable') ?? true,
 );
 
 DnsConfig _parseDns(Map<dynamic, dynamic> source) {
@@ -434,87 +412,87 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
   };
 
   return NetworkFlags(
-    defaultProtocol: switch (_optString(
+    defaultProtocol: switch (optString(
       data['default_protocol'],
       'flags.default_protocol',
     )) {
       String protocol => _parseNodeProtocol(protocol) ?? NodeProtocol.tcp,
       null => NodeProtocol.tcp,
     },
-    deviceName: _optString(data['dev_name'], 'flags.dev_name') ?? '',
+    deviceName: optString(data['dev_name'], 'flags.dev_name') ?? '',
     enableEncryption:
-        _optBool(data['enable_encryption'], 'flags.enable_encryption') ?? true,
-    enableIpv6: _optBool(data['enable_ipv6'], 'flags.enable_ipv6') ?? true,
+        optBool(data['enable_encryption'], 'flags.enable_encryption') ?? true,
+    enableIpv6: optBool(data['enable_ipv6'], 'flags.enable_ipv6') ?? true,
     mtu: parseOptionalInt(data['mtu'], 'flags.mtu') ?? 1380,
     latencyFirst:
-        _optBool(data['latency_first'], 'flags.latency_first') ?? false,
+        optBool(data['latency_first'], 'flags.latency_first') ?? false,
     enableExitNode:
-        _optBool(data['enable_exit_node'], 'flags.enable_exit_node') ?? false,
+        optBool(data['enable_exit_node'], 'flags.enable_exit_node') ?? false,
     proxyForwardBySystem:
-        _optBool(
+        optBool(
           data['proxy_forward_by_system'],
           'flags.proxy_forward_by_system',
         ) ??
         false,
-    noTun: _optBool(data['no_tun'], 'flags.no_tun') ?? false,
-    useSmoltcp: _optBool(data['use_smoltcp'], 'flags.use_smoltcp') ?? false,
+    noTun: optBool(data['no_tun'], 'flags.no_tun') ?? false,
+    useSmoltcp: optBool(data['use_smoltcp'], 'flags.use_smoltcp') ?? false,
     relayNetworkWhitelist:
-        _optString(
+        optString(
           data['relay_network_whitelist'],
           'flags.relay_network_whitelist',
         ) ??
         '*',
-    disableP2p: _optBool(data['disable_p2p'], 'flags.disable_p2p') ?? false,
-    p2pOnly: _optBool(data['p2p_only'], 'flags.p2p_only') ?? false,
-    lazyP2p: _optBool(data['lazy_p2p'], 'flags.lazy_p2p') ?? false,
+    disableP2p: optBool(data['disable_p2p'], 'flags.disable_p2p') ?? false,
+    p2pOnly: optBool(data['p2p_only'], 'flags.p2p_only') ?? false,
+    lazyP2p: optBool(data['lazy_p2p'], 'flags.lazy_p2p') ?? false,
     relayAllPeerRpc:
-        _optBool(data['relay_all_peer_rpc'], 'flags.relay_all_peer_rpc') ??
+        optBool(data['relay_all_peer_rpc'], 'flags.relay_all_peer_rpc') ??
         false,
     disableTcpHolePunching:
-        _optBool(
+        optBool(
           data['disable_tcp_hole_punching'],
           'flags.disable_tcp_hole_punching',
         ) ??
         false,
     disableUdpHolePunching:
-        _optBool(
+        optBool(
           data['disable_udp_hole_punching'],
           'flags.disable_udp_hole_punching',
         ) ??
         false,
-    multiThread: _optBool(data['multi_thread'], 'flags.multi_thread') ?? true,
-    compressionAlgorithm: switch (_optString(
+    multiThread: optBool(data['multi_thread'], 'flags.multi_thread') ?? true,
+    compressionAlgorithm: switch (optString(
       data['data_compress_algo'],
       'flags.data_compress_algo',
     )) {
       String algorithm => parseCompressionAlgorithm(algorithm),
       null => CompressionAlgorithm.none,
     },
-    bindDevice: _optBool(data['bind_device'], 'flags.bind_device') ?? true,
+    bindDevice: optBool(data['bind_device'], 'flags.bind_device') ?? true,
     enableKcpProxy:
-        _optBool(data['enable_kcp_proxy'], 'flags.enable_kcp_proxy') ?? false,
+        optBool(data['enable_kcp_proxy'], 'flags.enable_kcp_proxy') ?? false,
     disableKcpInput:
-        _optBool(data['disable_kcp_input'], 'flags.disable_kcp_input') ?? false,
+        optBool(data['disable_kcp_input'], 'flags.disable_kcp_input') ?? false,
     disableRelayKcp:
-        _optBool(data['disable_relay_kcp'], 'flags.disable_relay_kcp') ?? false,
+        optBool(data['disable_relay_kcp'], 'flags.disable_relay_kcp') ?? false,
     enableRelayForeignNetworkKcp:
-        _optBool(
+        optBool(
           data['enable_relay_foreign_network_kcp'],
           'flags.enable_relay_foreign_network_kcp',
         ) ??
         false,
-    acceptDns: _optBool(data['accept_dns'], 'flags.accept_dns') ?? false,
-    privateMode: _optBool(data['private_mode'], 'flags.private_mode') ?? false,
+    acceptDns: optBool(data['accept_dns'], 'flags.accept_dns') ?? false,
+    privateMode: optBool(data['private_mode'], 'flags.private_mode') ?? false,
     enableQuicProxy:
-        _optBool(data['enable_quic_proxy'], 'flags.enable_quic_proxy') ?? false,
+        optBool(data['enable_quic_proxy'], 'flags.enable_quic_proxy') ?? false,
     disableQuicInput:
-        _optBool(data['disable_quic_input'], 'flags.disable_quic_input') ??
+        optBool(data['disable_quic_input'], 'flags.disable_quic_input') ??
         false,
     disableRelayQuic:
-        _optBool(data['disable_relay_quic'], 'flags.disable_relay_quic') ??
+        optBool(data['disable_relay_quic'], 'flags.disable_relay_quic') ??
         false,
     enableRelayForeignNetworkQuic:
-        _optBool(
+        optBool(
           data['enable_relay_foreign_network_quic'],
           'flags.enable_relay_foreign_network_quic',
         ) ??
@@ -531,43 +509,43 @@ NetworkFlags _parseFlags(TomlTrackingMap data) {
         2,
     encryptionAlgorithm: parseEncryptionAlgorithm(data['encryption_algorithm']),
     disableSymmetricHolePunching:
-        _optBool(
+        optBool(
           data['disable_sym_hole_punching'],
           'flags.disable_sym_hole_punching',
         ) ??
         false,
     dnsZone:
-        _optString(data['tld_dns_zone'], 'flags.tld_dns_zone') ??
+        optString(data['tld_dns_zone'], 'flags.tld_dns_zone') ??
         defaultDnsDomain,
     quicListenPort: parseOptionalInt(
       data['quic_listen_port'],
       'flags.quic_listen_port',
     ),
-    needP2p: _optBool(data['need_p2p'], 'flags.need_p2p') ?? false,
+    needP2p: optBool(data['need_p2p'], 'flags.need_p2p') ?? false,
     instanceReceiveBpsLimit: parseOptionalInt(
       data['instance_recv_bps_limit'],
       'flags.instance_recv_bps_limit',
     ),
-    disableUpnp: _optBool(data['disable_upnp'], 'flags.disable_upnp') ?? false,
+    disableUpnp: optBool(data['disable_upnp'], 'flags.disable_upnp') ?? false,
     disableRelayData:
-        _optBool(data['disable_relay_data'], 'flags.disable_relay_data') ??
+        optBool(data['disable_relay_data'], 'flags.disable_relay_data') ??
         false,
     preferPeerRelay:
-        _optBool(data['prefer_peer_relay'], 'flags.prefer_peer_relay') ?? false,
+        optBool(data['prefer_peer_relay'], 'flags.prefer_peer_relay') ?? false,
     enableUdpBroadcastRelay:
-        _optBool(
+        optBool(
           data['enable_udp_broadcast_relay'],
           'flags.enable_udp_broadcast_relay',
         ) ??
         false,
     socketMark: parseOptionalInt(data['socket_mark'], 'flags.socket_mark'),
     enableUdpFec:
-        _optBool(data['enable_udp_fec'], 'flags.enable_udp_fec') ?? false,
+        optBool(data['enable_udp_fec'], 'flags.enable_udp_fec') ?? false,
     enableUdpFecKcp:
-        _optBool(data['enable_udp_fec_kcp'], 'flags.enable_udp_fec_kcp') ??
+        optBool(data['enable_udp_fec_kcp'], 'flags.enable_udp_fec_kcp') ??
         false,
     enableUdpFecQuic:
-        _optBool(data['enable_udp_fec_quic'], 'flags.enable_udp_fec_quic') ??
+        optBool(data['enable_udp_fec_quic'], 'flags.enable_udp_fec_quic') ??
         false,
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yukari_core/models/models.dart';
 import 'package:yukari_core/system/magic_dns.dart';
+import 'package:yukari_core/utils/dns_name.dart';
 
 import '../fake_system_command.dart';
 
@@ -74,17 +75,9 @@ void main() {
 
   group('helpers', () {
     test('zone helpers strip the trailing dot and format names', () {
-      expect(magicDnsZoneBase('et.net.'), 'et.net');
-      expect(magicDnsZoneBase('corp'), 'corp');
+      expect(normalizeDnsName('et.net.'), 'et.net');
+      expect(normalizeDnsName('corp'), 'corp');
       expect(magicDnsNameOf(host: 'laptop', zone: 'et.net.'), 'laptop.et.net');
-    });
-
-    test('magicDnsIpv4Host parses IPv4 CIDRs and rejects invalid input', () {
-      expect(magicDnsIpv4Host('10.126.126.2/24'), '10.126.126.2');
-      expect(magicDnsIpv4Host('10.126.126.2'), '10.126.126.2');
-      expect(magicDnsIpv4Host('fd00::1/64'), isNull);
-      expect(magicDnsIpv4Host('not-an-ip'), isNull);
-      expect(magicDnsIpv4Host(null), isNull);
     });
 
     test('magicDnsRequested requires acceptDns without noTun', () {

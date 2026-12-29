@@ -10,11 +10,6 @@ final _zoneName = RegExp(
 /// device and is therefore off in a network that has none.
 bool magicDnsRequested(NetworkFlags flags) => flags.acceptDns && !flags.noTun;
 
-/// [zone] without its trailing dot, as DNS tools spell it.
-String magicDnsZoneBase(String zone) {
-  return normalizeDnsName(zone);
-}
-
 /// The address inside [cidr], such as `10.126.126.2` for `10.126.126.2/24`;
 /// null when [cidr] is not an IP address with an optional prefix.
 InternetAddress? magicDnsIpAddress(String? cidr) {
@@ -23,20 +18,9 @@ InternetAddress? magicDnsIpAddress(String? cidr) {
   return InternetAddress.tryParse(parts.first);
 }
 
-/// The IPv4 address inside [cidr], such as `10.126.126.2` for
-/// `10.126.126.2/24`; null when [cidr] is not an IPv4 address with an
-/// optional prefix.
-///
-/// A network's virtual IPv4 is user-written configuration, so anything that
-/// does not parse never reaches an `ip` command.
-String? magicDnsIpv4Host(String? cidr) {
-  final address = magicDnsIpAddress(cidr);
-  return address?.type == InternetAddressType.IPv4 ? address!.address : null;
-}
-
 /// The Magic DNS name of [host] under [zone], such as `laptop.et.net`.
 String magicDnsNameOf({required String host, required String zone}) =>
-    '$host.${magicDnsZoneBase(zone)}';
+    '$host.${normalizeDnsName(zone)}';
 
 /// [zone]'s labels as the query name they become on the wire, spelled the way
 /// `iptables -m string` reads them: `|02|et|03|net|00|` for `et.net.`.
@@ -48,7 +32,7 @@ String magicDnsNameOf({required String host, required String zone}) =>
 /// reaches a rule.
 String? magicDnsZoneHex(String zone) {
   if (zone.trim().endsWith('..')) return null;
-  final base = magicDnsZoneBase(zone);
+  final base = normalizeDnsName(zone);
   if (!_zoneName.hasMatch(base)) return null;
   if (base.length + 2 > 128) return null;
   final pattern = StringBuffer();

@@ -326,7 +326,7 @@ bool _planAcl(
   if (!deepEquals(previous.acl?.toJson(), next.acl?.toJson())) {
     if (next.acl case final nextAcl?) {
       if (validateAclConfig(nextAcl).isNotEmpty) return false;
-      aclPatch['acl'] = encodeAclConfig(nextAcl);
+      aclPatch['acl'] = nextAcl.toJson();
       projected.acl = nextAcl.copy();
     } else {
       aclPatch['acl'] = const <String, Object?>{};

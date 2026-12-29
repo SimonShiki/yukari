@@ -91,7 +91,7 @@ void main() {
         ),
       ],
     );
-    final unmatched = unmatchedRuleStats(acl, stats);
+    final unmatched = matchAclRuleStats(acl.chains, stats).unmatched;
     expect(unmatched.map((e) => e.rule.name), ['tcp_whitelist']);
   });
 
@@ -127,7 +127,6 @@ void main() {
     expect(match.statAt(0, 2)?.packetCount, 33);
     expect(match.statAt(0, 3)?.packetCount, 44);
     expect(match.unmatched, isEmpty);
-    expect(unmatchedRuleStats(AclConfig(chains: [chain]), stats), isEmpty);
 
     expect(ruleOccurrencesByChain([chain]), [
       [0, 1, 0, 1],
