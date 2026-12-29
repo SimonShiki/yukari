@@ -658,8 +658,8 @@ void main() {
     test('a selection with a node that cannot be shared reports it', () async {
       await seedBookmarks([
         testBookmark('a', name: 'Alpha'),
-        // A node that needs credentials cannot be shared as it is.
-        testBookmark('b', name: 'Beta', host: 'https://u:p@relay.example.com'),
+        // A host longer than the share limit cannot be shared as it is.
+        testBookmark('b', name: 'Beta', host: '${'a' * 250}.example.com'),
       ]);
       final controller = controllerFor(builtins: []);
       controller.selection
