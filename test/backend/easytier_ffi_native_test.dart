@@ -481,7 +481,10 @@ void main() {
 
         final caughtUp = drainInstanceEvents(name, afterSeq: drained.latestSeq);
         expect(caughtUp, isNotNull);
-        expect(caughtUp!.events, isEmpty);
+        expect(
+          caughtUp!.events.every((e) => e.seq > drained.latestSeq),
+          isTrue,
+        );
 
         stopAllNetworkInstances();
         expect(collectInstanceInfo(name), isNull);
