@@ -30,7 +30,6 @@ class QrShareSendPage extends StatefulWidget {
     this.controller,
     this.initialMode = ShareMode.member,
     this.initialCredentialId,
-    this.initialCredential,
     this.backend,
   });
 
@@ -48,9 +47,6 @@ class QrShareSendPage extends StatefulWidget {
 
   /// Existing credential ID to re-show in guest mode without re-issuing.
   final String? initialCredentialId;
-
-  /// Existing credential instance to re-show in guest mode without re-issuing.
-  final ManagedCredential? initialCredential;
 
   /// Optional backend override for guest issuance hot-patching in tests.
   final NetworkBackend? backend;
@@ -87,19 +83,16 @@ class _QrShareSendPageState extends State<QrShareSendPage>
         ? widget.ids.single
         : null;
     ManagedCredential? initialCred;
-    if (widget.initialCredential != null ||
-        widget.initialCredentialId != null) {
+    if (widget.initialCredentialId != null) {
       if (singleNetworkId == null) {
         _unavailable = ShareUnavailableReason.unsupported;
         return;
       }
-      initialCred =
-          widget.initialCredential ??
-          networks
-              .latestNetwork(singleNetworkId)
-              ?.managedCredentials
-              .where((c) => c.id == widget.initialCredentialId)
-              .firstOrNull;
+      initialCred = networks
+          .latestNetwork(singleNetworkId)
+          ?.managedCredentials
+          .where((c) => c.id == widget.initialCredentialId)
+          .firstOrNull;
       if (initialCred == null ||
           initialCred.id.trim().isEmpty ||
           initialCred.secret.trim().isEmpty ||

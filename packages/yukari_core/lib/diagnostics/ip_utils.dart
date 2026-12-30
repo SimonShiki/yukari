@@ -51,8 +51,8 @@ ParsedCidr? parseCidr(
 bool isValidCidr(String value, InternetAddressType type) =>
     value.isEmpty || parseCidr(value, type) != null;
 
-int _ipv4Bits(InternetAddress addr) =>
-    ByteData.sublistView(addr.rawAddress).getUint32(0);
+int ipv4Bits(InternetAddress address) =>
+    ByteData.sublistView(address.rawAddress).getUint32(0);
 
 BigInt _ipv6Bits(InternetAddress addr) =>
     addr.rawAddress.fold(BigInt.zero, (acc, b) => (acc << 8) | BigInt.from(b));
@@ -61,7 +61,7 @@ int? ipv4NetworkPrefix(String value) {
   final p = parseCidr(value, InternetAddressType.IPv4);
   if (p == null) return null;
   final mask = p.prefix == 0 ? 0xFFFFFFFF : (1 << (32 - p.prefix)) - 1;
-  return _ipv4Bits(p.address) & mask == 0 ? p.prefix : null;
+  return ipv4Bits(p.address) & mask == 0 ? p.prefix : null;
 }
 
 int? ipv6NetworkPrefix(String value) {
@@ -82,7 +82,7 @@ String? maskCidrSubnet(
   if (type == InternetAddressType.IPv4) {
     if (p.prefix == 0) return '0.0.0.0/0';
     final net =
-        _ipv4Bits(p.address) & (~((1 << (32 - p.prefix)) - 1) & 0xFFFFFFFF);
+        ipv4Bits(p.address) & (~((1 << (32 - p.prefix)) - 1) & 0xFFFFFFFF);
     final out = Uint8List(4)..buffer.asByteData().setUint32(0, net);
     return '${InternetAddress.fromRawAddress(out).address}/${p.prefix}';
   }

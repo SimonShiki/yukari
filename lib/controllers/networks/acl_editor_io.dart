@@ -47,10 +47,13 @@ extension AclEditorIo on AclEditorController {
     required String Function(AclConfig) encode,
   }) async {
     final config = currentConfig() ?? AclConfig();
-    final safeName = networkName
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')
-        .trim();
-    final fileName = '${safeName.isEmpty ? 'acl' : '$safeName-acl'}.$extension';
+    final trimmed = networkName.trim();
+    final stem = sanitizeFileName(
+      trimmed.isEmpty ? '' : '$trimmed-acl',
+      trim: true,
+      fallback: 'acl',
+    );
+    final fileName = '$stem.$extension';
     try {
       final content = encode(config);
       final written = await (saveExportFile != null

@@ -117,19 +117,22 @@ class AndroidBackend extends FfiBackend {
     await _reconcile(appProxy: config);
   });
 
-  @override
-  Future<Map<String, Map<String, Object?>>> collectInfos() async {
+  Future<T> _afterRevoke<T>(Future<T> Function() read) async {
     while (_revoking != null) {
       try {
         await _revoking;
       } catch (_) {}
     }
-    final infos = await readNetworkInfos();
+    final result = await read();
     if (_tunMembers.isNotEmpty) {
       unawaited(_runVpnOp(_reconcileQuietly));
     }
-    return infos;
+    return result;
   }
+
+  @override
+  Future<Map<String, Map<String, Object?>>> collectInfos() =>
+      _afterRevoke(readNetworkInfos);
 
   /// Collects raw instance info from FFI. Overridable for tests.
   @protected
@@ -138,18 +141,8 @@ class AndroidBackend extends FfiBackend {
       super.collectInfos();
 
   @override
-  Future<Map<String, Object?>?> collectInstanceInfo(String id) async {
-    while (_revoking != null) {
-      try {
-        await _revoking;
-      } catch (_) {}
-    }
-    final info = await readInstanceInfo(id);
-    if (_tunMembers.isNotEmpty) {
-      unawaited(_runVpnOp(_reconcileQuietly));
-    }
-    return info;
-  }
+  Future<Map<String, Object?>?> collectInstanceInfo(String id) =>
+      _afterRevoke(() => readInstanceInfo(id));
 
   /// Collects raw single-instance info from FFI. Overridable for tests.
   @protected

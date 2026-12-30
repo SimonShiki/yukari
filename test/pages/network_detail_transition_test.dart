@@ -15,8 +15,8 @@ import 'network_test_support.dart';
 /// by the test. The wiring of the real page and router is covered by
 /// `network_card_routing_test.dart` and `network_editor_guard_test.dart`.
 void main() {
-  setUp(() => networkCardOrigin.value = null);
-  tearDown(() => networkCardOrigin.value = null);
+  setUp(takeNetworkCardOrigin);
+  tearDown(takeNetworkCardOrigin);
 
   testWidgets('tapping a card opens the instance route out of that card', (
     tester,

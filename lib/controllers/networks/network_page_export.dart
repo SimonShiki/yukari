@@ -26,7 +26,7 @@ extension NetworkPageExport on NetworkPageController {
 /// The file name an export suggests: the network's name with the characters no
 /// file system accepts replaced, so the save dialog can take it.
 String exportFileName(String networkName) =>
-    '${networkName.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')}.toml';
+    '${sanitizeFileName(networkName)}.toml';
 
 /// The save dialog the app uses; tests inject `saveExportFile`.
 Future<bool> _saveTomlFile(String name, String content) => saveTextFile(

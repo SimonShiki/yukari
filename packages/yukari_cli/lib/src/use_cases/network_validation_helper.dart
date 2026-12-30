@@ -118,8 +118,7 @@ void _rejectRedactedJsonSecrets(Map<String, Object?> json) {
 
 /// Refuses to silently strip secrets stored on [existing] unless re-supplied
 /// (pass `--include-secrets` on export).
-void assertTomlDoesNotStripSecrets(Network parsed, Network? existing) {
-  if (existing == null) return;
+void assertTomlDoesNotStripSecrets(Network parsed, Network existing) {
   if ((existing.networkSecret?.isNotEmpty ?? false) &&
       (parsed.networkSecret == null || parsed.networkSecret!.isEmpty)) {
     throw const ConfigInputException(

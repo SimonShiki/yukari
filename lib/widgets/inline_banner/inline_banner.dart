@@ -14,8 +14,6 @@ class InlineBanner extends StatelessWidget {
     this.tone = InlineBannerTone.neutral,
     this.icon,
     this.action,
-    this.onDismiss,
-    this.dismissTooltip,
     this.margin = EdgeInsets.zero,
     this.compact = false,
   });
@@ -24,8 +22,6 @@ class InlineBanner extends StatelessWidget {
   final InlineBannerTone tone;
   final IconData? icon;
   final Widget? action;
-  final VoidCallback? onDismiss;
-  final String? dismissTooltip;
   final EdgeInsetsGeometry margin;
   final bool compact;
 
@@ -73,12 +69,6 @@ class InlineBanner extends StatelessWidget {
                 Icon(bannerIcon, size: compact ? 18 : 20, color: iconColor),
               Expanded(child: Text(message, style: textStyle)),
               ?action,
-              if (onDismiss case final dismiss?)
-                IconButton(
-                  tooltip: dismissTooltip,
-                  onPressed: dismiss,
-                  icon: Icon(Icons.close_rounded, color: foreground),
-                ),
             ],
           ),
         ),

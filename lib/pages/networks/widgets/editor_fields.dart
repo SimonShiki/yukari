@@ -32,7 +32,6 @@ class EditorTextField extends StatefulWidget {
     this.copyTooltip,
     this.onCopy,
     this.textInputAction,
-    this.onSubmitted,
     this.showTooltip,
     this.hideTooltip,
     this.generateTooltip,
@@ -59,7 +58,6 @@ class EditorTextField extends StatefulWidget {
   final String? copyTooltip;
   final VoidCallback? onCopy;
   final TextInputAction? textInputAction;
-  final VoidCallback? onSubmitted;
 
   /// Show/hide tooltips; both make the field obfuscated.
   final String? showTooltip;
@@ -126,9 +124,6 @@ class _EditorTextFieldState extends State<EditorTextField> {
             ? null
             : (value) => widget.validator!(value ?? ''),
         onChanged: _changed,
-        onFieldSubmitted: widget.onSubmitted == null
-            ? null
-            : (_) => widget.onSubmitted!(),
         textInputAction: widget.textInputAction,
         decoration: InputDecoration(
           labelText: widget.label,

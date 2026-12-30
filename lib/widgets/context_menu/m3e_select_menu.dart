@@ -36,7 +36,6 @@ class M3ESelectMenu<T> extends StatefulWidget {
 class _M3ESelectMenuState<T> extends State<M3ESelectMenu<T>> {
   /// Where the trigger was last hit, or null for a keyboard activation.
   Offset? _tapPosition;
-  final _triggerKey = GlobalKey();
 
   /// Opens at the pointer, or under the whole trigger row when the activation
   /// came from the keyboard and there is no pointer position.
@@ -44,9 +43,7 @@ class _M3ESelectMenuState<T> extends State<M3ESelectMenu<T>> {
     final tap = _tapPosition;
     _tapPosition = null;
     if (tap != null) return menu.openAt(tap & Size.zero);
-    final trigger =
-        _triggerKey.currentContext!.findRenderObject()! as RenderBox;
-    menu.openAt(trigger.localToGlobal(Offset.zero) & trigger.size);
+    menu.toggleFromAnchor();
   }
 
   @override
@@ -62,7 +59,6 @@ class _M3ESelectMenuState<T> extends State<M3ESelectMenu<T>> {
     childBuilder: (context, menu) => Material(
       type: MaterialType.transparency,
       child: InkWell(
-        key: _triggerKey,
         // The whole trigger is one tap target; the menu opens where it was hit.
         onTapDown: (details) => _tapPosition = details.globalPosition,
         // A drag away from the trigger cancels the tap; a later keyboard

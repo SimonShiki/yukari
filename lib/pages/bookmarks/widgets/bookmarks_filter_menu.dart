@@ -7,34 +7,21 @@ import '../../../widgets/context_menu/m3e_menu_anchor.dart';
 
 /// Filter menu in the bookmarks app bar, reusing [M3EMenuAnchor] with grouped
 /// single-select categories, multi-select tags, and a clear action.
-class BookmarksFilterMenu extends StatefulWidget {
+class BookmarksFilterMenu extends StatelessWidget {
   const BookmarksFilterMenu({super.key, required this.controller});
 
   final BookmarksController controller;
-
-  @override
-  State<BookmarksFilterMenu> createState() => _BookmarksFilterMenuState();
-}
-
-class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
-  final _buttonKey = GlobalKey();
-
-  void _open(M3EMenuAnchorController menu) {
-    if (menu.isOpen) return menu.close();
-    final box = _buttonKey.currentContext!.findRenderObject()! as RenderBox;
-    menu.openAt(box.localToGlobal(Offset.zero) & box.size);
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return SignalBuilder(
       builder: (context) {
-        final categories = widget.controller.categoryOptions.value;
-        final tags = widget.controller.tagOptions.value;
-        final selectedCategory = widget.controller.category.value;
-        final selectedTags = widget.controller.tags.value;
-        final activeCount = widget.controller.activeFilterCount.value;
+        final categories = controller.categoryOptions.value;
+        final tags = controller.tagOptions.value;
+        final selectedCategory = controller.category.value;
+        final selectedTags = controller.tags.value;
+        final activeCount = controller.activeFilterCount.value;
         final hasOptions = categories.isNotEmpty || tags.isNotEmpty;
 
         final groups = <List<M3EMenuAction>>[
@@ -45,7 +32,7 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
                   label: category,
                   selected: selectedCategory == category,
                   closeOnSelect: false,
-                  onPressed: () => widget.controller.toggleCategory(category),
+                  onPressed: () => controller.toggleCategory(category),
                 ),
             ],
           if (tags.isNotEmpty)
@@ -55,7 +42,7 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
                   label: '#$tag',
                   selected: selectedTags.contains(tag),
                   closeOnSelect: false,
-                  onPressed: () => widget.controller.toggleTag(tag),
+                  onPressed: () => controller.toggleTag(tag),
                 ),
             ],
           if (!hasOptions)
@@ -65,9 +52,7 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
               M3EMenuAction(
                 icon: Icons.filter_list_off_rounded,
                 label: l10n.bookmarksClearFilters,
-                onPressed: activeCount > 0
-                    ? widget.controller.clearFilters
-                    : null,
+                onPressed: activeCount > 0 ? controller.clearFilters : null,
               ),
             ],
         ];
@@ -75,14 +60,13 @@ class _BookmarksFilterMenuState extends State<BookmarksFilterMenu> {
         return M3EMenuAnchor(
           groups: groups,
           childBuilder: (context, menu) => IconButton(
-            key: _buttonKey,
             icon: Badge.count(
               count: activeCount,
               isLabelVisible: activeCount > 0,
               child: const Icon(Icons.filter_list_rounded),
             ),
             tooltip: l10n.bookmarksFilters,
-            onPressed: () => _open(menu),
+            onPressed: menu.toggleFromAnchor,
           ),
         );
       },

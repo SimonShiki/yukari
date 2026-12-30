@@ -43,7 +43,6 @@ class _RuntimeLogsPageState extends State<RuntimeLogsPage> {
   final _scroll = ScrollController();
   final _center = UniqueKey();
   final _showBackToTop = ValueNotifier(false);
-  final _menuKey = GlobalKey();
   RuntimeLogEntry? _anchor;
   bool _userScrolled = false;
 
@@ -81,12 +80,6 @@ class _RuntimeLogsPageState extends State<RuntimeLogsPage> {
     if (!mounted || _userScrolled) return;
     setState(() => _anchor = _controller.visibleEntries.peek().firstOrNull);
     _scroll.jumpTo(0);
-  }
-
-  void _openMenu(M3EMenuAnchorController menu) {
-    if (menu.isOpen) return menu.close();
-    final box = _menuKey.currentContext!.findRenderObject()! as RenderBox;
-    menu.openAt(box.localToGlobal(Offset.zero) & box.size);
   }
 
   @override
@@ -145,10 +138,9 @@ class _RuntimeLogsPageState extends State<RuntimeLogsPage> {
                   ),
                 ],
                 childBuilder: (context, menu) => IconButton(
-                  key: _menuKey,
                   tooltip: l10n.runtimeLogsMoreActions,
                   icon: const Icon(Icons.more_vert_rounded),
-                  onPressed: () => _openMenu(menu),
+                  onPressed: menu.toggleFromAnchor,
                 ),
               );
             },

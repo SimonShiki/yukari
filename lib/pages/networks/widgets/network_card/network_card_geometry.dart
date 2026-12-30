@@ -3,15 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../models/network_card_data.dart';
 
 /// The origin available to the route while a card opens it.
-final networkCardOrigin = NetworkCardOrigin();
-
-class NetworkCardOrigin {
-  Rect? value;
-}
+Rect? _networkCardOrigin;
 
 Rect? takeNetworkCardOrigin() {
-  final origin = networkCardOrigin.value;
-  networkCardOrigin.value = null;
+  final origin = _networkCardOrigin;
+  _networkCardOrigin = null;
   return origin;
 }
 
@@ -30,11 +26,11 @@ void withNetworkCardOrigin(NetworkCardData card, VoidCallback open) {
       Offset.zero,
       ancestor: navigator.context.findRenderObject(),
     );
-    networkCardOrigin.value = origin & box.size;
+    _networkCardOrigin = origin & box.size;
   }
   try {
     open();
   } finally {
-    networkCardOrigin.value = null;
+    _networkCardOrigin = null;
   }
 }

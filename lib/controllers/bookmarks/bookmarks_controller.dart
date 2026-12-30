@@ -17,6 +17,7 @@ import '../../utils/bookmark_codec.dart';
 import '../../utils/bookmark_search.dart';
 import '../../utils/file_read.dart';
 import '../../utils/file_save.dart';
+import '../../utils/string_utils.dart';
 import '../multi_selection.dart';
 import '../share_selection.dart';
 import '../signal_scope.dart';
@@ -30,12 +31,6 @@ part 'bookmarks_filters.dart';
 /// the section lists and the row's overline.
 String? bookmarkCategoryLabel(Bookmark bookmark) =>
     trimmedOrNull(bookmark.category);
-
-/// [value] trimmed, or null when it is null or blank.
-String? trimmedOrNull(String? value) {
-  final trimmed = value?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
 
 /// Everything the bookmarks page binds to.
 ///
@@ -60,8 +55,8 @@ class BookmarksController with SignalScope {
   final List<Bookmark> _builtins;
 
   /// The platform file picker and saver, overridden by the tests.
-  final Future<String?> Function()? _pickImportFile;
-  final Future<bool> Function(String name, String content)? _saveExportFile;
+  final BookmarkFilePicker? _pickImportFile;
+  final BookmarkFileSaver? _saveExportFile;
 
   /// The search field's text, so [clearFilters] clears the field and the query
   /// in one step whichever entry point asked for it.

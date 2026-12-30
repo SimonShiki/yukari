@@ -10,7 +10,6 @@ class AclGroupPicker extends StatelessWidget {
     required this.label,
     this.suggestedGroups = const [],
     this.helper,
-    this.hint = 'guest',
     this.maxLines = 3,
     this.minLines = 1,
     this.onChanged,
@@ -20,7 +19,6 @@ class AclGroupPicker extends StatelessWidget {
   final List<String> suggestedGroups;
   final String label;
   final String? helper;
-  final String hint;
   final int maxLines;
   final int minLines;
   final ValueChanged<String>? onChanged;
@@ -49,7 +47,7 @@ class AclGroupPicker extends StatelessWidget {
       minLines: minLines,
       decoration: InputDecoration(
         labelText: label,
-        hintText: hint,
+        hintText: 'guest',
         helperText: helper,
         border: const OutlineInputBorder(),
       ),

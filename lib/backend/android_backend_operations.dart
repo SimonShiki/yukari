@@ -138,19 +138,13 @@ extension _AndroidBackendOperations on AndroidBackend {
       }
       if (previous.config == desired) {
         try {
-          final restored = await attachMobileTunFd(
+          await _restoreAttachedVpn(
             establishedFd,
+            desired,
             previous.attachedIds,
+            isDirty: (restoredCount) =>
+                restoredCount != previous.attachedIds.length,
           );
-          if (restored.instanceNames.isEmpty) {
-            throw StateError('No mobile TUN member was restored');
-          }
-          _vpnState = (
-            config: desired,
-            fd: establishedFd,
-            attachedIds: [...restored.instanceNames],
-          );
-          _dirty = restored.instanceNames.length != previous.attachedIds.length;
         } catch (_) {
           await _detachAllQuietly();
           await _stopVpnQuietly();
@@ -162,19 +156,12 @@ extension _AndroidBackendOperations on AndroidBackend {
       int? rollbackFd;
       try {
         rollbackFd = await _startVpn(previous.config);
-        final restored = await attachMobileTunFd(
+        await _restoreAttachedVpn(
           rollbackFd,
+          previous.config,
           previous.attachedIds,
+          isDirty: (_) => false,
         );
-        if (restored.instanceNames.isEmpty) {
-          throw StateError('No mobile TUN member was restored');
-        }
-        _vpnState = (
-          config: previous.config,
-          fd: rollbackFd,
-          attachedIds: [...restored.instanceNames],
-        );
-        _dirty = false;
       } catch (_) {
         if (rollbackFd == null) {
           await _attachQuietly(establishedFd, previous.attachedIds);
@@ -183,6 +170,7 @@ extension _AndroidBackendOperations on AndroidBackend {
             fd: establishedFd,
             attachedIds: previous.attachedIds,
           );
+          _dirty = true;
         } else {
           await _detachAllQuietly();
           await _stopVpnQuietly();
@@ -191,6 +179,24 @@ extension _AndroidBackendOperations on AndroidBackend {
       }
       rethrow;
     }
+  }
+
+  Future<void> _restoreAttachedVpn(
+    int fd,
+    AndroidVpnConfig config,
+    List<String> ids, {
+    required bool Function(int restoredCount) isDirty,
+  }) async {
+    final restored = await attachMobileTunFd(fd, ids);
+    if (restored.instanceNames.isEmpty) {
+      throw StateError('No mobile TUN member was restored');
+    }
+    _vpnState = (
+      config: config,
+      fd: fd,
+      attachedIds: [...restored.instanceNames],
+    );
+    _dirty = isDirty(restored.instanceNames.length);
   }
 
   Future<int> _startVpn(AndroidVpnConfig config) => _vpn.start(

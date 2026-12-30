@@ -249,7 +249,6 @@
   "@networkRestart": {
     "description": "Action label to restart a running network instance"
   },
-  "networkEdit": "Edit Network",
   "networkMissing": "Network not found",
   "networkMissingDescription": "It may have been deleted.",
   "networkBasic": "Basic",
@@ -320,7 +319,6 @@
   "networkInitialPeers": "Initial Peers",
   "networkInitialPeersDescription": "Configure nodes to connect when starting the network",
   "networkAddPeer": "Add Peer",
-  "networkEditPeer": "Edit Peer",
   "networkNoConfiguredPeers": "No peers configured",
   "networkDeletePeer": "Delete peer",
   "networkPeerNameEmpty": "Peer name cannot be empty",
@@ -335,12 +333,9 @@
   "networkDynamicPort": "Dynamically assign port",
   "networkDynamicPortSubtitle": "Let the system choose an available port (0)",
   "networkDynamicPortLabel": "Dynamic",
-  "networkProtocols": "Protocols",
-  "networkProtocolRequired": "At least one protocol must be selected",
   "networkPublicKey": "Public Key (Optional)",
   "networkPeerPublicKeyHelper": "Peer's public key for secure mode",
   "networkAddListener": "Add Listener",
-  "networkEditListener": "Edit Listener",
   "networkProtocol": "Protocol",
   "networkHost": "Host",
   "networkListenHostHelper": "IP address or hostname to listen on",
@@ -1173,8 +1168,6 @@
     }
   },
   "bookmarksDeleteSelectedDescription": "This only removes them from your bookmarks; networks already using them will keep their peers.",
-  "bookmarksName": "Name (Optional)",
-  "bookmarksNameHelper": "Shown in this list; defaults to the address",
   "bookmarksDescription": "Description (Optional)",
   "bookmarksDescriptionHelper": "What this node is for",
   "bookmarksCategory": "Category (Optional)",
@@ -2264,7 +2257,6 @@
   "aclRuleBurstLimit": "Burst limit (packets)",
   "aclRuleBurstLimitHelper": "Packet burst allowance; must be at least 1 when rate limit is enabled",
   "aclRuleBurstRequired": "Burst limit must be at least 1 when rate limit > 0",
-  "aclSummaryAny": "Any",
   "aclSummaryAllTraffic": "All traffic",
   "aclSummaryGroupPrefix": "group:{groups}",
   "@aclSummaryGroupPrefix": {
@@ -2400,7 +2392,6 @@
       }
     }
   },
-  "advancedVpnPortalClients": "WireGuard clients",
   "advancedVpnPortalNoClients": "No clients configured",
   "advancedVpnPortalAddClient": "Add client",
   "advancedVpnPortalEditClient": "Edit client",

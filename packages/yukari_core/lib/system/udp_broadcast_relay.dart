@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../backend/privilege.dart';
+import '../diagnostics/ip_utils.dart' show ipv4Bits;
 import '../models/models.dart';
 import 'magic_dns.dart' show magicDnsIpAddress;
 import 'udp_broadcast_interfaces.dart';
@@ -132,5 +132,5 @@ final class UdpBroadcastRelayAuto implements UdpBroadcastRelaySetup {
 int? _ipv4(String? address) {
   final parsed = magicDnsIpAddress(address);
   if (parsed?.type != InternetAddressType.IPv4) return null;
-  return ByteData.sublistView(parsed!.rawAddress).getUint32(0);
+  return ipv4Bits(parsed!);
 }

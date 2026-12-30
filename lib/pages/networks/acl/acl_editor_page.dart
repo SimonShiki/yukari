@@ -114,19 +114,34 @@ class _AclEditorPageState extends State<AclEditorPage>
     if (created != null) _controller.addGroup(created);
   }
 
+  Future<bool> _confirmReplaceAcl({
+    required IconData icon,
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    if (!_controller.hasAcl.peek()) return mounted;
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: icon,
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+    );
+    return confirmed && mounted;
+  }
+
   Future<void> _pickTemplate() async {
     final kind = await showAclTemplateDialog(context);
     if (kind == null || !mounted) return;
-    if (_controller.hasAcl.peek()) {
-      final l10n = context.l10n;
-      final confirmed = await showConfirmDialog(
-        context,
-        icon: Icons.auto_awesome_outlined,
-        title: l10n.aclTemplateReplaceTitle,
-        message: l10n.aclTemplateReplaceDescription,
-        confirmLabel: l10n.aclTemplateReplaceConfirm,
-      );
-      if (!confirmed || !mounted) return;
+    final l10n = context.l10n;
+    if (!await _confirmReplaceAcl(
+      icon: Icons.auto_awesome_outlined,
+      title: l10n.aclTemplateReplaceTitle,
+      message: l10n.aclTemplateReplaceDescription,
+      confirmLabel: l10n.aclTemplateReplaceConfirm,
+    )) {
+      return;
     }
     _controller.applyTemplate(kind);
     _controller.selectTab(0);
@@ -135,16 +150,14 @@ class _AclEditorPageState extends State<AclEditorPage>
   Future<void> _importAcl() async {
     final parsed = await showAclImportDialog(context);
     if (parsed == null || !mounted) return;
-    if (_controller.hasAcl.peek()) {
-      final l10n = context.l10n;
-      final confirmed = await showConfirmDialog(
-        context,
-        icon: Icons.download_rounded,
-        title: l10n.aclImportReplaceTitle,
-        message: l10n.aclImportReplaceDescription,
-        confirmLabel: l10n.aclImportReplaceConfirm,
-      );
-      if (!confirmed || !mounted) return;
+    final l10n = context.l10n;
+    if (!await _confirmReplaceAcl(
+      icon: Icons.download_rounded,
+      title: l10n.aclImportReplaceTitle,
+      message: l10n.aclImportReplaceDescription,
+      confirmLabel: l10n.aclImportReplaceConfirm,
+    )) {
+      return;
     }
     _controller.importConfig(parsed);
   }

@@ -2,6 +2,7 @@ import 'package:toml/toml.dart';
 
 import '../models/models.dart';
 import 'dns_name.dart';
+import 'network_config_patch_codec.dart' show encodeManagedCredential;
 
 const _reservedTopLevelKeys = <String>{
   'dhcp',
@@ -96,15 +97,7 @@ String _serialize(Network network, {bool includeSecrets = true}) {
       'stun_servers_v6': network.stunServersV6,
     'managed_credentials': [
       for (final credential in network.managedCredentials)
-        <String, Object?>{
-          'credential_id': credential.id,
-          if (includeSecrets) 'credential_secret': credential.secret,
-          'groups': credential.groups,
-          'allow_relay': credential.allowRelay,
-          'allowed_proxy_cidrs': credential.allowedProxyCidrs,
-          'expiry_unix': credential.expiryUnix,
-          'reusable': credential.reusable,
-        },
+        encodeManagedCredential(credential, includeSecrets: includeSecrets),
     ],
     if (network.hostname != null) 'hostname': network.hostname,
     if (network.netNamespace != null) 'netns': network.netNamespace,

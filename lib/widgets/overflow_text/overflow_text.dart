@@ -9,18 +9,11 @@ import 'package:material_ui/material_ui.dart';
 /// Used for titles and messages that a phone truncates: log summaries, peer
 /// hostnames, bookmark names, network names.
 class OverflowText extends StatelessWidget {
-  const OverflowText(
-    this.text, {
-    super.key,
-    this.style,
-    this.maxLines = 1,
-    this.textAlign,
-  });
+  const OverflowText(this.text, {super.key, this.style, this.maxLines = 1});
 
   final String text;
   final TextStyle? style;
   final int maxLines;
-  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -40,7 +33,6 @@ class OverflowText extends StatelessWidget {
         style: style,
         maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
-        textAlign: textAlign,
       );
       if (!overflows) return child;
       // The default tooltip trigger is already hover on a mouse and long-press

@@ -3,6 +3,7 @@ import 'package:yukari_core/models/network.dart';
 import 'package:yukari_core/models/network_components.dart';
 import 'package:yukari_core/models/node.dart';
 
+import '../utils/string_utils.dart';
 import 'share_configs.dart';
 import 'share_document.dart';
 import 'share_options.dart';
@@ -53,7 +54,7 @@ ShareDocument shareNetwork(
   return ShareDocument(
     kind: ShareKind.network,
     name: network.networkName,
-    secret: guest != null ? null : _trimmedOrNull(network.networkSecret),
+    secret: guest != null ? null : trimmedOrNull(network.networkSecret),
     guest: guest,
     configs: configsOf(
       network,
@@ -129,13 +130,8 @@ String _uniqueName(String name, Iterable<String> takenNames) {
   return '$name ($suffix)';
 }
 
-String? _trimmedOrNull(String? value) {
-  final text = value?.trim();
-  return text == null || text.isEmpty ? null : text;
-}
-
 String? _sharedName(String? name) {
-  final text = _trimmedOrNull(name);
+  final text = trimmedOrNull(name);
   if (text == null || text.length <= shareMaxNameLength) return text;
   final last = text.codeUnitAt(shareMaxNameLength - 1);
   final end = last >= 0xD800 && last <= 0xDBFF

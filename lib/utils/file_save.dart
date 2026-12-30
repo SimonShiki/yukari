@@ -3,6 +3,19 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
+final _invalidFileNameChars = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
+
+/// Replaces characters rejected by file systems with `_`.
+///
+/// When [trim] is true, leading and trailing whitespace is trimmed after
+/// replacement. When the result is empty and [fallback] is non-null, returns
+/// [fallback].
+String sanitizeFileName(String name, {String? fallback, bool trim = false}) {
+  var safe = name.replaceAll(_invalidFileNameChars, '_');
+  if (trim) safe = safe.trim();
+  return safe.isEmpty && fallback != null ? fallback : safe;
+}
+
 /// Writes [content] as UTF-8 under [name] where the user chose to save it.
 ///
 /// Returns false when the user dismissed the save dialog; throws when the

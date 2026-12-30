@@ -6,32 +6,21 @@ import '../models/models.dart';
 
 /// Encodes an IPv4 CIDR string as protobuf `common.Ipv4Inet` JSON.
 Map<String, Object?>? encodeIpv4Inet(String cidr) {
-  final parts = cidr.trim().split('/');
-  if (parts.length != 2) return null;
-  final address = InternetAddress.tryParse(parts[0]);
-  final prefix = parseDecimalInt(parts[1]);
-  if (address?.type != InternetAddressType.IPv4 ||
-      prefix == null ||
-      prefix < 0 ||
-      prefix > 32) {
-    return null;
-  }
+  final parsed = parseCidr(cidr.trim(), InternetAddressType.IPv4);
+  if (parsed == null) return null;
   return {
-    'address': {'addr': ByteData.sublistView(address!.rawAddress).getUint32(0)},
-    'network_length': prefix,
+    'address': {'addr': ipv4Bits(parsed.address)},
+    'network_length': parsed.prefix,
   };
 }
 
-/// Encodes an IPv4 or IPv6 literal as protobuf `common.IpAddr` JSON.
-Map<String, Object?>? encodeIpAddr(String raw) {
-  final address = InternetAddress.tryParse(raw.trim());
-  if (address == null) return null;
-  final bytes = ByteData.sublistView(address.rawAddress);
+Map<String, Object?> _encodeInternetAddress(InternetAddress address) {
   if (address.type == InternetAddressType.IPv4) {
     return {
-      'ipv4': {'addr': bytes.getUint32(0)},
+      'ipv4': {'addr': ipv4Bits(address)},
     };
   }
+  final bytes = ByteData.sublistView(address.rawAddress);
   return {
     'ipv6': {
       'part1': bytes.getUint32(0),
@@ -42,17 +31,18 @@ Map<String, Object?>? encodeIpAddr(String raw) {
   };
 }
 
+/// Encodes an IPv4 or IPv6 literal as protobuf `common.IpAddr` JSON.
+Map<String, Object?>? encodeIpAddr(String raw) {
+  final address = InternetAddress.tryParse(raw.trim());
+  if (address == null) return null;
+  return _encodeInternetAddress(address);
+}
+
 /// Encodes an `ip:port` or `[ipv6]:port` string as protobuf `common.SocketAddr`.
 Map<String, Object?>? encodeSocketAddr(String raw) {
-  final trimmed = raw.trim();
-  if (!isValidSocketAddress(trimmed)) return null;
-  final match = RegExp(r'^\[([^\]]+)\]:(\d+)$|^([^:\[\]]+):(\d+)$')
-      .firstMatch(trimmed);
-  if (match == null) return null;
-  final ip = encodeIpAddr(match[1] ?? match[3]!);
-  final port = parseDecimalInt(match[2] ?? match[4]!);
-  if (ip == null || port == null) return null;
-  return {...ip, 'port': port};
+  final parsed = parseSocketAddress(raw);
+  if (parsed == null) return null;
+  return {..._encodeInternetAddress(parsed.address), 'port': parsed.port};
 }
 
 /// Encodes a [PortForward] as protobuf `common.PortForwardConfigPb` JSON.
@@ -95,21 +85,26 @@ Map<String, Object?> encodeDnsConfigRaw(Network network) => {
   ],
 };
 
+/// Encodes a [ManagedCredential] using EasyTier's snake_case wire fields.
+Map<String, Object?> encodeManagedCredential(
+  ManagedCredential credential, {
+  bool includeSecrets = true,
+}) => <String, Object?>{
+  'credential_id': credential.id,
+  if (includeSecrets) 'credential_secret': credential.secret,
+  'groups': credential.groups,
+  'allow_relay': credential.allowRelay,
+  'allowed_proxy_cidrs': credential.allowedProxyCidrs,
+  'expiry_unix': credential.expiryUnix,
+  'reusable': credential.reusable,
+};
+
 /// Encodes [credentials] as `api.manage.ManagedCredentialSet` JSON.
 Map<String, Object?> encodeManagedCredentials(
   List<ManagedCredential> credentials,
 ) => {
   'entries': [
-    for (final credential in credentials)
-      {
-        'credential_id': credential.id,
-        'credential_secret': credential.secret,
-        'groups': credential.groups,
-        'allow_relay': credential.allowRelay,
-        'allowed_proxy_cidrs': credential.allowedProxyCidrs,
-        'expiry_unix': credential.expiryUnix,
-        'reusable': credential.reusable,
-      },
+    for (final credential in credentials) encodeManagedCredential(credential),
   ],
 };
 

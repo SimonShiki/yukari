@@ -138,7 +138,7 @@ final class ServiceDaemon {
     'drainInstanceEvents': _drainInstanceEvents,
     'start': (params) => _start(params['id'].asString),
     'patch': (params) => _patch(params['id'].asString),
-    'stop': (params) => _stop(_ids(params)),
+    'stop': (params) => _stop(_stringList(params, 'ids', required: true)),
     'getAclStats': (params) => _getAclStats(params['id'].asString),
     'probeNat': _probeNat,
     'reloadAppProxy': (_) => _reloadAppProxy(),
@@ -208,8 +208,8 @@ final class ServiceDaemon {
       (await backend.getAclStats(id))?.toJson();
 
   Future<Map<String, Object?>> _probeNat(Parameters params) async {
-    final udpServers = _optionalStringList(params, 'udpServers');
-    final tcpServers = _optionalStringList(params, 'tcpServers');
+    final udpServers = _stringList(params, 'udpServers');
+    final tcpServers = _stringList(params, 'tcpServers');
     final rawTimeout = params['timeoutMs'].valueOr(10000);
     if (rawTimeout is! int || rawTimeout <= 0) {
       throw RpcException.invalidParams('timeoutMs must be a positive integer');
@@ -220,14 +220,6 @@ final class ServiceDaemon {
       timeout: Duration(milliseconds: rawTimeout),
     );
     return probe.toJson();
-  }
-
-  List<String> _optionalStringList(Parameters params, String key) {
-    final raw = params[key].valueOr(const <Object?>[]);
-    if (raw is! List<Object?> || raw.any((item) => item is! String)) {
-      throw RpcException.invalidParams('$key must be a list of strings');
-    }
-    return raw.cast<String>();
   }
 
   Future<void> _reloadAppProxy() async {
@@ -455,13 +447,21 @@ final class ServiceDaemon {
     }
   }
 
-  static List<String> _ids(Parameters params) => [
-    for (final id in params['ids'].asList)
-      if (id is String)
-        id
-      else
-        throw RpcException.invalidParams('Instance ids must be strings'),
-  ];
+  static List<String> _stringList(
+    Parameters params,
+    String key, {
+    bool required = false,
+  }) {
+    final param = params[key];
+    final raw = required ? param.asList : param.asListOr(const <Object?>[]);
+    return [
+      for (final item in raw)
+        if (item is String)
+          item
+        else
+          throw RpcException.invalidParams('$key must be a list of strings'),
+    ];
+  }
 }
 
 void _log(String message) => stderr.writeln(message);

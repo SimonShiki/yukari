@@ -29,11 +29,11 @@ const realRouterWindow = Size(800, 800);
 void useRealDetailRouter() {
   setUpAll(() => backend_signals.initBackend('/data'));
   setUp(() {
-    networkCardOrigin.value = null;
+    takeNetworkCardOrigin();
     appRouter.go('/networks');
   });
   tearDown(() {
-    networkCardOrigin.value = null;
+    takeNetworkCardOrigin();
     appRouter.go('/');
   });
 }

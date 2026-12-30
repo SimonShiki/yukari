@@ -20,6 +20,9 @@ class M3EMenuAnchorController {
   /// fit. An empty rect anchors the menu's top-left at its top-left.
   void openAt(Rect globalOrigin) => _anchor._open(globalOrigin);
 
+  /// Opens the menu anchored to the anchor widget, or closes it if already open.
+  void toggleFromAnchor() => _anchor._toggleFromAnchor();
+
   /// Plays the exit animation and hides the menu.
   void close() => _anchor._close();
 }
@@ -88,6 +91,17 @@ class _M3EMenuAnchorState extends State<M3EMenuAnchor>
 
   void _open(Rect globalOrigin) {
     _origin = _local(globalOrigin);
+    _menu.open();
+  }
+
+  void _toggleFromAnchor() {
+    if (_visible) {
+      _close();
+      return;
+    }
+    final anchor = _anchorKey.currentContext?.findRenderObject();
+    if (anchor is! RenderBox || !anchor.hasSize) return;
+    _origin = Offset.zero & anchor.size;
     _menu.open();
   }
 

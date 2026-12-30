@@ -149,16 +149,26 @@ bool isValidStunServer(String value) {
       (!url.hasPort || isValidPort(url.port));
 }
 
-bool isValidSocketAddress(String value) {
-  final match = RegExp(r'^\[([^\]]+)\]:(\d+)$|^([^:\[\]]+):(\d+)$')
-      .firstMatch(value.trim());
-  if (match == null) return false;
+final _socketAddressPattern = RegExp(
+  r'^\[([^\]]+)\]:(\d+)$|^([^:\[\]]+):(\d+)$',
+);
+
+typedef ParsedSocketAddress = ({InternetAddress address, int port});
+
+ParsedSocketAddress? parseSocketAddress(String value) {
+  final match = _socketAddressPattern.firstMatch(value.trim());
+  if (match == null) return null;
   final address = InternetAddress.tryParse(match[1] ?? match[3] ?? '');
   final port = parseDecimalInt(match[2] ?? match[4] ?? '');
-  return address != null &&
-      (address.type == InternetAddressType.IPv6) == (match[1] != null) &&
-      isValidPort(port);
+  if (address == null ||
+      (address.type == InternetAddressType.IPv6) != (match[1] != null) ||
+      !isValidPort(port)) {
+    return null;
+  }
+  return (address: address, port: port!);
 }
+
+bool isValidSocketAddress(String value) => parseSocketAddress(value) != null;
 
 bool isValidPortRange(String value) {
   final ports = value.split('-').map(parseDecimalInt).toList();

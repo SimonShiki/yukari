@@ -98,9 +98,6 @@ Future<NetworkMutationResult> importNetworkConfig(
   bool? autoStart,
 }) async {
   final parsed = _parseConfigOrThrow(format: format, content: content);
-  if (format.trim().toLowerCase() == 'toml') {
-    assertTomlDoesNotStripSecrets(parsed, null);
-  }
 
   if (nameOverride != null) parsed.networkName = nameOverride.trim();
   if (autoStart != null) parsed.autoStart = autoStart;
