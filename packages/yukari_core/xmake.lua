@@ -10,7 +10,7 @@ set_allowedarchs(
     "android|x86_64"
 )
 
-local easytier_version = "2.7.2-f7186de7"
+local easytier_version = "2.7.2-244f1fb3"
 local rust_version = "1.95.0"
 local android_api = "24"
 
@@ -90,7 +90,7 @@ package("yukari-ffi")
     set_homepage("https://github.com/EasyTier/EasyTier")
     set_license("LGPL-3.0")
     add_urls("https://github.com/EasyTier/EasyTier.git", {submodules = false})
-    add_versions(easytier_version, "f7186de73ef4fbd63f1c0b778fbd56919977058a")
+    add_versions(easytier_version, "244f1fb3e836cbd1a4edb27e3d2bb332ceae7b50")
     add_deps("protobuf-tools 35.1", {host = true, private = true})
 
     if is_plat("windows") then
