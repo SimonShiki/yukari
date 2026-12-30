@@ -28,6 +28,8 @@ flutter run -d linux        # or windows
 flutter run -d android
 ```
 
+On Linux, run `python3 tool/linux_engine.py fetch` once to enable the patched Wayland high-refresh engine (cached under `.dart_tool/`; otherwise builds use the stock engine).
+
 To try service mode from a local build, pass the tag of a release that carries the signed module. Canary tags look like `canary-<run id>-<attempt>`:
 
 ```bash

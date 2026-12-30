@@ -19,7 +19,7 @@ import {
 
 const SEMVER_TAG_RE = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/i;
 const ASSET_VERSION_RE = /^yukari[-_](\d+\.\d+\.\d+)/i;
-const IGNORED_TAGS = new Set(['natives']);
+const IGNORED_TAGS = new Set(['natives', 'flutter-linux-engine']);
 const NEXT_LINK_RE = /<([^>]+)>;\s*rel="next"/i;
 
 function asRecord(value: unknown): Record<string, unknown> | null {

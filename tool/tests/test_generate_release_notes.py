@@ -1,7 +1,10 @@
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import generate_release_notes as grn  # noqa: E402
@@ -60,6 +63,48 @@ class GenerateReleaseNotesTest(unittest.TestCase):
             (ver / "zh.md").write_text("你好\n", encoding="utf-8")
             self.assertEqual(grn.generate_stable_notes("1.3.1", root), "Hello\n")
             self.assertEqual(grn.generate_stable_notes("9.9.9", root), "")
+
+    def test_resolve_canary_base(self) -> None:
+        releases = [
+            {"tag_name": "flutter-linux-engine", "draft": False, "prerelease": True},
+            {"tag_name": "natives", "draft": False, "prerelease": True},
+            {"tag_name": "canary-current", "draft": False, "prerelease": True},
+            {"tag_name": "canary-prev", "draft": False, "prerelease": True},
+        ]
+
+        def fake_gh(cmd, **kwargs):
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(releases))
+            if cmd[:3] == ["git", "cat-file", "-e"]:
+                return subprocess.CompletedProcess(cmd, 0)
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with mock.patch.object(grn.subprocess, "run", side_effect=fake_gh):
+            self.assertEqual(grn.resolve_canary_base("SimonShiki/yukari", "canary-current"), "canary-prev")
+
+        def fake_fallback(cmd, **kwargs):
+            if cmd[:2] == ["gh", "api"]:
+                raise OSError("gh unavailable")
+            if cmd[:2] == ["git", "tag"]:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="flutter-linux-engine\nnatives\ncanary-1\n1.4.0\n"
+                )
+            if cmd[:3] == ["git", "cat-file", "-e"]:
+                return subprocess.CompletedProcess(cmd, 0)
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with mock.patch.object(grn.subprocess, "run", side_effect=fake_fallback):
+            self.assertEqual(grn.resolve_canary_base("SimonShiki/yukari", "canary-current"), "1.4.0")
+
+        def fake_missing_commit(cmd, **kwargs):
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(releases))
+            if cmd[:3] == ["git", "cat-file", "-e"]:
+                return subprocess.CompletedProcess(cmd, 1)
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with mock.patch.object(grn.subprocess, "run", side_effect=fake_missing_commit):
+            self.assertIsNone(grn.resolve_canary_base("SimonShiki/yukari", "canary-current"))
 
 
 if __name__ == "__main__":

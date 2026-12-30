@@ -1,0 +1,76 @@
+name: Build Patched Flutter Linux Engine
+
+# Manual trigger only. Run this after bumping the pinned Flutter version in
+# .github/actions/setup-flutter/action.yml or changing tool/flutter_patches/.
+on:
+  workflow_dispatch:
+    inputs:
+      flutter_version:
+        description: "Flutter stable version to build (defaults to setup-flutter pin)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build patched libflutter_linux_gtk.so
+        run: tool/build_linux_engine.sh "${{ matrix.arch }}" "${{ runner.temp }}/dist" "${{ inputs.flutter_version }}"
+
+      - name: Upload built engine artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-linux-engine-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish flutter-linux-engine release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built engine artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: flutter-linux-engine-*
+          path: ${{ runner.temp }}/upload
+          merge-multiple: true
+
+      - name: Generate manifest
+        run: python3 tool/linux_engine.py manifest --assets-dir "${{ runner.temp }}/upload" --output "${{ runner.temp }}/upload/linux-engine.json" --flutter-version "${{ inputs.flutter_version }}"
+
+      - name: Upload flutter-linux-engine release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: ${{ runner.temp }}/upload/*
+          file_glob: true
+          overwrite: true
+          tag: flutter-linux-engine
+          release_name: Flutter Linux Engine
+          prerelease: true
+          make_latest: false

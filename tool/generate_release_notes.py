@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -14,6 +15,7 @@ FRONTMATTER_RE = re.compile(r"\A---\r?\n[\s\S]*?\r?\n---\r?\n?")
 SHORTCODE_PREFIX_RE = re.compile(r"^(?::[a-z0-9_+-]+:\s*)+", re.IGNORECASE)
 CONVENTIONAL_RE = re.compile(r"^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$")
 ZERO_SHA_RE = re.compile(r"^0+$")
+IGNORED_NON_RELEASE_TAGS_RE = re.compile(r"^(?:canary-|natives$|flutter-linux-engine$)")
 
 SECTIONS = [
     ("feat", "✨ Features"),
@@ -158,12 +160,59 @@ def read_git_commits(base_ref: str | None, head_ref: str) -> list[tuple[str, str
     return commits
 
 
+def resolve_canary_base(repo: str, release_tag: str) -> str | None:
+    base: str | None = None
+    try:
+        res = subprocess.run(
+            ["gh", "api", f"repos/{repo}/releases?per_page=30"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        releases = json.loads(res.stdout)
+        if isinstance(releases, list):
+            for rel in releases:
+                tag = rel.get("tag_name", "")
+                if (
+                    not rel.get("draft")
+                    and rel.get("prerelease")
+                    and tag.startswith("canary-")
+                    and tag != release_tag
+                ):
+                    base = tag
+                    break
+    except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
+        pass
+
+    if not base:
+        try:
+            res = subprocess.run(
+                ["git", "tag", "--sort=-creatordate"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            for tag in res.stdout.splitlines():
+                tag = tag.strip()
+                if tag and not IGNORED_NON_RELEASE_TAGS_RE.match(tag):
+                    base = tag
+                    break
+        except (subprocess.SubprocessError, OSError):
+            return None
+
+    if not base:
+        return None
+    check = subprocess.run(["git", "cat-file", "-e", f"{base}^{{commit}}"], capture_output=True)
+    return base if check.returncode == 0 else None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["stable", "canary"], required=True)
     parser.add_argument("--version", default="")
     parser.add_argument("--changelogs-dir", default="changelogs")
     parser.add_argument("--base", default="")
+    parser.add_argument("--release-tag", default="")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--repo", default="SimonShiki/yukari")
     parser.add_argument("--output", required=True)
@@ -173,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         notes = generate_stable_notes(args.version, Path(args.changelogs_dir))
     else:
         base_ref = args.base.strip() or None
+        if not base_ref and args.release_tag.strip():
+            base_ref = resolve_canary_base(args.repo, args.release_tag.strip())
         commits = read_git_commits(base_ref, args.head)
         notes = render_canary_notes(commits, args.repo, base_ref, args.head)
 

@@ -61,28 +61,11 @@ jobs:
 
       - name: Bundle the C++ runtime
         # The runner and the native libraries link the DLL runtime, which a
-        # clean Windows does not ship. The runner image does not install Visual
-        # Studio under a fixed Program Files path, so ask vswhere for it.
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * `
-            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-            -property installationPath
-          if (-not $vs) { throw "No Visual Studio with the C++ toolset was found" }
-          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory |
-            Sort-Object { [version]$_.Parent.Parent.Name } -Descending | Select-Object -First 1
-          if (-not $crt) { throw "No x64 Visual C++ redistributable under $vs" }
-          Copy-Item "$($crt.FullName)\*.dll" build\windows\x64\runner\Release\
+        # clean Windows does not ship.
+        run: tool/bundle_windows_crt.ps1
 
       - name: Build the installer
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc.exe).Source }
-          & $iscc "/DAppVersion=${{ needs.version.outputs.version }}" `
-            "/DSourcePath=$env:GITHUB_WORKSPACE\build\windows\x64\runner\Release" `
-            "/DOutputPath=$env:GITHUB_WORKSPACE\build\installer" windows\installer.iss
+        run: tool/build_windows_installer.ps1 -AppVersion "${{ needs.version.outputs.version }}" -SourcePath build\windows\x64\runner\Release -OutputPath build\installer -Script windows\installer.iss
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4
@@ -117,7 +100,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y \
-            ca-certificates curl file git jq unzip xz-utils \
+            ca-certificates curl file git jq unzip xz-utils python3 \
             clang cmake ninja-build pkg-config desktop-file-utils \
             libgtk-3-dev libxi-dev libx11-dev libnotify-dev libarchive-tools rpm
           git config --global --add safe.directory '*'
@@ -126,6 +109,9 @@ jobs:
         uses: actions/checkout@v4
 
       - uses: ./.github/actions/setup-flutter
+
+      - name: Fetch patched Linux engine
+        run: python3 tool/linux_engine.py fetch --mode release
 
       - name: Get dependencies
         run: flutter pub get
@@ -166,9 +152,7 @@ jobs:
       - uses: ./.github/actions/setup-flutter
 
       - name: Install packaging dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xz-utils libarchive-tools rpm
+        run: sudo apt-get update && sudo apt-get install -y xz-utils libarchive-tools rpm
 
       - name: Get dependencies
         run: flutter pub get
@@ -198,17 +182,10 @@ jobs:
         run: flutter pub get
 
       - name: Stage and zip yukari-cli
-        shell: pwsh
         run: tool/pack_cli.ps1
 
       - name: Build CLI installer
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc.exe).Source }
-          & $iscc "/DAppVersion=${{ needs.version.outputs.version }}" `
-            "/DSourcePath=$env:GITHUB_WORKSPACE\build\cli-stage\dist" `
-            "/DOutputPath=$env:GITHUB_WORKSPACE\build\cli-packages" windows\cli_installer.iss
+        run: tool/build_windows_installer.ps1 -AppVersion "${{ needs.version.outputs.version }}" -SourcePath build\cli-stage\dist -OutputPath build\cli-packages -Script windows\cli_installer.iss
 
       - name: Upload yukari-cli packages
         uses: actions/upload-artifact@v4
@@ -233,43 +210,13 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Build the APKs
+      - name: Build and name the APKs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          SERVICE_MODULE_RELEASE_TAG: ${{ needs.version.outputs.release-tag }}
-        run: |
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/yukari-release.jks"' EXIT
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/yukari-release.jks"
-            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/yukari-release.jks"
-          elif [ -n "$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" ]; then
-            echo "::error::Android signing secrets are incomplete; ANDROID_KEYSTORE_BASE64 is unset"
-            exit 1
-          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is unset; the canary APKs are signed with the debug keystore"
-          else
-            echo "::error::ANDROID_KEYSTORE_BASE64 is unset; a published release cannot ship debug-signed APKs"
-            exit 1
-          fi
-          unset ANDROID_KEYSTORE_BASE64
-          # EasyTier ships only arm64-v8a and x86_64, so the APKs keep those
-          # two ABIs. Declaring them here rather than as ndk.abiFilters in
-          # build.gradle.kts is what AGP's split-per-abi configuration allows.
-          flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 \
-            --dart-define="SERVICE_MODULE_RELEASE_TAG=$SERVICE_MODULE_RELEASE_TAG" \
-            --dart-define="APP_CHANNEL=${{ needs.version.outputs.channel }}"
-
-      - name: Name the APKs
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          mkdir -p build/release-apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "build/release-apk/yukari-$VERSION-android-arm64-v8a.apk"
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "build/release-apk/yukari-$VERSION-android-x86_64.apk"
+        run: tool/build_android_release.sh "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.channel }}" "${{ needs.version.outputs.release-tag }}"
 
       - name: Upload the APKs
         uses: actions/upload-artifact@v4
@@ -322,15 +269,7 @@ jobs:
       - name: Sign the service module
         env:
           SIGNING_KEY: ${{ secrets.SERVICE_MODULE_SIGNING_KEY }}
-        run: |
-          [ -n "$SIGNING_KEY" ] || { echo "SERVICE_MODULE_SIGNING_KEY is not set" >&2; exit 1; }
-          key="$RUNNER_TEMP/signing-key.pem"
-          umask 077
-          printf '%s\n' "$SIGNING_KEY" > "$key"
-          zip=build/service_module/yukari-service-module.zip
-          openssl dgst -sha256 -binary "$zip" > "$RUNNER_TEMP/digest"
-          openssl pkeyutl -sign -inkey "$key" -rawin -in "$RUNNER_TEMP/digest" -out "$zip.sig"
-          rm -f "$key"
+        run: tool/sign_service_module.sh
 
       - name: Upload the signed service module
         uses: actions/upload-artifact@v4
@@ -355,34 +294,8 @@ jobs:
       - name: Prepare release notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHANNEL: ${{ needs.version.outputs.channel }}
-          VERSION: ${{ needs.version.outputs.version }}
           RELEASE_TAG: ${{ needs.version.outputs.release-tag }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          notes="$RUNNER_TEMP/release-notes.md"
-          if [ "$CHANNEL" = "stable" ]; then
-            python3 tool/generate_release_notes.py \
-              --mode stable \
-              --version "$VERSION" \
-              --output "$notes"
-          else
-            base=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
-              --jq '[.[] | select(.draft == false and .prerelease == true and .tag_name != "'"$RELEASE_TAG"'")][0].tag_name // empty' \
-              || true)
-            if [ -z "$base" ]; then
-              base=$(git tag --sort=-creatordate | grep -Ev '^(canary-|natives$)' | head -n 1 || true)
-            fi
-            if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-              base=""
-            fi
-            python3 tool/generate_release_notes.py \
-              --mode canary \
-              --base "$base" \
-              --head "$HEAD_SHA" \
-              --repo "$GITHUB_REPOSITORY" \
-              --output "$notes"
-          fi
+        run: python3 tool/generate_release_notes.py --mode "${{ needs.version.outputs.channel }}" --version "${{ needs.version.outputs.version }}" --release-tag "$RELEASE_TAG" --head "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --output "$RUNNER_TEMP/release-notes.md"
 
       - name: Download the artifacts
         uses: actions/download-artifact@v4
@@ -407,18 +320,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.version.outputs.release-tag }}
-        run: |
-          notes="$RUNNER_TEMP/release-notes.md"
-          if [ -s "$notes" ]; then
-            gh release edit "$RELEASE_TAG" --notes-file "$notes"
-          fi
+        run: '[ ! -s "$RUNNER_TEMP/release-notes.md" ] || gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"'
 
       - name: Trigger website rebuild
         env:
           CF_PAGES_DEPLOY_HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$CF_PAGES_DEPLOY_HOOK" ]; then
-            echo "::notice::CF_PAGES_DEPLOY_HOOK is not set; skipping automatic website rebuild"
-            exit 0
-          fi
-          curl -fsS -X POST "$CF_PAGES_DEPLOY_HOOK"
+        run: '[ -z "$CF_PAGES_DEPLOY_HOOK" ] || curl -fsS -X POST "$CF_PAGES_DEPLOY_HOOK"'
