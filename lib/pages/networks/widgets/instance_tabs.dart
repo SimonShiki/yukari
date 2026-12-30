@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:go_router/go_router.dart';
 import 'package:m3e_core/m3e_core.dart';
@@ -9,6 +8,7 @@ import 'package:signals_flutter/signals_flutter.dart';
 import '../../../controllers/networks/network_instance_controller.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/empty_state/empty_state.dart';
+import '../../../widgets/sliver_readable_padding.dart';
 import 'log_entry/log_entry_list.dart';
 import 'peer_card/credential_actions.dart';
 import 'peer_card/peer_card.dart';
@@ -77,68 +77,49 @@ class _PeersSliver extends StatelessWidget {
           ? controller.currentTime
           : null;
       final hasRouter = now != null && GoRouter.maybeOf(context) != null;
-      return SliverLayoutBuilder(
-        builder: (context, constraints) {
-          // Keep the peers in an 840px max-width column on wide windows,
-          // without losing laziness.
-          final inset = math.max(0.0, (constraints.crossAxisExtent - 840) / 2);
-          return SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              16 + inset,
-              12,
-              16 + inset,
-              hasUnmatched ? 24 : 96,
-            ),
-            sliver: SliverM3ESegmentedList(
-              itemCount: peers.length,
-              itemBuilder: (context, index) {
-                final peer = peers[index];
-                final lease = peer.lease;
-                if (lease == null || now == null) {
-                  return PeerCard(data: peer);
-                }
-                final expired = lease.isExpiredAt(now);
-                return SignalBuilder(
-                  builder: (context) => PeerCard(
-                    data: peer,
-                    leaseExpired: expired,
-                    leaseActionsBusy: controller.updatingCredentials.value,
-                    onShowLeaseQr: hasRouter
-                        ? () => openGuestCredentialQr(
-                            context,
-                            controller.id,
-                            lease.credentialId,
-                          )
-                        : null,
-                    onRenewLease: () => unawaited(
-                      promptRenewCredential(
+      return SliverReadablePadding(
+        top: 12,
+        bottom: hasUnmatched ? 24 : 96,
+        sliver: SliverM3ESegmentedList(
+          itemCount: peers.length,
+          itemBuilder: (context, index) {
+            final peer = peers[index];
+            final lease = peer.lease;
+            if (lease == null || now == null) {
+              return PeerCard(data: peer);
+            }
+            final expired = lease.isExpiredAt(now);
+            return SignalBuilder(
+              builder: (context) => PeerCard(
+                data: peer,
+                leaseExpired: expired,
+                leaseActionsBusy: controller.updatingCredentials.value,
+                onShowLeaseQr: hasRouter
+                    ? () => openGuestCredentialQr(
                         context,
-                        controller,
+                        controller.id,
                         lease.credentialId,
-                      ),
-                    ),
-                    onEditLease: () => unawaited(
-                      promptEditCredential(
-                        context,
-                        controller,
-                        lease.credentialId,
-                      ),
-                    ),
-                    onRevokeLease: () => unawaited(
-                      promptRevokeCredential(
-                        context,
-                        controller,
-                        lease.credentialId,
-                        expired: expired,
-                      ),
-                    ),
+                      )
+                    : null,
+                onRenewLease: () => unawaited(
+                  promptRenewCredential(context, controller, lease.credentialId),
+                ),
+                onEditLease: () => unawaited(
+                  promptEditCredential(context, controller, lease.credentialId),
+                ),
+                onRevokeLease: () => unawaited(
+                  promptRevokeCredential(
+                    context,
+                    controller,
+                    lease.credentialId,
+                    expired: expired,
                   ),
-                );
-              },
-              padding: const EdgeInsets.all(12),
-            ),
-          );
-        },
+                ),
+              ),
+            );
+          },
+          padding: const EdgeInsets.all(12),
+        ),
       );
     },
   );
@@ -160,74 +141,60 @@ class _UnmatchedCredentialsSliver extends StatelessWidget {
       final hasRouter = GoRouter.maybeOf(context) != null;
       return SliverMainAxisGroup(
         slivers: [
-          SliverLayoutBuilder(
-            builder: (context, constraints) {
-              final inset = math.max(
-                0.0,
-                (constraints.crossAxisExtent - 840) / 2,
-              );
-              return SliverPadding(
-                padding: EdgeInsets.fromLTRB(32 + inset, 8, 32 + inset, 8),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    context.l10n.credentialUnmatchedSection,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
+          SliverReadablePadding(
+            horizontal: 32,
+            top: 8,
+            bottom: 8,
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                context.l10n.credentialUnmatchedSection,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+          SliverReadablePadding(
+            bottom: 96,
+            sliver: SliverM3ESegmentedList(
+              itemCount: unmatched.length,
+              itemBuilder: (context, index) {
+                final cred = unmatched[index];
+                final expired =
+                    cred.expiryUnix > 0 &&
+                    cred.expiryUnix * 1000 <=
+                        now.toUtc().millisecondsSinceEpoch;
+                return SignalBuilder(
+                  builder: (context) => UnmatchedCredentialCard(
+                    credential: cred,
+                    now: now,
+                    busy: controller.updatingCredentials.value,
+                    onShowQr: hasRouter
+                        ? () => openGuestCredentialQr(
+                            context,
+                            controller.id,
+                            cred.id,
+                          )
+                        : null,
+                    onRenew: () => unawaited(
+                      promptRenewCredential(context, controller, cred.id),
+                    ),
+                    onEdit: () => unawaited(
+                      promptEditCredential(context, controller, cred.id),
+                    ),
+                    onRevoke: () => unawaited(
+                      promptRevokeCredential(
+                        context,
+                        controller,
+                        cred.id,
+                        expired: expired,
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-          SliverLayoutBuilder(
-            builder: (context, constraints) {
-              final inset = math.max(
-                0.0,
-                (constraints.crossAxisExtent - 840) / 2,
-              );
-              return SliverPadding(
-                padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 96),
-                sliver: SliverM3ESegmentedList(
-                  itemCount: unmatched.length,
-                  itemBuilder: (context, index) {
-                    final cred = unmatched[index];
-                    final expired =
-                        cred.expiryUnix > 0 &&
-                        cred.expiryUnix * 1000 <=
-                            now.toUtc().millisecondsSinceEpoch;
-                    return SignalBuilder(
-                      builder: (context) => UnmatchedCredentialCard(
-                        credential: cred,
-                        now: now,
-                        busy: controller.updatingCredentials.value,
-                        onShowQr: hasRouter
-                            ? () => openGuestCredentialQr(
-                                context,
-                                controller.id,
-                                cred.id,
-                              )
-                            : null,
-                        onRenew: () => unawaited(
-                          promptRenewCredential(context, controller, cred.id),
-                        ),
-                        onEdit: () => unawaited(
-                          promptEditCredential(context, controller, cred.id),
-                        ),
-                        onRevoke: () => unawaited(
-                          promptRevokeCredential(
-                            context,
-                            controller,
-                            cred.id,
-                            expired: expired,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  padding: const EdgeInsets.all(12),
-                ),
-              );
-            },
+                );
+              },
+              padding: const EdgeInsets.all(12),
+            ),
           ),
         ],
       );

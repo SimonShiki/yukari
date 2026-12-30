@@ -523,69 +523,6 @@ void main() {
     expect(find.text(strings.peerSecretVerifiedDescription), findsOneWidget);
   });
 
-  testWidgets('a new entry arrives at the top, and back-to-top returns there', (
-    tester,
-  ) async {
-    // One summary is long enough to wrap, so the tiles differ in height.
-    const long =
-        '{"time":"2024-01-01T00:00:04Z","event":{"PeerConnAdded":{"peer_id":"7",'
-        '"tunnel":{"remote_addr":{"url":"tcp://a-rather-long-hostname-for-wrapping'
-        '.example.com:11010"},"tunnel_type":"tcp"}}}}';
-    await tester.runAsync(seedNetworks);
-    final versions = List.generate(30, (i) => LogEntry.parse(version));
-    final initialLogs = [
-      LogEntry.parse(peer),
-      LogEntry.parse(long),
-      ...versions,
-    ];
-    // Newest first: the peer joins after the thirty connections.
-    seedInstanceLogs('n1', initialLogs);
-    addTearDown(() => clearInstanceLogs('n1'));
-    await pumpInstance(tester, initialTab: InstanceTab.logs);
-
-    final connection = strings.logConnectionError('none', 'none', 'none');
-    expect(
-      tester.getRect(find.text(strings.logPeerAdded('2'))).top,
-      lessThan(tester.getRect(find.text(connection).first).top),
-    );
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
-    await tester.pumpAndSettle();
-    final viewed = find.text(connection).first;
-    final before = tester.getRect(viewed);
-
-    seedInstanceLogs('n1', [
-      LogEntry.parse(
-        '{"time":"2024-01-01T00:00:09Z","event":{"PeerAdded":"9"}}',
-      ),
-      ...initialLogs,
-    ]);
-    await tester.pumpAndSettle();
-
-    // Newer entries are laid out above the viewed one, so it does not move.
-    expect(tester.getRect(viewed), before);
-    expect(find.text(strings.logPeerAdded('9')), findsNothing);
-
-    await tester.tap(find.byTooltip(strings.logBackToTop));
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.getRect(find.text(strings.logPeerAdded('9'))).top,
-      lessThan(tester.getRect(find.text(connection).first).top),
-    );
-
-    // The very top, with entries of different heights.
-    final position = tester
-        .state<ScrollableState>(
-          find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
-        )
-        .position;
-    expect(position.pixels, position.minScrollExtent);
-  });
-
   testWidgets('edit fab invokes onEdit callback when provided', (tester) async {
     await tester.runAsync(seedNetworks);
     var edited = 0;

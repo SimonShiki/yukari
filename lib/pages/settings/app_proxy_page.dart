@@ -9,6 +9,7 @@ import '../../controllers/settings/app_proxy_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/design_tokens.dart';
 import '../../widgets/empty_state/empty_state.dart';
+import '../../widgets/search/app_bar_search_field.dart';
 import '../../widgets/snackbar/app_snackbar.dart';
 import 'widgets/app_proxy_list_item.dart';
 import 'widgets/app_proxy_menus.dart';
@@ -25,8 +26,6 @@ class AppProxyPage extends StatefulWidget {
 }
 
 class _AppProxyPageState extends State<AppProxyPage> {
-  static const double _searchBarHeight = 72;
-
   late final AppProxyController _controller =
       widget.controller ?? AppProxyController(showMessage: showSnackBar);
 
@@ -59,36 +58,13 @@ class _AppProxyPageState extends State<AppProxyPage> {
           AppProxySortMenu(controller: _controller),
           AppProxyFilterMenu(controller: _controller),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(_searchBarHeight),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppLayout.readableMaxWidth,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: SearchBar(
-                  controller: _controller.searchController,
-                  hintText: l10n.appProxySearchHint,
-                  leading: const Icon(Icons.search_rounded),
-                  elevation: const WidgetStatePropertyAll<double>(0),
-                  onChanged: _controller.setQuery,
-                  trailing: [
-                    SignalBuilder(
-                      builder: (context) => _controller.hasQuery.value
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded),
-                              tooltip: l10n.appProxySearchClear,
-                              onPressed: _controller.clearQuery,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        bottom: AppBarSearchField(
+          controller: _controller.searchController,
+          hintText: l10n.appProxySearchHint,
+          clearTooltip: l10n.appProxySearchClear,
+          hasQuery: _controller.hasQuery,
+          onChanged: _controller.setQuery,
+          onClear: _controller.clearQuery,
         ),
       ),
       body: SafeArea(

@@ -13,6 +13,7 @@ import 'package:yukari_core/models/bookmark.dart';
 
 import '../../widgets/empty_state/empty_state.dart';
 import '../../widgets/navigation/app_shell_scope.dart';
+import '../../widgets/search/app_bar_search_field.dart';
 import '../../widgets/selection/selection_chrome.dart';
 import '../../widgets/selection/selection_fab_menu.dart';
 import '../../widgets/selection/selection_switch.dart';
@@ -23,7 +24,6 @@ import 'widgets/bookmark_network_picker.dart';
 import 'widgets/bookmark_share_sheet.dart';
 import 'widgets/bookmarks_fab_menu.dart';
 import 'widgets/bookmarks_filter_menu.dart';
-import 'widgets/bookmarks_search_bar.dart';
 import 'widgets/bookmarks_sections.dart';
 
 /// Browse the built-in shared nodes and the user's bookmarks, and manage them.
@@ -154,9 +154,13 @@ class _BookmarksPageState extends State<BookmarksPage> {
       ],
       // The field belongs to the app bar, and hides with the empty state.
       bottom: hasBookmarks
-          ? PreferredSize(
-              preferredSize: const Size.fromHeight(BookmarksSearchBar.height),
-              child: BookmarksSearchBar(controller: _controller),
+          ? AppBarSearchField(
+              controller: _controller.searchController,
+              hintText: l10n.bookmarksSearchHint,
+              clearTooltip: l10n.bookmarksSearchClear,
+              hasQuery: _controller.hasQuery,
+              onChanged: _controller.setQuery,
+              onClear: _controller.clearQuery,
             )
           : null,
     );
