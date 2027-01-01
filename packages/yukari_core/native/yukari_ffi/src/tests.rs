@@ -11,7 +11,6 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::{
-    error::guard_result,
     state::{ffi_context, find_instance_id_by_name},
     *,
 };
@@ -321,7 +320,7 @@ fn ffi_process_management_uses_manager_mutation_lock() {
 }
 
 #[test]
-fn buf_free_ignores_empty_and_null_and_guard_preserves_panic_message() {
+fn buf_free_ignores_empty_and_null() {
     unsafe {
         yukari_buf_free(YukariBuf::empty());
         yukari_buf_free(YukariBuf {
@@ -329,11 +328,6 @@ fn buf_free_ignores_empty_and_null_and_guard_preserves_panic_message() {
             len: 0,
         });
     }
-
-    let (status, msg) =
-        take_result_bytes(guard_result(|| panic!("boom in ffi"))).unwrap_err();
-    assert_eq!(status, YUKARI_ERR_PANIC);
-    assert!(msg.contains("boom in ffi"));
 }
 
 #[test]

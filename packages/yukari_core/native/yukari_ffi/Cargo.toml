@@ -12,7 +12,6 @@ crate-type = ["cdylib"]
 easytier = { workspace = true, default-features = false, features = [
     "wireguard",
     "websocket",
-    "smoltcp",
     "tun",
     "socks5",
     "kcp",
@@ -26,11 +25,10 @@ easytier = { workspace = true, default-features = false, features = [
     "management",
     "endpoint-discovery",
     "extended-services",
-    "linux-netlink",
     "tcp-hole-punch",
     "tracing-log",
 ] }
-easytier-core = { workspace = true, default-features = true }
+easytier-core = { workspace = true, default-features = false }
 
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
 anyhow.workspace = true

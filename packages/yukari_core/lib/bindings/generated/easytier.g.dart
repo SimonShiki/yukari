@@ -104,8 +104,6 @@ const int YUKARI_ERR_INVALID_ARG = 1;
 
 const int YUKARI_ERR_NOT_FOUND = 3;
 
-const int YUKARI_ERR_PANIC = 6;
-
 const int YUKARI_ERR_RUNTIME = 5;
 
 const int YUKARI_OK = 0;

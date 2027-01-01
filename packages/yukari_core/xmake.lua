@@ -14,6 +14,12 @@ local easytier_version = "2.7.2-244f1fb3"
 local rust_version = "1.95.0"
 local android_api = "24"
 
+option("target_cpu")
+    set_default("generic")
+    set_showmenu(true)
+    set_description("Rust -C target-cpu value for Linux builds")
+option_end()
+
 local build_targets = {
     windows = {
         x64 = {triple = "x86_64-pc-windows-msvc", library = "yukari_ffi.dll"}
@@ -87,6 +93,7 @@ package("yukari-ffi")
         default = is_plat("android") and is_arch("arm64-v8a") and "mini" or "release",
         type = "string"
     })
+    add_configs("target_cpu", {default = "generic", type = "string"})
     set_homepage("https://github.com/EasyTier/EasyTier")
     set_license("LGPL-3.0")
     add_urls("https://github.com/EasyTier/EasyTier.git", {submodules = false})
@@ -183,6 +190,11 @@ package("yukari-ffi")
             envs.CC = cc
             envs.CXX = cxx
             local ar = package:tool("ar")
+            local cross = project_config.get("cross")
+            local is_native_x64 = is_host("linux")
+                and (os.arch() == "x86_64" or os.arch() == "amd64")
+                and package:is_arch("x86_64")
+                and (not cross or #cross == 0)
             if package:is_arch("arm64") then
                 envs.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER = cc
                 envs.CC_aarch64_unknown_linux_gnu = cc
@@ -191,14 +203,19 @@ package("yukari-ffi")
                     envs.AR_aarch64_unknown_linux_gnu = ar
                 end
             else
-                envs.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = cc
+                -- Leave the linker unset on native x86_64 so rustc uses its bundled LLD.
+                if not is_native_x64 then
+                    envs.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = cc
+                end
                 envs.CC_x86_64_unknown_linux_gnu = cc
                 envs.CXX_x86_64_unknown_linux_gnu = cxx
                 if ar then
                     envs.AR_x86_64_unknown_linux_gnu = ar
                 end
             end
-            envs.RUSTFLAGS = "-C target-cpu=generic"
+            local target_cpu = package:config("target_cpu"):trim()
+            assert(#target_cpu > 0, "target_cpu must not be empty")
+            envs.RUSTFLAGS = "-C target-cpu=" .. target_cpu
         else
             local ndk = assert(project_config.get("ndk") or os.getenv("ANDROID_NDK_HOME"),
                 "Android NDK was not found; configure xmake with --ndk or set ANDROID_NDK_HOME")
@@ -255,7 +272,10 @@ package("yukari-ffi")
     end)
 package_end()
 
-add_requires("yukari-ffi " .. easytier_version, {system = false})
+add_requires("yukari-ffi " .. easytier_version, {
+    system = false,
+    configs = {target_cpu = get_config("target_cpu") or "generic"}
+})
 
 target("yukari_ffi")
     set_kind("shared")

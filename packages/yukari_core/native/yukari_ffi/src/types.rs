@@ -10,7 +10,6 @@ pub const YUKARI_ERR_CONFIG: YukariStatus = 2;
 pub const YUKARI_ERR_NOT_FOUND: YukariStatus = 3;
 pub const YUKARI_ERR_AMBIGUOUS: YukariStatus = 4;
 pub const YUKARI_ERR_RUNTIME: YukariStatus = 5;
-pub const YUKARI_ERR_PANIC: YukariStatus = 6;
 
 use crate::error::FfiError;
 

@@ -19,8 +19,6 @@
 
 #define YUKARI_ERR_RUNTIME 5
 
-#define YUKARI_ERR_PANIC 6
-
 typedef int32_t YukariStatus;
 
 /**
