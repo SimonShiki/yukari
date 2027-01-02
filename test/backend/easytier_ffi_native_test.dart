@@ -468,12 +468,16 @@ void main() {
           'no_tun = true\n',
         );
         await notified.future.timeout(const Duration(seconds: 5));
+        await _waitForInstanceReady(name);
 
         final info = collectInstanceInfo(name);
         expect(info, isNotNull);
-        expect(info!.containsKey('running'), isTrue);
+        expect(
+          info!['running'],
+          isTrue,
+          reason: 'Unexpected instance info: $info',
+        );
 
-        await _waitForInstanceReady(name);
         patchNetworkConfig(name, {'hostname': 'after'});
         final drained = drainInstanceEvents(name, afterSeq: 0, limit: 200);
         expect(drained, isNotNull);
