@@ -30,7 +30,6 @@ easytier = { workspace = true, default-features = false, features = [
 ] }
 easytier-core = { workspace = true, default-features = false }
 
-mimalloc = { workspace = true, features = ["local_dynamic_tls"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
 anyhow.workspace = true
 log.workspace = true
