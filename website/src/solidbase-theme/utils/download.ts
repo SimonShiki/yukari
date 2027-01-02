@@ -60,8 +60,7 @@ export function detectPlatformFromSignals(input: {
     const uaArch = input.uaDataArch ?? '';
 
     if (uaPlat.toLowerCase() === 'android' || /android/i.test(ua)) {
-        const isX64 = uaArch === 'x86' || /x86_64|x86|i686/i.test(ua);
-        return { os: 'android', arch: isX64 ? 'x64' : 'arm64' };
+        return { os: 'android', arch: 'arm64' };
     }
 
     if (/windows/i.test(uaPlat) || /win(dows|32|64)/i.test(ua) || /win/i.test(plat)) {
@@ -111,10 +110,7 @@ const LINUX_FORMAT_EXTENSIONS: Record<LinuxPackageFormat, RegExp> = {
 
 const WINDOWS_APP_ASSET = /-windows-x64-setup\.exe$/i;
 
-const ANDROID_APP_ASSETS: Record<TargetArch, RegExp> = {
-    x64: /-android-x86_64\.apk$/i,
-    arm64: /-android-arm64-v8a\.apk$/i
-};
+const ANDROID_APP_ASSET = /-android-arm64-v8a\.apk$/i;
 
 export function selectReleaseAsset(assets: readonly UpdateAsset[], platform: DetectedPlatform): UpdateAsset | null {
     if (platform.os === 'unsupported') {
@@ -130,7 +126,7 @@ export function selectReleaseAsset(assets: readonly UpdateAsset[], platform: Det
     }
 
     if (platform.os === 'android') {
-        return find(ANDROID_APP_ASSETS[platform.arch]);
+        return find(ANDROID_APP_ASSET);
     }
 
     const arch = LINUX_ARCH_TOKENS[platform.arch];
